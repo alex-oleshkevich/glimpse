@@ -169,11 +169,11 @@ pub fn build(source: Source, pixmaps: &[TrayPixmap]) -> Option<gio::Icon> {
 pub fn is_template(argb: &[u8]) -> bool {
     const DARK: u8 = 32;
     let mut visible = false;
-    for pixel in argb.chunks_exact(4) {
-        if pixel[0] == 0 {
+    for &[alpha, red, green, blue] in argb.as_chunks::<4>().0 {
+        if alpha == 0 {
             continue;
         }
-        if pixel[1..4].iter().any(|&channel| channel > DARK) {
+        if red.max(green).max(blue) > DARK {
             return false;
         }
         visible = true;
