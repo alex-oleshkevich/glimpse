@@ -34,6 +34,19 @@ fn two_sources_sharing_an_id_are_reduced_to_the_first() {
 }
 
 #[test]
+fn an_uncolored_source_takes_a_palette_color_by_position_and_a_colored_one_keeps_its_own() {
+    let first = color(0, Some("#4285f4"));
+    let second = color(1, None);
+    let third = color(2, None);
+
+    assert_eq!(first, "#4285f4");
+    assert!(PALETTE.contains(&second.as_str()));
+    assert!(PALETTE.contains(&third.as_str()));
+    assert_ne!(second, third);
+    assert_eq!(color(PALETTE.len() + 1, None), second);
+}
+
+#[test]
 fn a_uri_is_read_as_a_feed_a_path_or_nothing_at_all() {
     assert!(matches!(
         location("https://example.test/a.ics"),

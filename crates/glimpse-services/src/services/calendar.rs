@@ -3,7 +3,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::{DateTime, NaiveDateTime, NaiveTime, TimeDelta, TimeZone as _, Utc};
+use chrono::{
+    DateTime, Days, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, TimeZone as _, Utc,
+};
 use futures_util::{StreamExt as _, stream, stream::BoxStream};
 use glimpse_config::{CalendarSource, CalendarSourceKind, Update};
 use glimpse_utils::clean;
@@ -31,6 +33,9 @@ const ADVANCE: Duration = Duration::from_secs(3600);
 const MIN_POLL: u64 = 60;
 const TIMEOUT: Duration = Duration::from_secs(20);
 const STREAK: u32 = 3;
+const PALETTE: [&str; 8] = [
+    "#039be5", "#33b679", "#f4511e", "#8e24aa", "#f6bf26", "#e67c73", "#3f51b5", "#0b8043",
+];
 use super::{AGENT, transport};
 
 use glimpse_dbus::calendar::{
@@ -487,12 +492,13 @@ impl Calendar {
     fn loaded(&self) -> Vec<Loaded> {
         self.sources
             .iter()
-            .filter_map(|source| {
+            .enumerate()
+            .filter_map(|(position, source)| {
                 let fetch = self.fetched.get(&source.id)?;
                 Some(Loaded {
                     id: source.id.clone(),
                     name: source.name.clone(),
-                    color: source.color.clone(),
+                    color: color(position, source.color.as_deref()),
                     calendars: fetch.calendars.clone(),
                 })
             })
@@ -500,10 +506,16 @@ impl Calendar {
     }
 }
 
+fn color(position: usize, configured: Option<&str>) -> String {
+    configured
+        .unwrap_or(PALETTE[position % PALETTE.len()])
+        .to_owned()
+}
+
 struct Loaded {
     id: String,
     name: Option<String>,
-    color: Option<String>,
+    color: String,
     calendars: Vec<Arc<ICalendar>>,
 }
 
@@ -551,7 +563,7 @@ fn expanding(generation: u64, loaded: Vec<Loaded>, window: Window) -> Event {
                     start: occurrence.start,
                     end: occurrence.end,
                     all_day: occurrence.all_day,
-                    color: source.color.clone(),
+                    color: Some(source.color.clone()),
                 });
             }
         }
@@ -766,6 +778,7 @@ fn expand(calendar: &ICalendar, window: Window) -> Vec<Occurrence> {
                 .checked_sub_signed(length)
                 .unwrap_or(DateTime::<Utc>::MIN_UTC),
         );
+        let days = (length + TimeDelta::seconds(1)).num_days().unsigned_abs();
         let summary = clean(event.get_summary().unwrap_or_default(), SUMMARY);
         let location = line(event.get_location());
         let description = line(event.get_description().and_then(first_line));
@@ -780,8 +793,19 @@ fn expand(calendar: &ICalendar, window: Window) -> Vec<Occurrence> {
         };
 
         for date in set.after(opened).before(to).all(OCCURRENCES).dates {
-            let start = date.with_timezone(&Utc);
-            let end = start.checked_add_signed(length).unwrap_or(start);
+            let (start, end) = match all_day {
+                true => {
+                    let first = date.naive_local().date();
+                    let Some(after) = first.checked_add_days(Days::new(days)) else {
+                        continue;
+                    };
+                    (midnight(first), midnight(after) - TimeDelta::seconds(1))
+                }
+                false => {
+                    let start = date.with_timezone(&Utc);
+                    (start, start.checked_add_signed(length).unwrap_or(start))
+                }
+            };
             if start >= window.to || (start < window.from && end <= window.from) {
                 continue;
             }
@@ -804,6 +828,14 @@ fn expand(calendar: &ICalendar, window: Window) -> Vec<Occurrence> {
         }
     }
     occurrences
+}
+
+fn midnight(day: NaiveDate) -> DateTime<Utc> {
+    let start = day.and_time(NaiveTime::MIN);
+    Local
+        .from_local_datetime(&start)
+        .earliest()
+        .map_or_else(|| start.and_utc(), |instant| instant.with_timezone(&Utc))
 }
 
 async fn reread(
