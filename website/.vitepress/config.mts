@@ -1,8 +1,33 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { defineConfig } from "vitepress";
 import { withMermaid } from "vitepress-plugin-mermaid";
 import llmstxt from "vitepress-plugin-llms";
 
 const repo = "https://github.com/alex-oleshkevich/glimpse";
+const base = "/glimpse/";
+
+function checkAnchors(outDir: string) {
+  const pages = new Map<string, string>();
+  for (const entry of readdirSync(outDir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(".html")) continue;
+    const path = join(entry.parentPath, entry.name);
+    pages.set(relative(outDir, path), readFileSync(path, "utf8"));
+  }
+  const ids = new Map(
+    [...pages].map(([page, html]) => [page, new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]))]),
+  );
+  const broken: string[] = [];
+  for (const [page, html] of pages) {
+    for (const [, href] of html.matchAll(/\shref="([^"]*#[^"]+)"/g)) {
+      const [path, fragment] = href.split("#");
+      if (path && !path.startsWith(base)) continue;
+      const target = path ? `${path.slice(base.length).replace(/\/$/, "/index") || "index"}.html` : page;
+      if (!ids.get(target)?.has(decodeURIComponent(fragment))) broken.push(`${page}: ${href}`);
+    }
+  }
+  if (broken.length > 0) throw new Error(`links to missing anchors:\n  ${broken.join("\n  ")}`);
+}
 
 const developers = [
   {
@@ -39,10 +64,11 @@ export default withMermaid(
   defineConfig({
     title: "glimpse",
     description: "A desktop shell for Wayland: panel, notifications, wallpaper, lock screen and more.",
-    base: "/glimpse/",
+    base,
     lang: "en-US",
     cleanUrls: true,
     lastUpdated: true,
+    buildEnd: (site) => checkAnchors(site.outDir),
     head: [
       ["link", { rel: "icon", type: "image/svg+xml", href: "/glimpse/assets/logo.svg" }],
       ["meta", { name: "theme-color", content: "#1a5fb4" }],

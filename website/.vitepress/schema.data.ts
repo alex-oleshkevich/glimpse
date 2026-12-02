@@ -132,6 +132,7 @@ export default defineLoader({
     const collect = (path: string, raw: Json, array = false) => {
       const node = deref(raw);
       const options: Option[] = [];
+      const shared = new Map<string, string>();
       for (const [key, propRaw] of Object.entries<Json>(node.properties ?? {})) {
         if (path.startsWith("applets.") && key === "extends") continue;
         const prop = deref(propRaw);
@@ -139,6 +140,7 @@ export default defineLoader({
         if (!description) missing.push(`${path}.${key}`);
         const item = prop.type === "array" || (Array.isArray(prop.type) && prop.type.includes("array")) ? deref(prop.items) : undefined;
         const nested = prop.properties ? prop : item?.properties ? item : undefined;
+        const ref: string | undefined = nested === item ? prop.items?.$ref : propRaw.$ref;
         const option: Option = {
           key,
           type: typeName(propRaw),
@@ -155,8 +157,11 @@ export default defineLoader({
           option.default = literal(fallback);
         }
         if (nested) {
-          option.table = `${path}.${key}`;
-          collect(option.table, nested, nested === item);
+          option.table = (ref && shared.get(ref)) || header;
+          if (option.table === header) {
+            if (ref) shared.set(ref, header);
+            collect(header, nested, nested === item);
+          }
         }
         options.push(option);
       }

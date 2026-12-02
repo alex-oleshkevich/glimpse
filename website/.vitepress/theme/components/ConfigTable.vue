@@ -17,11 +17,12 @@ const heading = computed(() => props.header ?? headingFor(props.path));
 const long = (value: string) => value.length > 32 || value.includes("\n");
 
 const anchorFor = (path: string) => path.replace(/[^a-z0-9]+/gi, "-");
+const tableAnchor = (path: string) => `${anchorFor(path)}-table`;
 const anchor = (key: string) => anchorFor(`${props.path}.${key}`);
 </script>
 
 <template>
-  <div :id="anchorFor(path)" class="config-table">
+  <div :id="tableAnchor(path)" class="config-table">
     <div class="config-table__header"><code>{{ heading }}</code></div>
     <div v-if="describe && table.description" class="config-table__intro" v-html="table.description" />
     <p v-if="table.options.length === 0" class="config-table__empty">No settings of its own.</p>
@@ -45,7 +46,7 @@ const anchor = (key: string) => anchorFor(`${props.path}.${key}`);
         </li>
       </ul>
       <p v-if="option.table" class="config-option__nested">
-        Its settings are listed under <a :href="`#${anchorFor(option.table)}`"><code>{{ headingFor(option.table) }}</code></a>.
+        Its settings are listed under <a :href="`#${tableAnchor(option.table)}`"><code>{{ headingFor(option.table) }}</code></a>.
       </p>
     </div>
   </div>

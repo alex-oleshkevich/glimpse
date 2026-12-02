@@ -10,9 +10,13 @@ applet table changes only that applet.
 
 <ConfigTable path="applets.clock" describe />
 
+<ConfigTable path="applets.clock.timezones" describe />
+
 <AppletShot name="clock" />
 
 <ConfigTable path="calendar" describe />
+
+<ConfigTable path="calendar.sources" describe />
 
 ## next-event
 
