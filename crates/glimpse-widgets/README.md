@@ -39,8 +39,10 @@ An indicator's icon slot follows the base icon's presence, so an indicator with 
 overlay reserves no space. `extension` reparents only on identity change, so an applet keeps one
 widget and updates it in place. **A badge hides the attention dot but must not cancel attention
 itself** — two marks for one fact is noise, so `indicator--attention` keeps colouring the chip while
-the dot yields. A `Pager` item takes no click of its own, since `GtkButton` restricts its gesture to
-the primary button and acting on a workspace happens in the popover.
+the dot yields. **A template icon is drawn through `Glyph`**, a symbolic paintable that masks the
+texture's alpha with the widget's current foreground, so it follows the style without a repaint. A
+`Pager` item takes no click of its own, since `GtkButton` restricts its gesture to the primary
+button and acting on a workspace happens in the popover.
 
 `TrayStrip` renders one `Indicator` per `TrayChip`, a remote object `IndicatorGroup` cannot express.
 **The chevron is pinned to one edge and hidden chips grow away from it**: a right-zone applet wants

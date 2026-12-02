@@ -246,8 +246,6 @@ fn paint(strip: &TrayStrip, items: &[TrayItem], settings: &TrayAppletConfig) {
     strip.set_items(&chips);
 }
 
-/// A tray icon is the application's choice and is rendered as given — the symbolic-icon rule stops
-/// at the panel's own chips.
 fn chip(item: &TrayItem, target: i32) -> TrayChip {
     if let Some(path) = item.icon_theme_path.as_deref() {
         icon::learn_theme_path(path);
@@ -263,6 +261,8 @@ fn chip(item: &TrayItem, target: i32) -> TrayChip {
     };
 
     let source = icon::resolve(name, item.icon_theme_path.as_deref(), pixmaps, target);
+    let template = matches!(source, icon::Source::Pixmap(index)
+        if pixmaps.get(index).is_some_and(|pixmap| icon::is_template(&pixmap.argb)));
     let overlay = icon::resolve(
         item.overlay_icon_name.as_deref(),
         item.icon_theme_path.as_deref(),
@@ -280,6 +280,7 @@ fn chip(item: &TrayItem, target: i32) -> TrayChip {
             },
             label: item.label.clone(),
             tooltip: render::tooltip(item),
+            template,
             attention,
             // Both can be true; attention wins, because styling notice loudly destroys the only
             // distinction it carries.
