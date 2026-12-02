@@ -166,6 +166,21 @@ pub fn build(source: Source, pixmaps: &[TrayPixmap]) -> Option<gio::Icon> {
     }
 }
 
+pub fn is_template(argb: &[u8]) -> bool {
+    const DARK: u8 = 32;
+    let mut visible = false;
+    for &[alpha, red, green, blue] in argb.as_chunks::<4>().0 {
+        if alpha == 0 {
+            continue;
+        }
+        if red.max(green).max(blue) > DARK {
+            return false;
+        }
+        visible = true;
+    }
+    visible
+}
+
 /// "ARGB32 in network byte order" is byte order A,R,G,B, which is exactly GDK's `A8r8g8b8`. No
 /// swizzle and no PNG round-trip. Premultiplication is unspecified by the tray protocol; a dark
 /// halo around an icon is the symptom of guessing wrong.
