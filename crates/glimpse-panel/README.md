@@ -192,7 +192,8 @@ the item's own `IconThemePath`
 is probed before the icon theme, and pixels are last. **A dbusmenu separator is an item; a `GMenu`
 separator is a section boundary**, so the transform must leave no empty sections. **`a(iiay)` is
 ARGB32 in network byte order** — GDK's `A8r8g8b8` exactly; a dark halo means premultiplication was
-guessed wrong.
+guessed wrong. **A pixmap whose visible pixels are all near-black is a template glyph** and is drawn
+in the panel's foreground color, so it follows the light and dark styles.
 
 **bluetooth** — the chip is the adapter's power state alone. **`unmap` stops a scan
 unconditionally**, since any gate on published state would lose a scan started in the last round

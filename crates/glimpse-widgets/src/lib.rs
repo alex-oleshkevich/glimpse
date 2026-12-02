@@ -23,6 +23,7 @@ mod expandable;
 mod expander_row;
 mod fact_list;
 mod forecast;
+mod glyph;
 mod hero;
 mod idle_popover;
 mod indicator;

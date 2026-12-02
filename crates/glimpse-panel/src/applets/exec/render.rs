@@ -83,6 +83,7 @@ fn indicator(props: &IndicatorProps, icons: &mut impl FnMut(&str) -> gio::Icon) 
             .map(|text| glimpse_utils::clean(text, CHIP_TEXT_CAP)),
         tooltip: props.tooltip.clone(),
         badge: props.badge.clone(),
+        template: false,
         attention: props.attention,
         notice: props.notice,
         severity: props.severity.map(|s| match s {

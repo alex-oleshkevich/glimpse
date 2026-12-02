@@ -122,3 +122,16 @@ fn an_item_with_neither_a_name_nor_pixels_gets_the_missing_icon() {
         "a blank chip is worse than one that says the icon is gone"
     );
 }
+
+#[test]
+fn a_black_glyph_on_transparency_is_a_template() {
+    let argb = [0, 0, 0, 0, 255, 0, 0, 0, 128, 0, 0, 0];
+    assert!(is_template(&argb));
+}
+
+#[test]
+fn a_colored_or_empty_pixmap_is_not_a_template() {
+    assert!(!is_template(&[255, 0, 0, 0, 255, 200, 90, 10]));
+    assert!(!is_template(&[0, 0, 0, 0, 0, 0, 0, 0]));
+    assert!(!is_template(&[255, 255, 255, 255]));
+}

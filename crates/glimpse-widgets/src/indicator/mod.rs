@@ -2,7 +2,7 @@ mod imp;
 
 use gtk4::{glib, prelude::*, subclass::prelude::*};
 
-use crate::icons_equal;
+use crate::{glyph::Glyph, icons_equal};
 
 glib::wrapper! {
     pub struct Indicator(ObjectSubclass<imp::Indicator>)
@@ -29,6 +29,7 @@ pub struct IndicatorSpec {
     pub label: Option<String>,
     pub tooltip: Option<String>,
     pub badge: Option<String>,
+    pub template: bool,
     pub attention: bool,
     /// The calm counterpart to `attention`: something worth noticing, not something demanding it.
     /// Both can be true, and attention wins.
@@ -58,7 +59,7 @@ impl Indicator {
         if self.tooltip_text().as_deref() != tooltip.as_deref() {
             self.set_tooltip_text(tooltip.as_deref());
         }
-        self.set_icon(spec.icon.as_ref());
+        self.show_icon(spec.icon.as_ref(), spec.template);
         self.set_overlay(spec.overlay.as_ref());
         self.set_dot(spec.dot);
         self.set_extension(spec.extension.as_ref());
@@ -71,13 +72,22 @@ impl Indicator {
     }
 
     pub fn set_icon(&self, icon: Option<&gio::Icon>) {
+        self.show_icon(icon, false);
+    }
+
+    fn show_icon(&self, icon: Option<&gio::Icon>, template: bool) {
         let imp = self.imp();
         if icons_equal(imp.gicon.borrow().as_ref(), icon) {
             return;
         }
         imp.gicon.replace(icon.cloned());
         match icon {
-            Some(icon) => imp.icon.set_from_gicon(icon),
+            Some(icon) => match icon.downcast_ref::<gtk4::gdk::Texture>() {
+                Some(texture) if template => {
+                    imp.icon.set_paintable(Some(&Glyph::new(texture.clone())))
+                }
+                _ => imp.icon.set_from_gicon(icon),
+            },
             None => imp.icon.clear(),
         }
         imp.icon_slot.set_visible(icon.is_some());
