@@ -34,16 +34,27 @@ fn two_sources_sharing_an_id_are_reduced_to_the_first() {
 }
 
 #[test]
-fn an_uncolored_source_takes_a_palette_color_by_position_and_a_colored_one_keeps_its_own() {
-    let first = color(0, Some("#4285f4"));
-    let second = color(1, None);
-    let third = color(2, None);
+fn uncolored_sources_take_the_palette_in_order_and_colored_ones_keep_their_own() {
+    let plain = |id| source(id, CalendarSourceKind::Ical, "https://one.example/a.ics");
+    let colored = |id, color: &str| CalendarSource {
+        color: Some(color.to_owned()),
+        ..plain(id)
+    };
+    let sources = [
+        colored("work", "#4285f4"),
+        plain("swiss"),
+        plain("polish"),
+        colored("team", "#ea4335"),
+        plain("local"),
+    ];
 
-    assert_eq!(first, "#4285f4");
-    assert!(PALETTE.contains(&second.as_str()));
-    assert!(PALETTE.contains(&third.as_str()));
-    assert_ne!(second, third);
-    assert_eq!(color(PALETTE.len() + 1, None), second);
+    assert_eq!(
+        colors(&sources).collect::<Vec<_>>(),
+        ["#4285f4", PALETTE[0], PALETTE[1], "#ea4335", PALETTE[2]]
+    );
+
+    let many: Vec<_> = (0..=PALETTE.len()).map(|_| plain("calendar")).collect();
+    assert_eq!(colors(&many).last().as_deref(), Some(PALETTE[0]));
 }
 
 #[test]

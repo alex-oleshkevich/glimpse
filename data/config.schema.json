@@ -1085,7 +1085,7 @@
       "type": "object",
       "properties": {
         "color": {
-          "description": "The color of the dot beside this calendar's events, such as `purple` or `#336699`.\nUnset picks a color from a fixed palette by the calendar's place in `sources`.",
+          "description": "The color of the dot beside this calendar's events, such as `purple` or `#336699`.\nUnset takes the next color of a fixed palette, starting with green, yellow and purple;\nonly calendars without a color count.",
           "type": [
             "string",
             "null"

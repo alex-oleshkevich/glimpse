@@ -34,7 +34,7 @@ const MIN_POLL: u64 = 60;
 const TIMEOUT: Duration = Duration::from_secs(20);
 const STREAK: u32 = 3;
 const PALETTE: [&str; 8] = [
-    "#039be5", "#33b679", "#f4511e", "#8e24aa", "#f6bf26", "#e67c73", "#3f51b5", "#0b8043",
+    "#33b679", "#f6bf26", "#8e24aa", "#f4511e", "#0b8043", "#3f51b5", "#e67c73", "#039be5",
 ];
 use super::{AGENT, transport};
 
@@ -492,13 +492,13 @@ impl Calendar {
     fn loaded(&self) -> Vec<Loaded> {
         self.sources
             .iter()
-            .enumerate()
-            .filter_map(|(position, source)| {
+            .zip(colors(&self.sources))
+            .filter_map(|(source, color)| {
                 let fetch = self.fetched.get(&source.id)?;
                 Some(Loaded {
                     id: source.id.clone(),
                     name: source.name.clone(),
-                    color: color(position, source.color.as_deref()),
+                    color,
                     calendars: fetch.calendars.clone(),
                 })
             })
@@ -506,10 +506,12 @@ impl Calendar {
     }
 }
 
-fn color(position: usize, configured: Option<&str>) -> String {
-    configured
-        .unwrap_or(PALETTE[position % PALETTE.len()])
-        .to_owned()
+fn colors(sources: &[CalendarSource]) -> impl Iterator<Item = String> + '_ {
+    let mut palette = PALETTE.iter().cycle();
+    sources.iter().map(move |source| match &source.color {
+        Some(color) => color.clone(),
+        None => palette.next().copied().unwrap_or_default().to_owned(),
+    })
 }
 
 struct Loaded {
