@@ -134,7 +134,7 @@ fn the_published_calendar_label_is_the_source_name() {
         vec![Loaded {
             id: "work".to_owned(),
             name: Some("Work".to_owned()),
-            color: None,
+            color: "#e0563f".to_owned(),
             calendars: vec![parsed(DOCUMENT)],
         }],
         window(),

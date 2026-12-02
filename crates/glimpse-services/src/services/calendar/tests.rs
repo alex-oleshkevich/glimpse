@@ -103,7 +103,7 @@ fn loaded(id: &str, calendar: Arc<ICalendar>) -> Loaded {
     Loaded {
         id: id.to_owned(),
         name: None,
-        color: None,
+        color: "#e0563f".to_owned(),
         calendars: vec![calendar],
     }
 }
@@ -133,7 +133,7 @@ async fn crowd(count: usize) -> CalendarEvents {
         vec![Loaded {
             id: "crowd".to_owned(),
             name: None,
-            color: None,
+            color: "#e0563f".to_owned(),
             calendars: fetch.calendars,
         }],
         window(),

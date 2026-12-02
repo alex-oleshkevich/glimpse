@@ -34,6 +34,30 @@ fn two_sources_sharing_an_id_are_reduced_to_the_first() {
 }
 
 #[test]
+fn uncolored_sources_take_the_palette_in_order_and_colored_ones_keep_their_own() {
+    let plain = |id| source(id, CalendarSourceKind::Ical, "https://one.example/a.ics");
+    let colored = |id, color: &str| CalendarSource {
+        color: Some(color.to_owned()),
+        ..plain(id)
+    };
+    let sources = [
+        colored("work", "#4285f4"),
+        plain("swiss"),
+        plain("polish"),
+        colored("team", "#ea4335"),
+        plain("local"),
+    ];
+
+    assert_eq!(
+        colors(&sources).collect::<Vec<_>>(),
+        ["#4285f4", PALETTE[0], PALETTE[1], "#ea4335", PALETTE[2]]
+    );
+
+    let many: Vec<_> = (0..=PALETTE.len()).map(|_| plain("calendar")).collect();
+    assert_eq!(colors(&many).last().as_deref(), Some(PALETTE[0]));
+}
+
+#[test]
 fn a_uri_is_read_as_a_feed_a_path_or_nothing_at_all() {
     assert!(matches!(
         location("https://example.test/a.ics"),

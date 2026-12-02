@@ -44,6 +44,8 @@ pub struct Source {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub poll_interval: Option<u64>,
     /// The color of the dot beside this calendar's events, such as `purple` or `#336699`.
+    /// Unset takes the next color of a fixed palette, starting with green, yellow and purple;
+    /// only calendars without a color count.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
 }

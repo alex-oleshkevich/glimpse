@@ -23,6 +23,58 @@ fn an_all_day_entry_is_marked_and_lasts_its_own_day() {
     );
 }
 
+fn all_day_in(zone: &str, end: &str) -> Occurrence {
+    let document = format!(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//glimpse//test//EN\r\n{zone}\
+             BEGIN:VEVENT\r\nUID:d@example\r\nDTSTAMP:20261201T000000Z\r\n\
+             DTSTART;VALUE=DATE:20261224\r\nDTEND;VALUE=DATE:{end}\r\n\
+             SUMMARY:Christmas\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    );
+    let from = Utc
+        .with_ymd_and_hms(2026, 12, 1, 0, 0, 0)
+        .single()
+        .expect("one instant");
+    let mut found = expand(
+        &parsed(&document),
+        Window::asked(from, from + TimeDelta::days(60)),
+    );
+    assert_eq!(found.len(), 1);
+    found.remove(0)
+}
+
+#[test]
+fn an_all_day_entry_covers_its_own_local_dates_whatever_zone_the_feed_is_anchored_to() {
+    let day = NaiveDate::from_ymd_opt(2026, 12, 24).expect("a real date");
+    for zone in [
+        "X-WR-TIMEZONE:UTC\r\n",
+        "X-WR-TIMEZONE:Europe/Warsaw\r\n",
+        "",
+    ] {
+        let found = all_day_in(zone, "20261225");
+        let start = found.start.with_timezone(&Local);
+        let end = found.end.with_timezone(&Local);
+
+        assert!(found.all_day, "{zone:?}");
+        assert_eq!(start.date_naive(), day, "{zone:?}");
+        assert_eq!(start.time(), NaiveTime::MIN, "{zone:?}");
+        assert_eq!(end.date_naive(), day, "{zone:?}");
+    }
+}
+
+#[test]
+fn a_multi_day_all_day_entry_ends_on_its_last_local_date() {
+    let found = all_day_in("X-WR-TIMEZONE:Europe/Warsaw\r\n", "20261227");
+
+    assert_eq!(
+        found.start.with_timezone(&Local).date_naive(),
+        NaiveDate::from_ymd_opt(2026, 12, 24).expect("a real date")
+    );
+    assert_eq!(
+        found.end.with_timezone(&Local).date_naive(),
+        NaiveDate::from_ymd_opt(2026, 12, 26).expect("a real date")
+    );
+}
+
 #[tokio::test]
 async fn a_document_that_is_not_icalendar_is_a_failure_rather_than_an_empty_calendar() {
     let root = tempfile::tempdir().expect("a scratch directory");
