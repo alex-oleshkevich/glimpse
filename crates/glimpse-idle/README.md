@@ -29,15 +29,12 @@ control interface. Acquiring `org.freedesktop.ScreenSaver` follows the same orde
 non-fatal: `screen_saver::start` runs only after the primary name lands, and records `Ready` or
 `Degraded` into a shared health cell `Idle1Server::health()` reads on every call.
 
-**A fired listener is sticky; a suppressed one is not.** `Idled` for a `respect_inhibitors == true`
-listener that's currently inhibited goes into `suppressed` rather than firing `on_idle`; the
-registry's idle-targeting flag dropping to `false` fires every still-suppressed listener at once,
-with no new `Idled` needed. Only a real `Resumed` clears `fired`, so a later inhibitor never
-un-fires a listener. Each event also carries the generation it was dispatched under, and any event
-whose generation doesn't match the actor's current one is dropped; `replace_policy` clears both
-`fired` and `suppressed` on every policy change, since listener ids are per-profile indices reused
-across profiles and a stale flag or event would otherwise hit the wrong listener under a new
-policy.
+**Releasing the last idle inhibitor restarts every unfired listener that respects inhibitors.**
+The actor requires both a Wayland `Idled` event and a full timeout since release, in either order.
+This keeps a later suspend from overtaking a pending lock. A new hold postpones pending commands
+until the next release, and `Resumed` cancels them. A fired listener stays fired until `Resumed`,
+so releasing a hold preserves the generation. The actor drops events from older generations and
+clears pending and fired state on policy changes and backend resets because profiles reuse ids.
 
 **A profile switch or config reload resumes every fired listener before adopting the new listener
 set — but only when the resolved policy actually changed.** `Actor::replace_policy` compares the
