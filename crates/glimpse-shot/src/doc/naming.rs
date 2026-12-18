@@ -13,4 +13,5 @@ pub fn candidates(name: &str) -> impl Iterator<Item = String> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/doc/naming.rs"]
+pub(crate) mod tests;

@@ -507,4 +507,5 @@ fn moved(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/session.rs"]
+pub(crate) mod tests;

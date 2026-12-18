@@ -116,4 +116,5 @@ fn size(bytes: u64) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/commands/clipboard.rs"]
+pub(crate) mod tests;

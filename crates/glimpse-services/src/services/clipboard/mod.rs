@@ -257,4 +257,5 @@ impl Clipboard {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/clipboard.rs"]
+pub(crate) mod tests;

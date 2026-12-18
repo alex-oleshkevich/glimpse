@@ -113,4 +113,5 @@ impl Served {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/clipboard_provider.rs"]
+pub(crate) mod tests;

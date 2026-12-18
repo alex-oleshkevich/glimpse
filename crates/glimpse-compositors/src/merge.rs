@@ -84,4 +84,5 @@ pub fn apply(state: &mut Snapshot, event: Event) -> Option<Resync> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/merge.rs"]
+pub(crate) mod tests;

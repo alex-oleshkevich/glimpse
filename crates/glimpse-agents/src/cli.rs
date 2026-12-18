@@ -31,4 +31,5 @@ pub enum Command {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/cli.rs"]
+pub(crate) mod tests;

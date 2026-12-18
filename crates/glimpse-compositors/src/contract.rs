@@ -88,4 +88,5 @@ pub enum Error {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/contract.rs"]
+pub(crate) mod tests;

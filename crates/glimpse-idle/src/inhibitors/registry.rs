@@ -235,4 +235,5 @@ impl Registry {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/inhibitors/registry.rs"]
+pub(crate) mod tests;

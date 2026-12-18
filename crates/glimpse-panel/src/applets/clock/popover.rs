@@ -126,4 +126,5 @@ pub fn zones(configured: &[glimpse_config::ClockTimezone]) -> Vec<Zone> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/clock/popover.rs"]
+pub(crate) mod tests;

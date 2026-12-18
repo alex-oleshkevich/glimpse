@@ -55,7 +55,9 @@ Path-scoped rules load automatically (`.claude/rules/`); skills: `service`, `app
 
 ## Testing
 
-- Tests live in a sibling `tests.rs` / `tests/*.rs` behind `#[cfg(test)] mod tests;`, never inline.
+- Unit tests live under `tests/unit/`, never inline. In the owning source file, use
+  `#[cfg(test)] #[path = "../tests/unit/foo.rs"] pub(crate) mod tests;` with the relative path
+  to the suite. Integration tests stay in `tests/*.rs`.
 - GTK tests are `#[ignore]`d and only prove anything run one per process: `just test-crate-compositor
   <crate>` or `just test-one <crate> tests::<name>`.
 - Never test against `~/.config/glimpse`: pass `--config-dir` and a temporary `XDG_CONFIG_HOME`,

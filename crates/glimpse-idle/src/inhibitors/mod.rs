@@ -6,6 +6,7 @@ mod registry;
 pub(crate) mod screen_saver;
 mod shared;
 #[cfg(test)]
+#[path = "../../tests/unit/inhibitors/test_support.rs"]
 pub(crate) mod test_support;
 
 pub use control::Idle1Server;

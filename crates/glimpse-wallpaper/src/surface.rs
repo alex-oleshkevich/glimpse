@@ -426,4 +426,5 @@ fn touched(target: &Path, file: &gio::File, other: Option<&gio::File>) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/surface.rs"]
+pub(crate) mod tests;

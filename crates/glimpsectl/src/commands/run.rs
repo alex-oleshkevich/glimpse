@@ -510,4 +510,5 @@ pub async fn applets_run(args: RunArgs, panel_app_id: &str, json: bool) -> Resul
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/commands/run.rs"]
+pub(crate) mod tests;

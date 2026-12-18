@@ -1233,4 +1233,5 @@ fn urgency(hints: &HashMap<String, OwnedValue>) -> NotificationUrgency {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/services/notifications/mod.rs"]
+pub(crate) mod tests;

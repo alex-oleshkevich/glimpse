@@ -13,4 +13,5 @@ pub fn is_sensitive(mimes: &[String]) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/selection.rs"]
+pub(crate) mod tests;

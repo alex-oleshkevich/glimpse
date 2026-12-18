@@ -11,4 +11,5 @@ pub trait Session {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/session.rs"]
+pub(crate) mod tests;

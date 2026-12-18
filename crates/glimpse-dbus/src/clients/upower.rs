@@ -429,4 +429,5 @@ fn percent_limit(properties: &Properties, key: &str) -> Option<u32> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/upower.rs"]
+pub(crate) mod tests;

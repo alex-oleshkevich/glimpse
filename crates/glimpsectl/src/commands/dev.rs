@@ -323,4 +323,5 @@ pub async fn dev_panel(args: DevPanelArgs, explicit: bool, json: bool) -> Result
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/commands/dev.rs"]
+pub(crate) mod tests;

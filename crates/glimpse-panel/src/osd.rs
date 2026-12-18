@@ -199,4 +199,5 @@ pub fn keyboard_shows(previous: &KeyboardLayouts, current: &KeyboardLayouts) -> 
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/osd.rs"]
+pub(crate) mod tests;

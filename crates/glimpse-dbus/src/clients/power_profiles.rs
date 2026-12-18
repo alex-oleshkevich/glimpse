@@ -34,4 +34,5 @@ pub fn decode_profile_names(profiles: &[HashMap<String, OwnedValue>]) -> Vec<Str
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/power_profiles.rs"]
+pub(crate) mod tests;

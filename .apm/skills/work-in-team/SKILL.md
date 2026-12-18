@@ -70,8 +70,8 @@ needs only its file and verify command. The brief then carries:
 - The worktree path to work in and the branch it is on.
 - For normal and risky beads: the architecture, structs, interfaces and file:line links the work
   builds on, so the worker writes best-in-class code instead of rediscovering the tree.
-- The repo rules that bite: `just` not raw `cargo`, no comments, tests in a sibling `<module>/tests.rs`
-  behind `#[cfg(test)] mod tests;` never inline, `timeout` around every command,
+- The repo rules that bite: `just` not raw `cargo`, no comments, unit tests under `tests/unit/`
+  declared by their owning source modules with a relative `#[path]`, `timeout` around every command,
   `env -C` instead of `cd`, never touch `~/.config/glimpse` or the main checkout.
 - What to report back, and in what shape. A live-tester brief states whether the tester can read
   images; if not, it asserts on pixels (`magick ... txt:`), the accessibility tree or log lines.
@@ -81,11 +81,11 @@ Sample worker brief:
 ```
 Bead glimpse-abc.3 (pasted verbatim below). The orchestrator already claimed this; do not claim.
 Worktree: /home/alex/projects/glimpse/.claude/worktrees/<epic>, branch <epic>. Work only there.
-Files: crates/glimpse-foo/src/bar.rs, crates/glimpse-foo/src/bar/tests.rs.
+Files: crates/glimpse-foo/src/bar.rs, crates/glimpse-foo/tests/unit/bar.rs.
 Verify: `timeout 900 just check-crate glimpse-foo`, `timeout 900 just test-crate glimpse-foo`.
 Navigate with `codegraph explore "<symbols>"` from the worktree root; `codegraph sync` after edits.
 Never open a window: GTK tests run on broadway. Never touch ~/.config/glimpse or the main checkout.
-Write no comments. Tests go in the sibling tests.rs.
+Write no comments. Unit tests go under tests/unit/; integration tests stay in tests/*.rs.
 Report: files changed, verify results, anything you could not follow.
 Last step: `bd update glimpse-abc.3 --append-notes "<what changed, verify results>"`.
 <bd show output>

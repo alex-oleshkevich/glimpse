@@ -109,4 +109,5 @@ fn ignoring_broken_pipe(result: io::Result<()>) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/finish.rs"]
+pub(crate) mod tests;

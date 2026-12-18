@@ -232,4 +232,5 @@ fn shift(mark: Mark, dx: i32, dy: i32) -> Mark {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/doc/history.rs"]
+pub(crate) mod tests;

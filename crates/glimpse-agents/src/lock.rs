@@ -126,4 +126,5 @@ pub async fn session(system: &zbus::Connection) -> Result<Login1SessionProxy<'st
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/lock.rs"]
+pub(crate) mod tests;

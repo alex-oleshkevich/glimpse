@@ -311,4 +311,5 @@ pub async fn drive(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/polkit/helper.rs"]
+pub(crate) mod tests;

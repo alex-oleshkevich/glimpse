@@ -162,4 +162,5 @@ fn line_column(text: &str, offset: usize) -> (usize, usize) {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/error.rs"]
+pub(crate) mod tests;

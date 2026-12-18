@@ -447,4 +447,5 @@ fn nonempty(value: String) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/services/session_actions.rs"]
+pub(crate) mod tests;

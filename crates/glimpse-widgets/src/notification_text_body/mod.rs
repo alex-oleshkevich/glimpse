@@ -80,4 +80,5 @@ fn reference(name: &str) -> Option<char> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/notification_text_body.rs"]
+pub(crate) mod tests;

@@ -24,3 +24,7 @@ pub fn json(format: ColorFormat, [red, green, blue]: [u8; 3]) -> String {
     })
     .to_string()
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/pick.rs"]
+pub(crate) mod tests;

@@ -131,4 +131,5 @@ fn apply_slot(indicator: &Indicator, spec: Option<&IndicatorSpec>) {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/status_island.rs"]
+pub(crate) mod tests;

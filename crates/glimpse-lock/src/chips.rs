@@ -81,4 +81,5 @@ fn generic_icon() -> Option<gio::Icon> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/chips.rs"]
+pub(crate) mod tests;

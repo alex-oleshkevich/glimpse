@@ -680,4 +680,5 @@ fn history_points(raw: Vec<(u32, f64, u32)>) -> Vec<HistoryPoint> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/services/battery.rs"]
+pub(crate) mod tests;

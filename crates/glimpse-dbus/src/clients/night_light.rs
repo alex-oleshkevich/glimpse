@@ -199,4 +199,5 @@ impl NightLightProviderHandle {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/night_light.rs"]
+pub(crate) mod tests;

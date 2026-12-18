@@ -524,7 +524,9 @@ impl Watch {
 pub use process::ProcessLauncher;
 
 #[cfg(test)]
-mod process;
+#[path = "../../../tests/unit/services/exec/launcher/process.rs"]
+pub(crate) mod process;
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/exec/launcher.rs"]
+pub(crate) mod tests;

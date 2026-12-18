@@ -1699,4 +1699,5 @@ impl Service for Exec {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/exec/mod.rs"]
+pub(crate) mod tests;

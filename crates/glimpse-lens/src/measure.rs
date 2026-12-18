@@ -55,4 +55,5 @@ fn json(segment: Segment) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/measure.rs"]
+pub(crate) mod tests;

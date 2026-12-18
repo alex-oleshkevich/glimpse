@@ -803,4 +803,5 @@ fn decode_severity(severity: u8) -> AlertSeverity {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/weather.rs"]
+pub(crate) mod tests;

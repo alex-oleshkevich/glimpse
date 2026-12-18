@@ -137,4 +137,5 @@ impl WorkspaceList {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/workspace_list.rs"]
+pub(crate) mod tests;

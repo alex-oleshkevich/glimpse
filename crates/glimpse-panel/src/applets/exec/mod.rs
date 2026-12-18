@@ -454,4 +454,5 @@ impl Applet for Exec {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/exec.rs"]
+pub(crate) mod tests;

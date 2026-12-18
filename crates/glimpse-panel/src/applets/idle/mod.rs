@@ -206,4 +206,5 @@ impl Idle {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/idle.rs"]
+pub(crate) mod tests;

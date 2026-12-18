@@ -8,7 +8,8 @@ mod subscription;
 mod sun;
 
 #[cfg(test)]
-mod testing;
+#[path = "../tests/unit/testing.rs"]
+pub(crate) mod testing;
 
 pub use {
     context::Ctx,

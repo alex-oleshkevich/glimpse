@@ -171,4 +171,5 @@ fn step(dx: f64, dy: f64) -> Option<(bool, bool)> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/pager.rs"]
+pub(crate) mod tests;

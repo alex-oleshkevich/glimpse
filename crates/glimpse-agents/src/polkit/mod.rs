@@ -532,4 +532,5 @@ impl Driver {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/polkit.rs"]
+pub(crate) mod tests;

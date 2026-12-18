@@ -645,4 +645,5 @@ pub(crate) fn command_error(error: &ProviderError) -> CommandError {
 }
 
 #[cfg(test)]
+#[path = "../../tests/unit/services/compositor/mod.rs"]
 pub(crate) mod tests;

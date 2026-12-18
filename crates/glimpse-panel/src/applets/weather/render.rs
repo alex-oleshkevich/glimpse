@@ -402,4 +402,5 @@ pub fn tooltip(format: &str, place: &str, current: &CurrentWeather) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/weather/render.rs"]
+pub(crate) mod tests;

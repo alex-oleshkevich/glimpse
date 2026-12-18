@@ -187,4 +187,5 @@ impl<T> Cache<T> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/background.rs"]
+pub(crate) mod tests;

@@ -2,7 +2,8 @@ mod identify;
 mod model;
 mod pulse;
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/audio.rs"]
+pub(crate) mod tests;
 
 pub use model::*;
 

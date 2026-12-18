@@ -740,4 +740,5 @@ pub fn missing_directory(output: Option<&Path>) -> Option<PathBuf> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/cli/mod.rs"]
+pub(crate) mod tests;

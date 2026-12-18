@@ -240,4 +240,5 @@ async fn watch_battery(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/services.rs"]
+pub(crate) mod tests;

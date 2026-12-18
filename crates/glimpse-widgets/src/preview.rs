@@ -334,4 +334,5 @@ fn theme_css() -> PathBuf {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/preview.rs"]
+pub(crate) mod tests;

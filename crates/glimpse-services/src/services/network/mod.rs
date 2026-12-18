@@ -1524,4 +1524,5 @@ impl Network {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/network/mod.rs"]
+pub(crate) mod tests;

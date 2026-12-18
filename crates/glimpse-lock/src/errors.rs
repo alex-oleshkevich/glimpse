@@ -40,4 +40,5 @@ pub fn exit(error: &anyhow::Error) -> Exit {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/errors.rs"]
+pub(crate) mod tests;

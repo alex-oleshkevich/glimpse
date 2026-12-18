@@ -487,4 +487,5 @@ pub async fn applets_restart(id: String) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/commands/applets.rs"]
+pub(crate) mod tests;

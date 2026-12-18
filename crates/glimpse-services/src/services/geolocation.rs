@@ -478,4 +478,5 @@ async fn read(bus: &Connection, path: OwnedObjectPath) -> Option<GeoCoordinates>
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/services/geolocation.rs"]
+pub(crate) mod tests;

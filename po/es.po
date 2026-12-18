@@ -519,7 +519,7 @@ msgstr "Abrir evento"
 
 #: crates/glimpse-panel/src/applets/agenda.rs:194
 #: crates/glimpse-panel/src/applets/printing/render.rs:161
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:235
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:359
 #: crates/glimpse-panel/src/applets/privacy/render.rs:73
 msgid "Location"
 msgstr "Ubicación"
@@ -631,7 +631,7 @@ msgstr[0] "{count} aplicación más"
 msgstr[1] "{count} aplicaciones más"
 
 #: crates/glimpse-panel/src/applets/audio/render.rs:82
-#: crates/glimpse-panel/src/applets/audio/render/tests.rs:89
+#: crates/glimpse-panel/tests/unit/applets/audio/render.rs:91
 #: crates/glimpse-widgets/src/widget_demo_popover/imp.rs:61
 msgid "Muted"
 msgstr "Silenciado"
@@ -643,7 +643,7 @@ msgid "{percent}%"
 msgstr "{percent} %"
 
 #: crates/glimpse-panel/src/applets/audio/render.rs:150
-#: crates/glimpse-panel/src/applets/audio/render/tests.rs:204
+#: crates/glimpse-panel/tests/unit/applets/audio/render.rs:206
 msgid "Unknown application"
 msgstr "Aplicación desconocida"
 
@@ -862,7 +862,7 @@ msgstr "Altavoz"
 
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:328
 #: crates/glimpse-panel/src/applets/display/render.rs:78
-#: crates/glimpse-panel/src/applets/display/render/tests.rs:194
+#: crates/glimpse-panel/tests/unit/applets/display/render.rs:194
 #: crates/glimpse-panel/src/applets/keyboard/indicator.rs:101
 #: crates/glimpse-widgets/blueprints/keyboard_popover.blp:12
 msgid "Keyboard"
@@ -1119,12 +1119,12 @@ msgid "{name}: {percent}%"
 msgstr "{name}: {percent} %"
 
 #: crates/glimpse-panel/src/applets/exec/dom.rs:1294
-#: crates/glimpse-panel/src/applets/exec/dom/tests.rs:406
+#: crates/glimpse-panel/tests/unit/applets/exec/dom.rs:406
 msgid "Unsupported: {name}"
 msgstr "No compatible: {name}"
 
 #: crates/glimpse-panel/src/applets/exec/dom.rs:1299
-#: crates/glimpse-panel/src/applets/exec/dom/tests.rs:411
+#: crates/glimpse-panel/tests/unit/applets/exec/dom.rs:411
 msgid "This applet asked for an element glimpse does not render"
 msgstr "Este applet pidió un elemento que glimpse no muestra"
 
@@ -1154,12 +1154,12 @@ msgid "Not running"
 msgstr "No se está ejecutando"
 
 #: crates/glimpse-panel/src/applets/exec/render.rs:19
-#: crates/glimpse-panel/src/applets/exec/render/tests.rs:110
+#: crates/glimpse-panel/tests/unit/applets/exec/render.rs:110
 msgid "The applet stopped"
 msgstr "El applet se detuvo"
 
 #: crates/glimpse-panel/src/applets/exec/render.rs:21
-#: crates/glimpse-panel/src/applets/exec/render/tests.rs:128
+#: crates/glimpse-panel/tests/unit/applets/exec/render.rs:128
 msgid "The applet keeps exiting. It restarts on its own."
 msgstr "El applet se cierra una y otra vez. Se reinicia solo."
 
@@ -1291,7 +1291,7 @@ msgstr "En pausa"
 #: crates/glimpse-panel/src/applets/mpris/render.rs:34
 #: crates/glimpse-panel/src/applets/printing/render.rs:133
 #: crates/glimpse-panel/src/applets/printing/render.rs:191
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:283
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:407
 msgid "Stopped"
 msgstr "Detenido"
 
@@ -1396,9 +1396,9 @@ msgid "Not connected"
 msgstr "No conectado"
 
 #: crates/glimpse-panel/src/applets/network/render.rs:50
-#: crates/glimpse-panel/src/applets/network/render/tests.rs:56
-#: crates/glimpse-panel/src/applets/network/render/tests.rs:64
-#: crates/glimpse-panel/src/applets/network/render/tests.rs:77
+#: crates/glimpse-panel/tests/unit/applets/network/render.rs:56
+#: crates/glimpse-panel/tests/unit/applets/network/render.rs:64
+#: crates/glimpse-panel/tests/unit/applets/network/render.rs:77
 msgid "Metered connection"
 msgstr "Conexión medida"
 
@@ -1455,7 +1455,7 @@ msgid "Open, encrypted"
 msgstr "Abierta, cifrada"
 
 #: crates/glimpse-panel/src/applets/network/render.rs:206
-#: crates/glimpse-panel/src/applets/network/render/tests.rs:281
+#: crates/glimpse-panel/tests/unit/applets/network/render.rs:281
 msgid "{count} more network"
 msgid_plural "{count} more networks"
 msgstr[0] "{count} red más"
@@ -1464,7 +1464,7 @@ msgstr[1] "{count} redes más"
 #: crates/glimpse-panel/src/applets/network/render.rs:232
 #: crates/glimpse-panel/src/applets/next_event/render.rs:252
 #: crates/glimpse-panel/src/applets/printing/render.rs:163
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:250
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:374
 #: crates/glimpse-widgets/src/display_list/mod.rs:157
 #: crates/glimpse-widgets/src/printing_popover/mod.rs:155
 msgid "Status"
@@ -1610,7 +1610,7 @@ msgid "Some items could not be deleted."
 msgstr "Algunos elementos no se pudieron eliminar."
 
 #: crates/glimpse-panel/src/applets/places/render.rs:57
-#: crates/glimpse-panel/src/applets/places/render/tests.rs:118
+#: crates/glimpse-panel/tests/unit/applets/places/render.rs:118
 msgid "Home"
 msgstr "Carpeta personal"
 
@@ -1668,7 +1668,7 @@ msgstr "Tecnología"
 
 #: crates/glimpse-panel/src/applets/power/render.rs:160
 #: crates/glimpse-panel/src/applets/printing/render.rs:160
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:234
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:358
 #: crates/glimpse-widgets/src/display_list/mod.rs:167
 msgid "Model"
 msgstr "Modelo"
@@ -1695,20 +1695,20 @@ msgid "Since unplugged"
 msgstr "Desde que se desenchufó"
 
 #: crates/glimpse-panel/src/applets/power/render.rs:309
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:454
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:467
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:535
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:454
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:467
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:535
 msgid "Now"
 msgstr "Ahora"
 
 #: crates/glimpse-panel/src/applets/power/render.rs:327
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:440
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:519
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:440
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:519
 msgid "{time} · {percent}%"
 msgstr "{time} · {percent} %"
 
 #: crates/glimpse-panel/src/applets/power/render.rs:359
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:787
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:787
 msgid "Kept awake"
 msgstr "Mantenido activo"
 
@@ -1816,7 +1816,7 @@ msgstr "No se pudo reintentar el trabajo de impresión"
 #: crates/glimpse-panel/src/applets/printing/indicator.rs:112
 #: crates/glimpse-panel/src/applets/printing/render.rs:132
 #: crates/glimpse-panel/src/applets/printing/render.rs:165
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:250
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:374
 #: crates/glimpse-widgets/blueprints/printing_popover.blp:12
 msgid "Printing"
 msgstr "Impresión"
@@ -1868,7 +1868,7 @@ msgid "Aborted"
 msgstr "Interrumpido"
 
 #: crates/glimpse-panel/src/applets/printing/render.rs:182
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:278
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:402
 msgid "Not accepting jobs"
 msgstr "No acepta trabajos"
 
@@ -2332,7 +2332,7 @@ msgstr "--portal necesita una pantalla como destino"
 #: crates/glimpse-shot/src/gui/app.rs:522
 #: crates/glimpse-shot/src/gui/app.rs:652
 #: crates/glimpse-shot/src/gui/app.rs:936 crates/glimpse-shot/src/notify.rs:288
-#: crates/glimpse-shot/src/notify/tests.rs:305
+#: crates/glimpse-shot/tests/unit/notify.rs:305
 #: crates/glimpse-widgets/blueprints/shot_result_page.blp:58
 #: data/me.aresa.Glimpse.Shot.desktop:3
 msgid "Screenshot"
@@ -2450,30 +2450,30 @@ msgstr "Se guardó «{name}»"
 
 #: crates/glimpse-shot/src/gui/result.rs:1134
 #: crates/glimpse-shot/src/notify.rs:415
-#: crates/glimpse-shot/src/notify/tests.rs:321
+#: crates/glimpse-shot/tests/unit/notify.rs:321
 msgid "Show in Folder"
 msgstr "Mostrar en la carpeta"
 
 #: crates/glimpse-shot/src/notify.rs:401
-#: crates/glimpse-shot/src/notify/tests.rs:307
+#: crates/glimpse-shot/tests/unit/notify.rs:307
 msgid "Screenshot saved"
 msgstr "Captura de pantalla guardada"
 
 #: crates/glimpse-shot/src/notify.rs:402
-#: crates/glimpse-shot/src/notify/tests.rs:340
+#: crates/glimpse-shot/tests/unit/notify.rs:340
 msgid "Screenshot copied"
 msgstr "Captura de pantalla copiada"
 
 #: crates/glimpse-shot/src/notify.rs:413
-#: crates/glimpse-shot/src/notify/tests.rs:319
+#: crates/glimpse-shot/tests/unit/notify.rs:319
 msgctxt "notification action"
 msgid "Open"
 msgstr "Abrir"
 
 #: crates/glimpse-shot/src/portal.rs:127
-#: crates/glimpse-shot/src/portal/tests.rs:41
-#: crates/glimpse-shot/src/portal/tests.rs:42
-#: crates/glimpse-shot/src/portal/tests.rs:599
+#: crates/glimpse-shot/tests/unit/portal.rs:41
+#: crates/glimpse-shot/tests/unit/portal.rs:42
+#: crates/glimpse-shot/tests/unit/portal.rs:599
 #: crates/glimpse-widgets/src/shot_banner/mod.rs:56
 msgid "An application"
 msgstr "Una aplicación"

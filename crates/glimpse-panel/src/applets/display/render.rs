@@ -206,4 +206,5 @@ pub fn tooltip(outputs: &[OutputInfo]) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/display/render.rs"]
+pub(crate) mod tests;

@@ -240,4 +240,5 @@ fn activation_token() -> Option<gtk4::glib::GString> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/applet/popover.rs"]
+pub(crate) mod tests;

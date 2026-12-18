@@ -83,4 +83,5 @@ impl From<&crate::Config> for DesktopColorScheme {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/schema/appearance.rs"]
+pub(crate) mod tests;

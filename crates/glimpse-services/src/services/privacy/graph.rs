@@ -55,4 +55,5 @@ impl Graph {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/privacy/graph.rs"]
+pub(crate) mod tests;

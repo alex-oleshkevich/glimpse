@@ -107,4 +107,5 @@ fn valid(candidate: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/process.rs"]
+pub(crate) mod tests;

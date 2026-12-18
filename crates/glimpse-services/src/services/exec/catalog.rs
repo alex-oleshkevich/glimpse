@@ -235,4 +235,5 @@ pub fn expand(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/exec/catalog.rs"]
+pub(crate) mod tests;

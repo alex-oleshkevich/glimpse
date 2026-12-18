@@ -32,4 +32,5 @@ pub fn esc(interaction: &Interaction) -> EscOutcome {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/doc/esc.rs"]
+pub(crate) mod tests;

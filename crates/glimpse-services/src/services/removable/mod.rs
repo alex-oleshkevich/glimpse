@@ -867,4 +867,5 @@ fn merge_filesystem(held: &mut FilesystemProperties, from: FilesystemProperties)
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/removable.rs"]
+pub(crate) mod tests;

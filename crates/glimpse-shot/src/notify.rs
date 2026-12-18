@@ -450,4 +450,5 @@ trait FileManager1 {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/notify.rs"]
+pub(crate) mod tests;

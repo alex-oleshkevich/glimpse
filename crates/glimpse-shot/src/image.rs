@@ -40,4 +40,5 @@ pub fn load(path: &Path) -> anyhow::Result<Document> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/image.rs"]
+pub(crate) mod tests;

@@ -22,14 +22,14 @@ just gen-config-schema
 just gen-config-commented
 ```
 
-`schema/tests.rs` asserts `data/config.default.toml`, `data/config.commented.toml` and
+The schema unit tests assert `data/config.default.toml`, `data/config.commented.toml` and
 `data/config.schema.json` equal the compiled types. Skipping this fails `just test` with a diff that
 looks unrelated to the change.
 
 Only add the name to `Panel::default()` if the applet should ship on by default. A name in the
 default zones that does not resolve is an `unknown applet` load error on an untouched installation,
 which is why `every_name_in_the_default_zones_resolves_to_a_kind`, in
-`applets/tests/configured.rs`, exists.
+`tests/unit/applets/configured.rs`, exists.
 
 ## 2. The module — `crates/glimpse-panel/src/applets/<name>.rs`
 

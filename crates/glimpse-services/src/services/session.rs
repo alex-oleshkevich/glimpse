@@ -161,4 +161,5 @@ async fn locked_events(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/services/session.rs"]
+pub(crate) mod tests;

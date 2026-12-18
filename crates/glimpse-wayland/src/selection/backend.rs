@@ -566,4 +566,5 @@ source_dispatch!(
 );
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/selection/backend.rs"]
+pub(crate) mod tests;

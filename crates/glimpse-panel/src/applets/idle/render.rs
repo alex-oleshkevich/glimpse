@@ -218,4 +218,5 @@ pub fn to_inhibitor_entries(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/idle/render.rs"]
+pub(crate) mod tests;

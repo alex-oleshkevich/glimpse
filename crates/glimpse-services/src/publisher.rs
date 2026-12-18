@@ -40,4 +40,5 @@ impl<P: PartialEq> Publisher<P> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/publisher.rs"]
+pub(crate) mod tests;

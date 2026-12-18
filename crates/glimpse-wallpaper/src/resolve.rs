@@ -204,4 +204,5 @@ fn resolved_image(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/resolve.rs"]
+pub(crate) mod tests;

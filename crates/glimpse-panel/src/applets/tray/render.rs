@@ -79,4 +79,5 @@ pub fn tooltip(item: &TrayItem) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/tray/render.rs"]
+pub(crate) mod tests;

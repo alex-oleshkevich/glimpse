@@ -94,4 +94,5 @@ fn format(name: &str) -> Result<ColorFormat, String> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/cli.rs"]
+pub(crate) mod tests;

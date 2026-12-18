@@ -2003,4 +2003,5 @@ where
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/exec/tree/mod.rs"]
+pub(crate) mod tests;

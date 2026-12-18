@@ -247,4 +247,5 @@ impl Privacy {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/privacy.rs"]
+pub(crate) mod tests;

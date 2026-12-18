@@ -231,4 +231,5 @@ pub(crate) fn trash_source(trash_files: PathBuf) -> BoxStream<'static, Event> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/places/sources.rs"]
+pub(crate) mod tests;

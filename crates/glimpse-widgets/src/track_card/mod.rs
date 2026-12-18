@@ -102,4 +102,5 @@ fn set_cleaned(label: &gtk4::Label, text: &str, cap: usize) {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/track_card.rs"]
+pub(crate) mod tests;

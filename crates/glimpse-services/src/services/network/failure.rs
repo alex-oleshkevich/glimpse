@@ -91,4 +91,5 @@ pub fn from_vpn(state: nm::VpnState) -> Result<(), Failure> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/network/failure.rs"]
+pub(crate) mod tests;

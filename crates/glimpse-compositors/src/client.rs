@@ -387,4 +387,5 @@ impl Handle {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/client.rs"]
+pub(crate) mod tests;

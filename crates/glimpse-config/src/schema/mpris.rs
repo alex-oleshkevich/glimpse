@@ -27,4 +27,5 @@ impl Default for Mpris {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/schema/mpris.rs"]
+pub(crate) mod tests;

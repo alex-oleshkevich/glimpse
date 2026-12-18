@@ -376,6 +376,8 @@ impl Drop for SourceGuard {
 }
 
 #[cfg(test)]
+#[path = "../../tests/unit/applet/testing.rs"]
 pub(crate) mod testing;
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/applet.rs"]
+pub(crate) mod tests;

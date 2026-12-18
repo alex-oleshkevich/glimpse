@@ -50,4 +50,5 @@ where
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/schema/geolocation.rs"]
+pub(crate) mod tests;

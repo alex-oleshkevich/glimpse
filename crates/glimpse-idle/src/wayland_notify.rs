@@ -302,4 +302,5 @@ delegate_noop!(Backend: ignore wl_seat::WlSeat);
 delegate_noop!(Backend: ignore ExtIdleNotifierV1);
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/wayland_notify.rs"]
+pub(crate) mod tests;

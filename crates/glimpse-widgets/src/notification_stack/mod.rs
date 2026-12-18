@@ -493,4 +493,5 @@ fn summary(count: usize) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/notification_stack.rs"]
+pub(crate) mod tests;

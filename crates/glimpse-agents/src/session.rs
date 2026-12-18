@@ -277,4 +277,5 @@ pub(crate) async fn notify(session: &zbus::Connection, reason: &str) {
 
 mod logout;
 #[cfg(test)]
+#[path = "../tests/unit/session.rs"]
 pub(crate) mod tests;

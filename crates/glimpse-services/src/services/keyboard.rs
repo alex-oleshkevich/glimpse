@@ -565,4 +565,5 @@ fn remember_key(remember: Remember, focused: Option<&WindowInfo>) -> Option<Stor
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/services/keyboard.rs"]
+pub(crate) mod tests;

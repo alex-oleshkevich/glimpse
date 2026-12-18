@@ -389,4 +389,5 @@ pub fn register_resources() -> Result<(), glib::Error> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/mod.rs"]
+pub(crate) mod tests;

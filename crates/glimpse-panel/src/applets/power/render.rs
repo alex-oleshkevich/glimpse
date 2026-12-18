@@ -456,4 +456,5 @@ fn tenths(milli: u32) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/power/render.rs"]
+pub(crate) mod tests;

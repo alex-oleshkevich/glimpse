@@ -386,4 +386,5 @@ fn is_network(device_uri: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/printing/render.rs"]
+pub(crate) mod tests;

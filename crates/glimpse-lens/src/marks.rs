@@ -305,4 +305,5 @@ impl Track {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/marks.rs"]
+pub(crate) mod tests;

@@ -213,4 +213,5 @@ pub(crate) fn pill_origin(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/overlay.rs"]
+pub(crate) mod tests;

@@ -240,4 +240,5 @@ fn span(length: TimeDelta) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/applets/agenda.rs"]
+pub(crate) mod tests;

@@ -170,4 +170,5 @@ fn open_editor(gui: &GuiArgs, terminal: Terminal) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/mod.rs"]
+pub(crate) mod tests;

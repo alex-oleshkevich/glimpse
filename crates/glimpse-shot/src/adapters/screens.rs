@@ -237,4 +237,5 @@ impl Screens for WaylandScreens<'_> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/adapters/screens.rs"]
+pub(crate) mod tests;

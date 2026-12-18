@@ -259,4 +259,5 @@ pub fn cropped(frame: &Frame, crop: Rect<BufferPx>) -> Frame {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/adapters/windows.rs"]
+pub(crate) mod tests;

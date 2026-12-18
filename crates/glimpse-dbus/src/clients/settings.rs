@@ -305,4 +305,5 @@ async fn follow(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/settings.rs"]
+pub(crate) mod tests;

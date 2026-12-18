@@ -202,4 +202,5 @@ fn polar_phase(date: NaiveDate, latitude: f64) -> SolarPhase {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/services/solar.rs"]
+pub(crate) mod tests;

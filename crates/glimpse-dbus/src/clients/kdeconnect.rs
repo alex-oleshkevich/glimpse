@@ -200,4 +200,5 @@ pub fn decode_auto_share_disabled(properties: &Properties) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/kdeconnect.rs"]
+pub(crate) mod tests;

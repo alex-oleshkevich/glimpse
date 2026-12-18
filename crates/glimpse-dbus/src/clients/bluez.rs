@@ -352,4 +352,5 @@ pub fn codec(codec: u8, configuration: Option<&[u8]>) -> Codec {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/bluez.rs"]
+pub(crate) mod tests;

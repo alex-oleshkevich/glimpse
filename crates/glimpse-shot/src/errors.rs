@@ -141,4 +141,5 @@ fn kind(code: Exit) -> ErrorKind {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/errors.rs"]
+pub(crate) mod tests;

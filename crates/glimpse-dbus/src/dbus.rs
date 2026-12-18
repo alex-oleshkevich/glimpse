@@ -149,4 +149,5 @@ where
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/dbus.rs"]
+pub(crate) mod tests;

@@ -814,4 +814,5 @@ fn number(metadata: &HashMap<String, OwnedValue>, key: &str) -> Option<i64> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/mpris.rs"]
+pub(crate) mod tests;

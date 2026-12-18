@@ -122,4 +122,5 @@ impl Probe {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/blur.rs"]
+pub(crate) mod tests;

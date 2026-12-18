@@ -353,4 +353,5 @@ fn codec_name(codec: Codec) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/bluetooth/render.rs"]
+pub(crate) mod tests;

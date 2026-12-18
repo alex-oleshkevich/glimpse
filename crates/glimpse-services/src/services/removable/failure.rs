@@ -52,4 +52,5 @@ pub fn classify(action: Action, error: &zbus::Error) -> Result<(), Failure> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/removable/failure.rs"]
+pub(crate) mod tests;

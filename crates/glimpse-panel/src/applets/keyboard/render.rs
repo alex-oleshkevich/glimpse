@@ -56,4 +56,5 @@ pub fn step(layouts: &KeyboardLayouts, target: LayoutRef) -> Option<u8> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/keyboard/render.rs"]
+pub(crate) mod tests;

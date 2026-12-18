@@ -178,4 +178,5 @@ fn horizon(settings: &NextEventConfig) -> TimeDelta {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/next_event.rs"]
+pub(crate) mod tests;

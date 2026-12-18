@@ -337,4 +337,5 @@ fn bounded(start: DateTime<Utc>, end: DateTime<Utc>) -> DateTime<Utc> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/calendar.rs"]
+pub(crate) mod tests;

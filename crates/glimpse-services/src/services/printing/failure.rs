@@ -53,4 +53,5 @@ pub fn classify(action: Action, error: &IppError) -> Result<(), Failure> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/printing/failure.rs"]
+pub(crate) mod tests;

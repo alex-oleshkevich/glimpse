@@ -291,4 +291,5 @@ pub(crate) fn app_label(id: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/applets/mod.rs"]
+pub(crate) mod tests;

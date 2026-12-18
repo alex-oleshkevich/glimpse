@@ -79,4 +79,5 @@ fn themed(name: &str) -> gio::Icon {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/status.rs"]
+pub(crate) mod tests;

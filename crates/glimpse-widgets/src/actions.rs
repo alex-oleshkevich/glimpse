@@ -39,4 +39,5 @@ fn verdict_state(verdict: &Result<(), String>) -> glib::Variant {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/actions.rs"]
+pub(crate) mod tests;

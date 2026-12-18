@@ -720,4 +720,5 @@ fn on_first_paint(window: &gtk4::Window, shared: Weak<Shared>, painted: Rc<Cell<
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/surface.rs"]
+pub(crate) mod tests;

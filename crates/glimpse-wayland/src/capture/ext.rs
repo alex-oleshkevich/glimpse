@@ -396,7 +396,8 @@ impl Dispatch<ExtForeignToplevelHandleV1, ()> for State {
 delegate_dispatch!(State: [wl_callback::WlCallback: Synced] => Synced);
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/capture/ext.rs"]
+pub(crate) mod tests;
 delegate_noop!(State: ignore wl_shm::WlShm);
 delegate_noop!(State: ignore wl_shm_pool::WlShmPool);
 delegate_noop!(State: ignore wl_buffer::WlBuffer);

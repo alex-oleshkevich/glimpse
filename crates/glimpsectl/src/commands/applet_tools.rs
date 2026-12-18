@@ -59,4 +59,5 @@ pub(super) fn marked(path: &Path) -> Result<(String, fs::Metadata)> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/commands/applet_tools.rs"]
+pub(crate) mod tests;

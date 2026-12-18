@@ -294,4 +294,5 @@ fn pair(coordinates: &GeoCoordinates) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/weather.rs"]
+pub(crate) mod tests;

@@ -140,4 +140,5 @@ pub enum AudioError {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/audio/model.rs"]
+pub(crate) mod tests;

@@ -245,4 +245,5 @@ fn rename(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/workspace_name/indicator.rs"]
+pub(crate) mod tests;

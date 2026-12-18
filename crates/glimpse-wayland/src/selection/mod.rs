@@ -281,4 +281,5 @@ impl Drop for Owned {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/selection.rs"]
+pub(crate) mod tests;

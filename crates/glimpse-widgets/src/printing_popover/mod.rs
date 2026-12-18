@@ -203,4 +203,5 @@ const NETWORK_ICON: &str = "printer-network-symbolic";
 const LOCAL_ICON: &str = "printer-symbolic";
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/printing_popover.rs"]
+pub(crate) mod tests;

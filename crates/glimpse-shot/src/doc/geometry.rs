@@ -73,4 +73,5 @@ fn intersects(output: Rect<Logical>, rect: Rect<Logical>) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/doc/geometry.rs"]
+pub(crate) mod tests;

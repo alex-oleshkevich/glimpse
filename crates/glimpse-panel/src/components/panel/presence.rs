@@ -106,4 +106,5 @@ impl Presence {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/components/panel/presence.rs"]
+pub(crate) mod tests;

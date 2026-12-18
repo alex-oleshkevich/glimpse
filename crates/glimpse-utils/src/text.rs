@@ -32,4 +32,5 @@ pub fn clean(text: &str, cap: usize) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/text.rs"]
+pub(crate) mod tests;

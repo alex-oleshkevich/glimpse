@@ -417,4 +417,5 @@ pub async fn location(ctx: Ctx<Privacy>) -> Events {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/privacy/source/mod.rs"]
+pub(crate) mod tests;

@@ -25,4 +25,5 @@ pub fn track_of(players: &MprisPlayers, art: Option<&(String, gdk::Texture)>) ->
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/media.rs"]
+pub(crate) mod tests;

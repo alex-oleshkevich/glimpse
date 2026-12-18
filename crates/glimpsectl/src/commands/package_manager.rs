@@ -769,4 +769,5 @@ pub fn applet_uninstall(id: String) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/commands/package_manager.rs"]
+pub(crate) mod tests;

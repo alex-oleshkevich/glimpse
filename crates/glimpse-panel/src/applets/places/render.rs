@@ -155,4 +155,5 @@ pub fn activation(places: &PlacesState, id: &str) -> Option<Activation> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/places/render.rs"]
+pub(crate) mod tests;

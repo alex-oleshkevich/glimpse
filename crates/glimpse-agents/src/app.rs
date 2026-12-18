@@ -829,4 +829,5 @@ pub fn bluetooth_answer(kind: &bluetooth::Kind, response: Response) -> bluetooth
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/app.rs"]
+pub(crate) mod tests;

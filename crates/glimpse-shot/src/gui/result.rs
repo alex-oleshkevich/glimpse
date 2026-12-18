@@ -1303,4 +1303,5 @@ pub fn home_relative(path: &Path, home: &Path) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/gui/result.rs"]
+pub(crate) mod tests;

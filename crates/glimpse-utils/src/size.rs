@@ -14,4 +14,5 @@ pub fn bytes(n: u64) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/size.rs"]
+pub(crate) mod tests;

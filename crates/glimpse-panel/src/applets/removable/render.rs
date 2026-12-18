@@ -245,4 +245,5 @@ pub fn wording(failure: RemovableFailure) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/removable/render.rs"]
+pub(crate) mod tests;

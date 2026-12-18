@@ -117,4 +117,5 @@ impl Selection for FakeSelection {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/selection.rs"]
+pub(crate) mod tests;

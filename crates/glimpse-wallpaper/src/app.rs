@@ -318,4 +318,5 @@ fn list_gdk_monitors() -> Vec<gdk::Monitor> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/app.rs"]
+pub(crate) mod tests;

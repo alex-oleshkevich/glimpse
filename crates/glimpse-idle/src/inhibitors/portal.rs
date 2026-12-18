@@ -281,4 +281,5 @@ pub async fn start(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/inhibitors/portal.rs"]
+pub(crate) mod tests;

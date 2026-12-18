@@ -729,4 +729,5 @@ impl AppletHandle {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/applet/runtime.rs"]
+pub(crate) mod tests;

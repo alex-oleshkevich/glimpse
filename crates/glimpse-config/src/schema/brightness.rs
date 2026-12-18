@@ -33,4 +33,5 @@ where
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/schema/brightness.rs"]
+pub(crate) mod tests;

@@ -90,4 +90,5 @@ pub trait Systemd1Service {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/systemd1.rs"]
+pub(crate) mod tests;

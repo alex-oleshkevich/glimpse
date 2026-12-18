@@ -45,8 +45,8 @@ answers `version` and 1 otherwise; exit 4 means another provider owns the name.
 
 ## Tests
 
-The suite runs against `FakeHyprland` in `hyprland/testing.rs`: real Unix sockets in a temporary
-directory that reply to scripted commands and replay scripted event lines. A backend takes its
+`FakeHyprland` in `tests/unit/hyprland/testing.rs` uses real Unix sockets in a temporary
+directory to reply to scripted commands and replay scripted event lines. A backend takes its
 directory through `Hyprland::at`, so no test reads the process environment. `spawn_live` paces the
 lines and keeps the event socket open, as Hyprland does; it ticks a paused clock every 1 ms, because
 tokio's auto-advance jumps to the next timer on every socket handoff.

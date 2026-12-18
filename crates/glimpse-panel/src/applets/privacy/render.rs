@@ -232,4 +232,5 @@ pub fn tooltip(kind: PrivacyResource, usages: &[&ServiceUsage], format: Option<&
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/privacy/render.rs"]
+pub(crate) mod tests;

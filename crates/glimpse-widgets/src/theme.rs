@@ -287,4 +287,5 @@ fn report_parsing_errors(provider: &CssProvider) {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/theme.rs"]
+pub(crate) mod tests;

@@ -501,4 +501,5 @@ fn inode(dir: &Path) -> Option<u64> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/watch.rs"]
+pub(crate) mod tests;

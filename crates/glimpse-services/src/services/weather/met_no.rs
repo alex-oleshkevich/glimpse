@@ -436,4 +436,5 @@ fn met_no_warnings(alerts: &MetNoAlerts) -> Vec<WeatherAlert> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/weather/met_no.rs"]
+pub(crate) mod tests;

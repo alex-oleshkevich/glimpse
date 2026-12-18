@@ -107,4 +107,5 @@ fn text(failing: &[FailingSource]) -> (String, String) {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/notify.rs"]
+pub(crate) mod tests;

@@ -77,4 +77,5 @@ where
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/event.rs"]
+pub(crate) mod tests;

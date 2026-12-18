@@ -135,4 +135,5 @@ pub(crate) async fn start(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/provider.rs"]
+pub(crate) mod tests;

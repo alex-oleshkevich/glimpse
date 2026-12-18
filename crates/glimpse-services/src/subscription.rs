@@ -129,4 +129,5 @@ impl<S: Service> Live<S> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/subscription.rs"]
+pub(crate) mod tests;

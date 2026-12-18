@@ -630,4 +630,5 @@ pub fn color(text: &str) -> gdk::RGBA {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/raster.rs"]
+pub(crate) mod tests;

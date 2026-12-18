@@ -62,4 +62,5 @@ fn warn_once(pattern: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/lock_clock.rs"]
+pub(crate) mod tests;

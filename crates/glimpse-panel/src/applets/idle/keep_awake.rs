@@ -147,4 +147,5 @@ where
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/idle/keep_awake.rs"]
+pub(crate) mod tests;

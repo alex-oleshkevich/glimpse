@@ -153,4 +153,5 @@ pub(crate) fn app_name(app: &AudioApp) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/audio/render.rs"]
+pub(crate) mod tests;

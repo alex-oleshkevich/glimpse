@@ -1119,4 +1119,5 @@ fn under(host: &str, domain: &str) -> bool {
 mod zones;
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/services/calendar/mod.rs"]
+pub(crate) mod tests;

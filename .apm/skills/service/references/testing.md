@@ -6,7 +6,7 @@ testing.
 
 ## The scaffolding
 
-`crates/glimpse-services/src/testing.rs`, a `#[cfg(test)] mod` at the crate root:
+The crate root loads `crates/glimpse-services/tests/unit/testing.rs` as `crate::testing` under `#[cfg(test)]`.
 
 | | |
 | --- | --- |

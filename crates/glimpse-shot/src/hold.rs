@@ -206,4 +206,5 @@ pub(crate) async fn until_done(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/hold.rs"]
+pub(crate) mod tests;

@@ -178,4 +178,5 @@ pub fn watch_theme(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/theme.rs"]
+pub(crate) mod tests;

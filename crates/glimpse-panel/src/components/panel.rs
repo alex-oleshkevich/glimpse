@@ -672,4 +672,5 @@ fn pixels(margin: u32) -> i32 {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/components/panel.rs"]
+pub(crate) mod tests;

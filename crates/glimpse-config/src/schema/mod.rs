@@ -171,4 +171,5 @@ pub fn placed_applets(config: &Config) -> impl Iterator<Item = (&str, Applet)> +
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/schema.rs"]
+pub(crate) mod tests;

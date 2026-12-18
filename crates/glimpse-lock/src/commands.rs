@@ -102,4 +102,5 @@ async fn main_pid() -> Result<Option<u32>> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/commands.rs"]
+pub(crate) mod tests;

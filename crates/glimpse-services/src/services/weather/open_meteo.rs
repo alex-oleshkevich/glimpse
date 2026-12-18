@@ -221,4 +221,5 @@ fn condition(code: Option<u32>) -> Condition {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/weather/open_meteo.rs"]
+pub(crate) mod tests;

@@ -581,4 +581,5 @@ impl IdleProviderHandle {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/idle.rs"]
+pub(crate) mod tests;

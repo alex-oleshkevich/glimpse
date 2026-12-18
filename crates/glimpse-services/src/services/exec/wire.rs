@@ -130,4 +130,5 @@ pub enum Zone {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/exec/wire.rs"]
+pub(crate) mod tests;
