@@ -6,6 +6,8 @@ use super::{PagerItem, Shape, Slot, step};
 
 #[derive(Debug, Default)]
 pub struct Pager {
+    pub strip: gtk4::Box,
+    sample: gtk4::Box,
     pub slots: RefCell<Vec<Slot>>,
     pub items: RefCell<Vec<PagerItem>>,
     pub shape: Cell<Shape>,
@@ -19,7 +21,6 @@ impl ObjectSubclass for Pager {
     type ParentType = gtk4::Widget;
 
     fn class_init(klass: &mut Self::Class) {
-        klass.set_layout_manager_type::<gtk4::BoxLayout>();
         klass.set_accessible_role(AccessibleRole::Group);
     }
 }
@@ -41,6 +42,14 @@ impl ObjectImpl for Pager {
         self.parent_constructed();
         let pager = self.obj();
         pager.add_css_class("pager");
+        self.strip.set_parent(&*pager);
+        self.strip.set_halign(gtk4::Align::Center);
+        self.strip.set_valign(gtk4::Align::Center);
+        self.sample.add_css_class("pager-sample");
+        self.sample
+            .set_accessible_role(AccessibleRole::Presentation);
+        self.sample.set_parent(&*pager);
+        self.sample.set_child_visible(false);
         pager.set_orientation(gtk4::Orientation::Horizontal);
         pager.set_visible(false);
         pager.apply_shape();
@@ -75,10 +84,24 @@ impl ObjectImpl for Pager {
     }
 
     fn dispose(&self) {
-        for item in self.items.borrow_mut().drain(..) {
-            item.unparent();
-        }
+        self.strip.unparent();
+        self.sample.unparent();
     }
 }
 
-impl WidgetImpl for Pager {}
+impl WidgetImpl for Pager {
+    fn measure(&self, axis: gtk4::Orientation, for_size: i32) -> (i32, i32, i32, i32) {
+        if self.shape.get() == Shape::Labels || axis != self.strip.orientation() {
+            return self.strip.measure(axis, for_size);
+        }
+        let dot = self.sample.measure(gtk4::Orientation::Vertical, -1).0;
+        let wide = self.sample.measure(gtk4::Orientation::Horizontal, -1).0;
+        let count = self.items.borrow().len() as i32;
+        let size = dot * (count - 1) + wide.max(dot);
+        (size, size, -1, -1)
+    }
+
+    fn size_allocate(&self, width: i32, height: i32, baseline: i32) {
+        self.strip.allocate(width, height, baseline, None);
+    }
+}
