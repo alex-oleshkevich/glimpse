@@ -308,7 +308,7 @@ async fn served(
 
 fn refused<T: std::fmt::Debug>(answer: zbus::Result<T>) -> bool {
     matches!(answer, Err(zbus::Error::MethodError(name, _, _))
-        if name.as_str() == "me.aresa.Glimpse.Compositor1.Error.Refused")
+        if name.as_str() == "me.aresa.Glimpse.Session.Compositor1.Error.Refused")
 }
 
 #[tokio::test]
@@ -317,6 +317,7 @@ async fn invalid_input_is_refused_before_the_backend_sees_it() {
     let (fake, _events, shared) = fake(None);
     let (proxy, _task) = served(&bus, fake).await;
 
+    glimpse_dbus::testing::check_proxy(proxy.inner()).await;
     assert!(refused(proxy.rename_workspace(1, "a\u{7}b").await));
     assert!(refused(proxy.rename_workspace(1, &"x".repeat(129)).await));
     assert!(refused(proxy.rename_workspace(9, "name").await));
@@ -398,20 +399,20 @@ async fn a_native_layout_step_preserves_failures_and_refuses_an_unknown_result()
     shared.step_fails.store(true, Ordering::SeqCst);
     assert!(matches!(proxy.step_keyboard_layout(true).await,
         Err(zbus::Error::MethodError(name, _, _))
-        if name.as_str() == "me.aresa.Glimpse.Compositor1.Error.Unavailable"));
+        if name.as_str() == "me.aresa.Glimpse.Session.Compositor1.Error.Unavailable"));
     assert!(shared.calls().is_empty());
 
     shared.step_fails.store(false, Ordering::SeqCst);
     shared.keyboard_fails.store(true, Ordering::SeqCst);
     assert!(matches!(proxy.step_keyboard_layout(true).await,
         Err(zbus::Error::MethodError(name, _, _))
-        if name.as_str() == "me.aresa.Glimpse.Compositor1.Error.Unavailable"));
+        if name.as_str() == "me.aresa.Glimpse.Session.Compositor1.Error.Unavailable"));
 
     shared.keyboard_fails.store(false, Ordering::SeqCst);
     shared.snapshot.lock().expect("snapshot").keyboard.current = None;
     assert!(matches!(proxy.step_keyboard_layout(true).await,
         Err(zbus::Error::MethodError(name, _, _))
-        if name.as_str() == "me.aresa.Glimpse.Compositor1.Error.Failed"));
+        if name.as_str() == "me.aresa.Glimpse.Session.Compositor1.Error.Failed"));
     assert_eq!(
         shared.calls(),
         ["step_keyboard_layout true", "step_keyboard_layout true"]
@@ -736,7 +737,7 @@ async fn a_native_snapshot_publishes_focus_and_keyboard_together() {
     let args = signal.args().expect("signal arguments");
     assert_eq!(
         args.interface_name().as_str(),
-        "me.aresa.Glimpse.Compositor1"
+        "me.aresa.Glimpse.Session.Compositor1"
     );
     assert!(args.invalidated_properties().is_empty());
     let mut names: Vec<_> = args.changed_properties().keys().copied().collect();
@@ -763,8 +764,8 @@ async fn session_lock_restore_is_served_only_when_the_backend_has_it() {
     let (without, _events, _) = fake(None);
     let (proxy, task) = served(&bus, without).await;
     let properties = properties(&proxy).await;
-    let interface =
-        zbus::names::InterfaceName::try_from("me.aresa.Glimpse.Compositor1").expect("an interface");
+    let interface = zbus::names::InterfaceName::try_from("me.aresa.Glimpse.Session.Compositor1")
+        .expect("an interface");
 
     assert!(matches!(
         properties

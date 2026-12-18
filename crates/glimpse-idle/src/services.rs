@@ -6,13 +6,12 @@ use glimpse_config::Config;
 use glimpse_dbus::Buses;
 use glimpse_dbus::Exported;
 use glimpse_dbus::actions::{self, ActionsHandle};
-use glimpse_dbus::idle::{GLIMPSE_IDLE_BUS_NAME, GLIMPSE_IDLE_OBJECT_PATH};
+use glimpse_dbus::idle::GLIMPSE_IDLE_OBJECT_PATH;
 use glimpse_dbus::login1::Login1ManagerProxy;
 use glimpse_dbus::upower::UPowerProxy;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
-use zbus::Connection;
 use zbus::proxy::PropertyStream;
 
 use crate::idle::{Actor, Event, Handle, ShellRunner};
@@ -57,12 +56,13 @@ impl IdleServices {
             }
         };
 
-        let idle1 = Exported::start(
+        let idle1 = Idle1Server::start(
             session.clone(),
-            GLIMPSE_IDLE_BUS_NAME,
-            GLIMPSE_IDLE_OBJECT_PATH,
-            Idle1Server::new(shared_registry.clone(), login1.clone(), health.clone()),
-            std::future::pending::<()>(),
+            shared_registry.clone(),
+            login1.clone(),
+            health.clone(),
+            generation_rx,
+            health_changes,
         )
         .await
         .context("another glimpse-idle already owns its D-Bus name")?;
@@ -107,18 +107,6 @@ impl IdleServices {
                 any_idle_target_rx,
                 handle.clone(),
                 cancel.clone(),
-            )),
-            tokio::spawn(emit_changes(
-                generation_rx,
-                session.clone(),
-                cancel.clone(),
-                Signal::Inhibitors,
-            )),
-            tokio::spawn(emit_changes(
-                health_changes,
-                session.clone(),
-                cancel.clone(),
-                Signal::Health,
             )),
             tokio::spawn(screen_saver::watch_disconnects(
                 session.clone(),
@@ -209,70 +197,6 @@ async fn watch_registry(
                 Err(_) => break,
             }
         }
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-enum Signal {
-    Inhibitors,
-    Health,
-}
-
-impl Signal {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Inhibitors => "Inhibitors",
-            Self::Health => "Health",
-        }
-    }
-}
-
-async fn emit_changes(
-    mut generation: watch::Receiver<u64>,
-    connection: Connection,
-    cancel: CancellationToken,
-    signal: Signal,
-) {
-    loop {
-        tokio::select! {
-            _ = cancel.cancelled() => break,
-            changed = generation.changed() => match changed {
-                Ok(()) => emit(&connection, signal).await,
-                Err(_) => break,
-            }
-        }
-    }
-}
-
-async fn emit(connection: &Connection, signal: Signal) {
-    let interface = match connection
-        .object_server()
-        .interface::<_, Idle1Server>(GLIMPSE_IDLE_OBJECT_PATH)
-        .await
-    {
-        Ok(interface) => interface,
-        Err(error) => {
-            tracing::warn!(
-                %error,
-                member = signal.name(),
-                "idle control object unavailable for a change signal"
-            );
-            return;
-        }
-    };
-    let emitter = interface.signal_emitter();
-    let server = interface.get().await;
-    let emitted = match signal {
-        Signal::Inhibitors => {
-            if let Err(error) = server.hold_expiries_changed(emitter).await {
-                tracing::warn!(%error, member = "HoldExpiries", "failed to emit an Idle1 change");
-            }
-            server.inhibitors_changed(emitter).await
-        }
-        Signal::Health => server.health_changed(emitter).await,
-    };
-    if let Err(error) = emitted {
-        tracing::warn!(%error, member = signal.name(), "failed to emit an Idle1 change");
     }
 }
 

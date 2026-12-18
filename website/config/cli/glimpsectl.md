@@ -20,6 +20,7 @@ Commands:
   dev            Panel development tools
   completions    Generate shell completions
   status         Show running glimpse components
+  tree           Show D-Bus service and interface availability
   panel          Inspect and control the panel
   doctor         Check the configuration and every provider
   session        Restart, power off or suspend the system
@@ -902,6 +903,17 @@ Show running glimpse components
 
 ```text
 Usage: glimpsectl status [OPTIONS]
+
+Options:
+  -h, --help                 Print help
+```
+
+## `glimpsectl tree`
+
+Show D-Bus service and interface availability
+
+```text
+Usage: glimpsectl tree [OPTIONS]
 
 Options:
   -h, --help                 Print help

@@ -1,6 +1,8 @@
+use glimpse_dbus::provider::Changes;
 use glimpse_dbus::weather::WatchedPlace;
 use glimpse_dbus::weather::{
-    GLIMPSE_WEATHER_BUS_NAME, GLIMPSE_WEATHER_OBJECT_PATH, WeatherSnapshot, encode_snapshot,
+    GLIMPSE_WEATHER_BUS_NAME, GLIMPSE_WEATHER_OBJECT_PATH, PlaceWeatherWire, WeatherSnapshot,
+    encode_snapshot,
 };
 use glimpse_dbus::{Exported, Snapshot};
 use glimpse_services::{CommandError, WeatherHandle};
@@ -18,22 +20,60 @@ pub enum Error {
 
 pub(crate) struct Provider {
     weather: WeatherHandle,
+    view: WeatherSnapshot,
 }
 
 impl Snapshot for Provider {
-    async fn emit_snapshot_changed(
-        &self,
-        emitter: &zbus::object_server::SignalEmitter<'_>,
-    ) -> zbus::Result<()> {
-        self.snapshot_changed(emitter).await
+    fn publish(&mut self) -> Changes {
+        let next = snapshot(&self.weather);
+        let mut changes = Changes::default();
+        changes.compare("Available", &self.view.available, &next.available);
+        changes.compare("Stale", &self.view.stale, &next.stale);
+        changes.compare("Reason", &self.view.reason, &next.reason);
+        changes.compare(
+            "UpdatedAtUsec",
+            &self.view.updated_at_usec,
+            &next.updated_at_usec,
+        );
+        changes.compare("Units", &self.view.units, &next.units);
+        if self.view.places != next.places {
+            changes.invalidate("Places");
+        }
+        self.view = next;
+        changes
     }
 }
 
 #[zbus::interface(name = "me.aresa.Glimpse.Weather1")]
 impl Provider {
     #[zbus(property)]
-    fn snapshot(&self) -> WeatherSnapshot {
-        snapshot(&self.weather)
+    fn available(&self) -> bool {
+        self.view.available
+    }
+
+    #[zbus(property)]
+    fn stale(&self) -> bool {
+        self.view.stale
+    }
+
+    #[zbus(property)]
+    fn reason(&self) -> &str {
+        &self.view.reason
+    }
+
+    #[zbus(property)]
+    fn updated_at_usec(&self) -> i64 {
+        self.view.updated_at_usec
+    }
+
+    #[zbus(property)]
+    fn units(&self) -> u8 {
+        self.view.units
+    }
+
+    #[zbus(property(emits_changed_signal = "invalidates"))]
+    fn places(&self) -> Vec<PlaceWeatherWire> {
+        self.view.places.clone()
     }
 
     async fn watch_place(
@@ -86,15 +126,18 @@ impl From<CommandError> for Error {
 pub(crate) type Runtime = Exported<Provider>;
 
 pub(crate) async fn start(connection: Connection, weather: WeatherHandle) -> zbus::Result<Runtime> {
+    let state = weather.subscribe();
+    let health = weather.health();
     Exported::serve(
         connection,
         GLIMPSE_WEATHER_BUS_NAME,
         GLIMPSE_WEATHER_OBJECT_PATH,
         Provider {
-            weather: weather.clone(),
+            view: snapshot(&weather),
+            weather,
         },
-        weather.subscribe(),
-        weather.health(),
+        state,
+        health,
     )
     .await
 }

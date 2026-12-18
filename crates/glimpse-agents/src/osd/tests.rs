@@ -1,6 +1,12 @@
 use super::*;
 use zbus::zvariant::Str;
 
+#[test]
+fn published_interface_matches_server() {
+    let (input, _receiver) = relm4::channel();
+    glimpse_dbus::testing::check_server(&Server::new(input));
+}
+
 fn string(value: &str) -> OwnedValue {
     OwnedValue::from(Str::from(value))
 }

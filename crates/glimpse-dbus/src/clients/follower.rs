@@ -7,10 +7,8 @@ use futures_util::{FutureExt, StreamExt};
 use glimpse_utils::clean;
 use tokio::sync::{RwLock, watch};
 use tokio_util::task::AbortOnDropHandle;
-use zbus::proxy::PropertyStream;
-use zbus::zvariant::OwnedValue;
 
-use super::{DEADLINE, RetryDelay, provider_owner};
+use super::{DEADLINE, Properties, RetryDelay, provider_owner};
 use crate::Delivery;
 
 pub const REASON: usize = 240;
@@ -76,18 +74,96 @@ pub trait Snapshots: Follow {
         owner: zbus::names::OwnedUniqueName,
     ) -> impl Future<Output = zbus::Result<Self::Proxy>> + Send;
     fn read(proxy: &Self::Proxy) -> impl Future<Output = zbus::Result<Self::Snapshot>> + Send;
-    fn changes(proxy: &Self::Proxy) -> impl Future<Output = Changes<Self::Snapshot>> + Send;
+    fn changes(
+        proxy: &Self::Proxy,
+    ) -> impl Future<Output = zbus::Result<Changes<Self::Snapshot>>> + Send;
     fn decode(snapshot: Self::Snapshot) -> Result<Self, String>;
 }
 
-pub fn changes<T>(stream: PropertyStream<'static, T>) -> Changes<T>
-where
-    T: TryFrom<OwnedValue> + Unpin + Send + Sync + 'static,
-    T::Error: Into<zbus::Error>,
-{
-    stream
-        .map(|changed| async move { changed.get().await }.boxed())
-        .boxed()
+pub trait PropertyProvider: Follow<Proxy: AsRef<zbus::Proxy<'static>>> {
+    const BUS_NAME: &'static str;
+
+    fn build(
+        connection: &zbus::Connection,
+        owner: zbus::names::OwnedUniqueName,
+    ) -> impl Future<Output = zbus::Result<Self::Proxy>> + Send;
+    fn decode(snapshot: Properties) -> Result<Self, String>;
+}
+
+impl<S: PropertyProvider> Snapshots for S {
+    type Snapshot = Properties;
+
+    const BUS_NAME: &'static str = S::BUS_NAME;
+
+    async fn build(
+        connection: &zbus::Connection,
+        owner: zbus::names::OwnedUniqueName,
+    ) -> zbus::Result<Self::Proxy> {
+        S::build(connection, owner).await
+    }
+
+    async fn read(proxy: &Self::Proxy) -> zbus::Result<Properties> {
+        get_all(proxy.as_ref()).await
+    }
+
+    async fn changes(proxy: &Self::Proxy) -> zbus::Result<Changes<Properties>> {
+        let proxy = proxy.as_ref().clone();
+        Ok(changes(&proxy)
+            .await?
+            .map(move |()| {
+                let proxy = proxy.clone();
+                async move { get_all(&proxy).await }.boxed()
+            })
+            .boxed())
+    }
+
+    fn decode(snapshot: Properties) -> Result<Self, String> {
+        S::decode(snapshot)
+    }
+}
+
+async fn properties(proxy: &zbus::Proxy<'_>) -> zbus::Result<zbus::fdo::PropertiesProxy<'static>> {
+    zbus::fdo::PropertiesProxy::builder(proxy.connection())
+        .destination(proxy.destination().to_owned())?
+        .path(proxy.path().to_owned())?
+        .cache_properties(zbus::proxy::CacheProperties::No)
+        .build()
+        .await
+}
+
+pub async fn get_all(proxy: &zbus::Proxy<'_>) -> zbus::Result<Properties> {
+    Ok(properties(proxy)
+        .await?
+        .get_all(proxy.interface().clone())
+        .await?)
+}
+
+pub async fn changes(proxy: &zbus::Proxy<'_>) -> zbus::Result<BoxStream<'static, ()>> {
+    let properties = properties(proxy).await?;
+    Ok(crate::wake(
+        properties
+            .receive_properties_changed_with_args(&[(0, proxy.interface().as_str())])
+            .await?,
+    ))
+}
+
+pub(crate) async fn bounded<T>(request: impl Future<Output = zbus::Result<T>>) -> zbus::Result<T> {
+    tokio::time::timeout(DEADLINE, request)
+        .await
+        .map_err(|_| zbus::Error::Failure("provider request timed out".to_owned()))?
+}
+
+pub(crate) async fn owner_lost(owners: &mut super::Owners) -> &'static str {
+    loop {
+        match owners.next().await {
+            Some(Delivery::Item((false, _))) => {}
+            Some(Delivery::Item((true, false))) => return NO_OWNER,
+            Some(Delivery::Item((true, true)) | Delivery::Missed) => {
+                return "provider owner changed";
+            }
+            None => return "provider owner stream ended",
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -197,120 +273,60 @@ pub async fn follow_snapshots<S: Snapshots>(
 
     let mut retry_delay = RetryDelay::default();
     let mut initial = true;
-    let mut connected = false;
 
     loop {
-        let proxy = match provider_owner(&dbus, &mut owners, S::BUS_NAME, initial, &mut retry_delay)
-            .await
-        {
-            Ok(Some(owner)) => S::build(&connection, owner).await,
+        let owner =
+            provider_owner(&dbus, &mut owners, S::BUS_NAME, initial, &mut retry_delay).await;
+        initial = false;
+        let proxy = match owner {
+            Ok(Some(owner)) => bounded(S::build(&connection, owner)).await,
             Ok(None) => return,
             Err(error) => Err(error),
         };
-        initial = false;
-        let proxy = match proxy {
-            Ok(proxy) => {
-                retry_delay.reset();
-                proxy
-            }
-            Err(error) => {
-                *current.write().await = None;
-                replace_unavailable(&updates, error.to_string());
-                tracing::debug!(
-                    provider = name,
-                    reason = clean(&error.to_string(), REASON),
-                    "provider property cache is unavailable"
-                );
-                continue;
-            }
-        };
-        let mut changes = S::changes(&proxy).await;
-        let mut serving = match S::read(&proxy)
-            .await
-            .map_err(|error| error.to_string())
-            .and_then(S::decode)
-        {
-            Ok(state) => {
-                *current.write().await = Some(proxy.clone());
-                connected = true;
-                tracing::info!(provider = name, "provider connected");
-                updates.send_replace(state);
-                true
-            }
-            Err(reason) => {
-                *current.write().await = None;
-                let reason = clean(&reason, REASON);
-                replace_unavailable(&updates, &reason);
-                let owned = match zbus::names::BusName::try_from(S::BUS_NAME) {
-                    Ok(bus_name) => dbus.name_has_owner(bus_name).await.unwrap_or(false),
-                    Err(_) => true,
+        let follow = async {
+            let proxy = proxy?;
+            let mut changes = bounded(S::changes(&proxy)).await?;
+            let mut snapshot = bounded(S::read(&proxy)).await?;
+            loop {
+                match S::decode(snapshot) {
+                    Ok(state) => {
+                        retry_delay.reset();
+                        *current.write().await = Some(proxy.clone());
+                        updates.send_if_modified(|previous| {
+                            if *previous == state {
+                                return false;
+                            }
+                            *previous = state;
+                            true
+                        });
+                    }
+                    Err(reason) => {
+                        *current.write().await = None;
+                        replace_unavailable(&updates, reason);
+                    }
+                }
+                let Some(change) = changes.next().await else {
+                    return Err::<(), _>(zbus::Error::Failure(format!(
+                        "{name} snapshot stream ended"
+                    )));
                 };
-                if owned || connected {
-                    tracing::warn!(provider = name, reason, "provider snapshot is unavailable");
-                } else {
-                    tracing::debug!(provider = name, reason, "provider snapshot is unavailable");
-                }
-                false
+                snapshot = bounded(change).await?;
             }
         };
-
-        let reason = loop {
-            tokio::select! {
-                changed = changes.next() => {
-                    let Some(changed) = changed else {
-                        break format!("{name} snapshot stream ended");
-                    };
-                    match changed
-                        .await
-                        .map_err(|error| error.to_string())
-                        .and_then(S::decode)
-                    {
-                        Ok(state) => {
-                            if !serving {
-                                *current.write().await = Some(proxy.clone());
-                                serving = true;
-                                tracing::info!(provider = name, "provider recovered without changing owner");
-                            }
-                            tracing::debug!(provider = name, "provider snapshot changed");
-                            updates.send_replace(state);
-                        }
-                        Err(reason) => {
-                            let reason = clean(&reason, REASON);
-                            tracing::warn!(provider = name, reason, "provider snapshot change failed");
-                            if serving {
-                                *current.write().await = None;
-                                serving = false;
-                            }
-                            replace_unavailable(&updates, &reason);
-                        }
-                    }
-                }
-                owner = owners.next() => {
-                    let Some(owner) = owner else {
-                        break format!("{name} provider owner stream ended");
-                    };
-                    let (old_owner, new_owner) = match owner {
-                        Delivery::Item(change) => change,
-                        Delivery::Missed => break "provider owner changed".to_owned(),
-                    };
-                    if old_owner {
-                        break match new_owner {
-                            true => "provider owner changed",
-                            false => NO_OWNER,
-                        }.to_owned();
-                    }
-                    if !serving && new_owner {
-                        break "provider took the name".to_owned();
-                    }
-                }
-            }
+        let reason = tokio::select! {
+            biased;
+            reason = owner_lost(&mut owners) => reason.to_owned(),
+            result = follow => match result {
+                Err(error) => error.to_string(),
+                Ok(()) => return,
+            },
         };
-        if serving {
-            *current.write().await = None;
-            replace_unavailable(&updates, &reason);
-            tracing::warn!(provider = name, reason, "provider disconnected");
-        } else {
-            tracing::debug!(provider = name, reason, "provider rebuilding its proxy");
-        }
+        *current.write().await = None;
+        replace_unavailable(&updates, &reason);
+        tracing::debug!(
+            provider = name,
+            reason = clean(&reason, REASON),
+            "provider disconnected"
+        );
     }
 }

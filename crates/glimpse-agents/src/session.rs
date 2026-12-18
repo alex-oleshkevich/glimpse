@@ -149,7 +149,7 @@ impl Server {
     }
 }
 
-#[zbus::interface(name = "me.aresa.Glimpse.Session")]
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Actions1")]
 impl Server {
     async fn request_action(&self, action: &str) -> fdo::Result<()> {
         let action = Action::parse(action)?;

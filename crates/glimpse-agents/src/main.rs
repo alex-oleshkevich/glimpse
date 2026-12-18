@@ -17,7 +17,7 @@ use gtk4::prelude::ApplicationExt;
 use relm4::{RELM_THREADS, RelmApp};
 use tokio::signal::unix::{SignalKind, signal};
 
-const NAME: &str = "me.aresa.Glimpse.Agents";
+const NAME: &str = "me.aresa.Glimpse.Session.Actions";
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
@@ -159,7 +159,7 @@ async fn connect(
         .await
         .is_err()
     {
-        tracing::warn!("cannot own me.aresa.Glimpse.Osd; the on-screen display is off");
+        tracing::warn!("cannot own me.aresa.Glimpse.Shell.Osd; the on-screen display is off");
     }
     let system = zbus::Connection::system()
         .await

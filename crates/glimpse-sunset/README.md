@@ -10,7 +10,7 @@ schedule and both ramps, testable without a compositor against `FakeGamma`. This
 the implementation of `trait Gamma` that talks to a real compositor, and a composition root
 (`services.rs`, where the start order is the whole of the design). `gamma.rs` is the only file here
 that binds a `wl_` object outside a UI crate. The automatic schedule follows the settings daemon's
-`Solar` property, which publishes `phase` and `next_change`; sunset acquires no location and runs no
+`Phase` and `NextChangeUsec` properties. Sunset acquires no location and runs no
 solar calculation.
 `[night-light] schedule = "schedule"` is the manual alternative, computed from `start-time`/`end-time`
 in the machine's own zone.
@@ -26,13 +26,12 @@ in the machine's own zone.
   restarts. A pause suppresses it without replacing it; a valid manual temperature clears the pause.
   `Pause` applies 6500K until the existing night boundary, refuses daytime, and clears on resume,
   a new mode, a `[night-light]` edit, or a restart. It glides to neutral, it does not step.
-  `SetTemperature(0)` clears it, since 0 is outside the 1000–6500 range.
+  `ClearTemperatureOverride()` clears a manual temperature. `SetTemperature` accepts 1000–6500 K.
 - **`configured` reports the document's own schedule, never the effective one** — published
   `schedule` is `effective()` (`forced.unwrap_or(config.schedule)`), so once `SetSchedule` forces
   `off` there is nothing left in it for a UI to switch back to; `manual` tracks `SetTemperature` only.
-- **`Snapshot` is append-only.** Decoding requires the first seven fields and defaults missing
-  trailing fields. `paused_until` is a Unix timestamp in seconds; zero means no pause, including
-  snapshots from an older provider. `pausable` is true only while `Pause` would be accepted: a night with a future boundary. Existing fields keep their positions.
+- **`PausedUntilSec` is a Unix timestamp in seconds.** Zero means no pause. `Pausable` is true
+  only during a night with a future boundary.
 - **The method answers after the display has been driven, not when the command was queued.**
   `SetSchedule` carries a `oneshot` sent *after* `evaluate` rather than firing and forgetting on the
   `try_send`. A backend that refused the ramp is a health condition, reported through

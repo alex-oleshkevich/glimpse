@@ -1,10 +1,12 @@
+use super::Properties;
 use chrono::{DateTime, TimeDelta, Utc};
 use glimpse_utils::clean;
 use serde::{Deserialize, Serialize};
 use zbus::proxy::CacheProperties;
+use zbus::zvariant::{DeserializeDict, SerializeDict, Type, Value};
 
 use super::follower::{
-    Changes, Follow, Provider, ProviderError, ProviderHandle, REASON, Snapshots, call, changes,
+    Follow, PropertyProvider, Provider, ProviderError, ProviderHandle, REASON, call,
 };
 use super::{epoch, optional_clean};
 
@@ -48,24 +50,55 @@ pub struct CalendarEvents {
     pub revision: u64,
 }
 
-pub type CalendarEventWire = (
-    String,
-    String,
-    String,
-    String,
-    String,
-    String,
-    String,
-    String,
-    (bool, u32, u32),
-    bool,
-    i64,
-    i64,
-    bool,
-    String,
-);
-pub type CalendarSnapshot = (String, (bool, i64), Vec<CalendarEventWire>, u64);
-pub type CalendarRange = ((bool, i64), Vec<CalendarEventWire>);
+#[derive(Debug, Clone, PartialEq, SerializeDict, DeserializeDict, Type, Value)]
+#[zvariant(
+    signature = "a{sv}",
+    rename_all = "PascalCase",
+    crate = "zbus::zvariant"
+)]
+pub struct GuestsWire {
+    pub total: u32,
+    pub accepted: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, SerializeDict, DeserializeDict, Type, Value)]
+#[zvariant(
+    signature = "a{sv}",
+    rename_all = "PascalCase",
+    crate = "zbus::zvariant"
+)]
+pub struct CalendarEventWire {
+    pub source: String,
+    pub calendar: String,
+    pub summary: String,
+    pub location: String,
+    pub description: String,
+    pub meeting_url: Option<String>,
+    pub event_url: Option<String>,
+    pub organizer: Option<String>,
+    pub guests: Option<GuestsWire>,
+    pub tentative: bool,
+    pub start_usec: i64,
+    pub end_usec: i64,
+    pub all_day: bool,
+    pub color: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Value)]
+#[zvariant(
+    signature = "a{sv}",
+    rename_all = "PascalCase",
+    crate = "zbus::zvariant"
+)]
+pub struct CalendarSnapshot {
+    pub reason: String,
+    pub truncated: bool,
+    pub truncated_from_usec: i64,
+    pub entries: Vec<CalendarEventWire>,
+    pub revision: u64,
+}
+
+pub type CalendarRange = (bool, i64, Vec<CalendarEventWire>);
 
 #[zbus::proxy(
     interface = "me.aresa.Glimpse.Calendar1",
@@ -73,10 +106,15 @@ pub type CalendarRange = ((bool, i64), Vec<CalendarEventWire>);
     default_path = "/me/aresa/Glimpse/Calendar"
 )]
 pub trait Calendar1 {
-    #[zbus(property)]
-    fn snapshot(&self) -> zbus::Result<CalendarSnapshot>;
     fn events(&self, from_us: i64, to_us: i64) -> zbus::Result<CalendarRange>;
     fn refresh(&self) -> zbus::Result<()>;
+}
+
+impl Calendar1Proxy<'_> {
+    pub async fn snapshot(&self) -> zbus::Result<CalendarProviderState> {
+        CalendarProviderState::decode(super::get_all(self.inner()).await?)
+            .map_err(zbus::Error::Failure)
+    }
 }
 
 pub type CalendarProvider = Provider<CalendarProviderState>;
@@ -114,9 +152,7 @@ impl Follow for CalendarProviderState {
     }
 }
 
-impl Snapshots for CalendarProviderState {
-    type Snapshot = CalendarSnapshot;
-
+impl PropertyProvider for CalendarProviderState {
     const BUS_NAME: &'static str = GLIMPSE_CALENDAR_BUS_NAME;
 
     async fn build(
@@ -125,24 +161,15 @@ impl Snapshots for CalendarProviderState {
     ) -> zbus::Result<Self::Proxy> {
         Calendar1Proxy::builder(connection)
             .destination(owner)?
-            .cache_properties(CacheProperties::Yes)
+            .cache_properties(CacheProperties::No)
             .build()
             .await
     }
 
-    async fn read(proxy: &Self::Proxy) -> zbus::Result<Self::Snapshot> {
-        match proxy.cached_snapshot()? {
-            Some(snapshot) => Ok(snapshot),
-            None => proxy.snapshot().await,
-        }
-    }
-
-    async fn changes(proxy: &Self::Proxy) -> Changes<Self::Snapshot> {
-        changes(proxy.receive_snapshot_changed().await)
-    }
-
-    fn decode(snapshot: Self::Snapshot) -> Result<Self, String> {
-        decode_snapshot(snapshot)
+    fn decode(snapshot: Properties) -> Result<Self, String> {
+        let wire =
+            CalendarSnapshot::try_from(Value::from(snapshot)).map_err(|error| error.to_string())?;
+        decode_snapshot(wire)
     }
 }
 
@@ -199,109 +226,105 @@ impl CalendarProviderHandle {
 }
 
 pub fn encode_snapshot(events: &CalendarEvents, reason: Option<&str>) -> CalendarSnapshot {
-    let (truncated_from, encoded) = encode_range(events);
-    (
-        reason.unwrap_or_default().to_owned(),
-        truncated_from,
-        encoded,
-        events.revision,
-    )
+    let (truncated, truncated_from_usec, entries) = encode_range(events);
+    CalendarSnapshot {
+        reason: reason.unwrap_or_default().to_owned(),
+        truncated,
+        truncated_from_usec,
+        entries,
+        revision: events.revision,
+    }
 }
 
-pub fn decode_snapshot(snapshot: CalendarSnapshot) -> Result<CalendarProviderState, String> {
-    let (reason, truncated_from, events, revision) = snapshot;
-    let events = decode_range((truncated_from, events))?;
+fn decode_snapshot(snapshot: CalendarSnapshot) -> Result<CalendarProviderState, String> {
+    let events = decode_range((
+        snapshot.truncated,
+        snapshot.truncated_from_usec,
+        snapshot.entries,
+    ))?;
     Ok(CalendarProviderState {
         events: events.events,
         truncated_from: events.truncated_from,
         available: true,
-        reason: optional_clean(reason, REASON),
-        revision,
+        reason: optional_clean(snapshot.reason, REASON),
+        revision: snapshot.revision,
     })
 }
 
 pub fn encode_range(events: &CalendarEvents) -> CalendarRange {
     (
-        (
-            events.truncated_from.is_some(),
-            events
-                .truncated_from
-                .map(|instant| instant.timestamp_micros())
-                .unwrap_or_default(),
-        ),
-        events.events.iter().map(encode_event).collect(),
+        events.truncated_from.is_some(),
+        events
+            .truncated_from
+            .map_or(0, |time| time.timestamp_micros()),
+        events
+            .events
+            .iter()
+            .take(EVENT_CAP)
+            .map(encode_event)
+            .collect(),
     )
 }
 
-pub fn decode_range(range: CalendarRange) -> Result<CalendarEvents, String> {
-    let ((present, truncated_from), events) = range;
+pub fn decode_range(
+    (truncated, truncated_from, entries): CalendarRange,
+) -> Result<CalendarEvents, String> {
     Ok(CalendarEvents {
-        events: events
+        events: entries
             .into_iter()
             .take(EVENT_CAP)
             .map(decode_event)
             .collect::<Result<_, _>>()?,
-        truncated_from: present.then(|| epoch(truncated_from)).transpose()?,
+        truncated_from: truncated.then(|| epoch(truncated_from)).transpose()?,
         revision: 0,
     })
 }
 
 fn encode_event(event: &CalendarEvent) -> CalendarEventWire {
-    (
-        event.source.clone(),
-        event.calendar.clone(),
-        event.summary.clone(),
-        event.location.clone(),
-        event.description.clone(),
-        event.meeting_url.clone().unwrap_or_default(),
-        event.event_url.clone().unwrap_or_default(),
-        event.organizer.clone().unwrap_or_default(),
-        event
-            .guests
-            .map(|guests| (true, guests.total, guests.accepted))
-            .unwrap_or_default(),
-        event.tentative,
-        event.start.timestamp_micros(),
-        event.end.timestamp_micros(),
-        event.all_day,
-        event.color.clone().unwrap_or_default(),
-    )
+    CalendarEventWire {
+        source: event.source.clone(),
+        calendar: event.calendar.clone(),
+        summary: event.summary.clone(),
+        location: event.location.clone(),
+        description: event.description.clone(),
+        meeting_url: event.meeting_url.clone(),
+        event_url: event.event_url.clone(),
+        organizer: event.organizer.clone(),
+        guests: event.guests.map(|g| GuestsWire {
+            total: g.total,
+            accepted: g.accepted,
+        }),
+        tentative: event.tentative,
+        start_usec: event.start.timestamp_micros(),
+        end_usec: event.end.timestamp_micros(),
+        all_day: event.all_day,
+        color: event.color.clone(),
+    }
 }
 
 fn decode_event(event: CalendarEventWire) -> Result<CalendarEvent, String> {
-    let (
-        source,
-        calendar,
-        summary,
-        location,
-        description,
-        meeting_url,
-        event_url,
-        organizer,
-        (guests, total, accepted),
-        tentative,
-        start,
-        end,
-        all_day,
-        color,
-    ) = event;
-    let start = epoch(start)?;
-    let end = bounded(start, epoch(end)?);
+    let start = epoch(event.start_usec)?;
+    let end = bounded(start, epoch(event.end_usec)?);
     Ok(CalendarEvent {
-        source: clean(&source, DETAIL),
-        calendar: clean(&calendar, DETAIL),
-        summary: clean(&summary, SUMMARY),
-        location: clean(&location, DETAIL),
-        description: clean(&description, DETAIL),
-        meeting_url: optional_clean(meeting_url, MEETING_URL),
-        event_url: optional_clean(event_url, MEETING_URL),
-        organizer: optional_clean(organizer, ORGANIZER),
-        guests: guests.then_some(GuestCounts { total, accepted }),
-        tentative,
+        source: clean(&event.source, DETAIL),
+        calendar: clean(&event.calendar, DETAIL),
+        summary: clean(&event.summary, SUMMARY),
+        location: clean(&event.location, DETAIL),
+        description: clean(&event.description, DETAIL),
+        meeting_url: event
+            .meeting_url
+            .and_then(|s| optional_clean(s, MEETING_URL)),
+        event_url: event.event_url.and_then(|s| optional_clean(s, MEETING_URL)),
+        organizer: event.organizer.and_then(|s| optional_clean(s, ORGANIZER)),
+        guests: event.guests.map(|g| GuestCounts {
+            total: g.total,
+            accepted: g.accepted,
+        }),
+        tentative: event.tentative,
         start,
         end,
-        all_day,
-        color: optional_clean(color, DETAIL),
+        all_day: event.all_day,
+        color: event.color.and_then(|s| optional_clean(s, DETAIL)),
     })
 }
 

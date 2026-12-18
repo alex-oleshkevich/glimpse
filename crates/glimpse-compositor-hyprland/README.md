@@ -1,6 +1,6 @@
 # glimpse-compositor-hyprland
 
-The Hyprland provider of `me.aresa.Glimpse.Compositor`: it implements `glimpse_compositors::Backend`
+The Hyprland provider of `me.aresa.Glimpse.Session.Compositor`: it implements `glimpse_compositors::Backend`
 over Hyprland's two sockets and hands it to `provider::run`. `--probe` exits 0 when Hyprland
 answers `version` and 1 otherwise; exit 4 means another provider owns the name.
 

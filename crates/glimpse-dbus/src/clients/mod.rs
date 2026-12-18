@@ -111,7 +111,18 @@ impl RetryDelay {
     }
 }
 
-pub(crate) type Properties = HashMap<String, OwnedValue>;
+pub type Properties = HashMap<String, OwnedValue>;
+
+pub fn required<'a, T: TryFrom<&'a OwnedValue>>(
+    properties: &'a Properties,
+    key: &str,
+) -> Result<T, String> {
+    properties
+        .get(key)
+        .ok_or_else(|| format!("missing {key}"))?
+        .try_into()
+        .map_err(|_| format!("invalid {key}"))
+}
 
 pub(crate) fn text(properties: &Properties, key: &str, cap: usize) -> Option<String> {
     optional_clean(<&str>::try_from(properties.get(key)?).ok()?.to_owned(), cap)
@@ -154,7 +165,8 @@ pub mod clipboard;
 pub mod dbusmenu;
 mod follower;
 pub use follower::{
-    Changes, Follow, PENDING, Provider, ProviderError, ProviderHandle, Snapshots, call, changes,
+    Changes, Follow, PENDING, PropertyProvider, Provider, ProviderError, ProviderHandle, Snapshots,
+    call, changes, get_all,
 };
 pub mod freedesktop_notifications;
 pub mod geoclue;
@@ -168,6 +180,7 @@ pub mod night_light;
 pub mod notifications;
 pub mod obex;
 pub mod osd;
+pub mod panel;
 pub mod polkit;
 pub mod power_profiles;
 pub mod session;

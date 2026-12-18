@@ -1,15 +1,22 @@
 use std::time::Duration;
 
-use zbus::zvariant::Type as _;
+use zbus::zvariant::Str;
 
 use super::*;
 use crate::testing::PrivateBus;
 
 #[test]
 fn mode_wire_validates_codes_and_health() {
-    assert_eq!(ModeSnapshot::SIGNATURE, "(bsuuus)");
+    let mut fields = Properties::from([
+        ("ModeAvailable".into(), true.into()),
+        ("Policy".into(), Str::from("external").into()),
+        ("Requested".into(), 0u32.into()),
+        ("Observed".into(), 0u32.into()),
+        ("Temporary".into(), 0u32.into()),
+        ("ModeReason".into(), Str::from("").into()),
+    ]);
     assert_eq!(
-        decode_mode((true, "external".into(), 0, 0, 0, String::new())).unwrap(),
+        decode_mode(&fields).unwrap().value,
         ModeStatus {
             policy: ModePolicy::External,
             requested: None,
@@ -17,183 +24,205 @@ fn mode_wire_validates_codes_and_health() {
             temporary: None,
         }
     );
-    assert_eq!(
-        decode_mode((false, "sun".into(), 1, 2, 1, "write failed".into()))
-            .unwrap()
-            .temporary,
-        Some(Mode::Light)
-    );
-    for codes in [(3, 0, 0), (0, 3, 0), (0, 0, 3)] {
-        assert!(
-            decode_mode((
-                true,
-                "external".into(),
-                codes.0,
-                codes.1,
-                codes.2,
-                String::new()
-            ))
-            .is_err()
-        );
+    for key in ["Requested", "Observed", "Temporary"] {
+        fields.insert(key.into(), 3u32.into());
+        assert!(decode_mode(&fields).is_err());
+        fields.insert(key.into(), 1u32.into());
     }
-    assert!(decode_mode((true, "external".into(), 0, 0, 0, "failed".into())).is_err());
     for policy in [
         ModePolicy::Sun,
         ModePolicy::Light,
         ModePolicy::Dark,
         ModePolicy::External,
     ] {
-        assert_eq!(
-            decode_mode((true, policy.as_str().into(), 0, 0, 0, String::new()))
-                .unwrap()
-                .policy,
-            policy
-        );
+        fields.insert("Policy".into(), Str::from(policy.as_str()).into());
+        assert_eq!(decode_mode(&fields).unwrap().value.policy, policy);
     }
+    fields.insert("ModeReason".into(), Str::from("write failed").into());
+    assert!(decode_mode(&fields).is_err());
+    fields.insert("ModeAvailable".into(), false.into());
+    assert_eq!(
+        decode_mode(&fields).unwrap().value.temporary,
+        Some(Mode::Light)
+    );
     for policy in ["auto", "system", "unknown"] {
-        assert!(decode_mode((true, policy.into(), 0, 0, 0, String::new())).is_err());
+        fields.insert("Policy".into(), Str::from(policy).into());
+        assert!(decode_mode(&fields).is_err());
     }
 }
 
 #[test]
 fn solar_wire_decodes_known_unknown_and_polar_states() {
-    assert_eq!(SolarSnapshot::SIGNATURE, "(buxs)");
-    assert_eq!(decode_solar((false, 0, 0, "no fix".into())), Ok(None));
-    for (code, phase) in [(1, SolarPhase::Day), (2, SolarPhase::Night)] {
-        let decoded = decode_solar((true, code, 0, String::new()))
-            .unwrap()
-            .unwrap();
+    let mut fields = Properties::from([
+        ("SolarAvailable".into(), false.into()),
+        ("Phase".into(), 0u32.into()),
+        ("NextChangeUsec".into(), 0i64.into()),
+        ("SolarReason".into(), Str::from("").into()),
+    ]);
+    assert_eq!(decode_solar(&fields).unwrap().value, None);
+    fields.insert("SolarAvailable".into(), true.into());
+    assert!(decode_solar(&fields).is_err());
+    for (code, phase) in [(1u32, SolarPhase::Day), (2, SolarPhase::Night)] {
+        fields.insert("Phase".into(), code.into());
+        fields.insert("NextChangeUsec".into(), 0i64.into());
+        let decoded = decode_solar(&fields).unwrap().value.unwrap();
         assert_eq!(decoded.phase, phase);
         assert_eq!(decoded.next_change, None);
-        let timestamp = 1_800_000_000_123_456;
+        let timestamp = 1_800_000_000_123_456i64;
+        fields.insert("NextChangeUsec".into(), timestamp.into());
         assert_eq!(
-            decode_solar((true, code, timestamp, String::new()))
+            decode_solar(&fields)
                 .unwrap()
+                .value
                 .unwrap()
                 .next_change
                 .unwrap()
                 .timestamp_micros(),
-            timestamp,
+            timestamp
         );
     }
-    assert!(decode_solar((true, 0, 0, String::new())).is_err());
-    assert!(decode_solar((true, 3, 0, String::new())).is_err());
-    assert!(decode_solar((true, 1, i64::MAX, String::new())).is_err());
-    assert!(decode_solar((true, 1, 0, "failed".into())).is_err());
+    fields.insert("NextChangeUsec".into(), i64::MAX.into());
+    assert!(decode_solar(&fields).is_err());
+    fields.insert("NextChangeUsec".into(), 0i64.into());
+    fields.insert("SolarReason".into(), Str::from("failed").into());
+    assert!(decode_solar(&fields).is_err());
 }
 
-struct FakeSettings(watch::Receiver<SolarSnapshot>, GeolocationSnapshot);
+struct FakeSettings {
+    phase: u32,
+    location: Option<(f64, f64)>,
+}
 
 #[zbus::interface(name = "me.aresa.Glimpse.Settings1")]
 impl FakeSettings {
     #[zbus(property)]
-    fn solar(&self) -> SolarSnapshot {
-        self.0.borrow().clone()
+    fn solar_available(&self) -> bool {
+        self.phase != 0
     }
 
     #[zbus(property)]
-    fn geolocation(&self) -> GeolocationSnapshot {
-        self.1.clone()
+    fn phase(&self) -> u32 {
+        self.phase
+    }
+
+    #[zbus(property)]
+    fn next_change_usec(&self) -> i64 {
+        0
+    }
+
+    #[zbus(property)]
+    fn solar_reason(&self) -> &str {
+        ""
+    }
+
+    #[zbus(property)]
+    fn has_fix(&self) -> bool {
+        self.location.is_some()
+    }
+
+    #[zbus(property(emits_changed_signal = "invalidates"))]
+    fn latitude(&self) -> f64 {
+        self.location.map_or(0.0, |(lat, _)| lat)
+    }
+
+    #[zbus(property(emits_changed_signal = "invalidates"))]
+    fn longitude(&self) -> f64 {
+        self.location.map_or(0.0, |(_, lon)| lon)
+    }
+
+    #[zbus(property)]
+    fn location_reason(&self) -> &str {
+        "cached fix"
     }
 }
 
-async fn serve(
-    bus: &PrivateBus,
-    initial: SolarSnapshot,
-) -> (zbus::Connection, watch::Sender<SolarSnapshot>) {
+async fn serve(bus: &PrivateBus, phase: u32) -> zbus::Connection {
     let connection = bus.connection().await;
-    let (updates, state) = watch::channel(initial);
     connection
         .object_server()
         .at(
             GLIMPSE_SETTINGS_OBJECT_PATH,
-            FakeSettings(state, (false, 0.0, 0.0, String::new())),
+            FakeSettings {
+                phase,
+                location: Some((51.5, 0.0)),
+            },
         )
         .await
         .unwrap();
     crate::own_name(&connection, GLIMPSE_SETTINGS_BUS_NAME)
         .await
         .unwrap();
-    (connection, updates)
+    connection
 }
 
 #[test]
 fn location_wire_preserves_cached_fixes_and_rejects_invalid_coordinates() {
-    assert_eq!(GeolocationSnapshot::SIGNATURE, "(bdds)");
+    let mut fields = Properties::from([
+        ("HasFix".into(), false.into()),
+        ("Latitude".into(), 0.0.into()),
+        ("Longitude".into(), 0.0.into()),
+        ("LocationReason".into(), Str::from("cached fix").into()),
+    ]);
+    assert_eq!(decode_geolocation(&fields).unwrap().value, None);
+    fields.insert("HasFix".into(), true.into());
+    let location = decode_geolocation(&fields).unwrap();
+    assert_eq!(location.reason, "cached fix");
     assert_eq!(
-        decode_geolocation((false, 0.0, 0.0, "no fix".into())),
-        Ok(None)
+        location.value,
+        Some(GeoCoordinates {
+            latitude: 0.0,
+            longitude: 0.0
+        })
     );
-    for reason in ["", "location backend unavailable"] {
-        assert_eq!(
-            decode_geolocation((true, 0.0, 0.0, reason.into())),
-            Ok(Some(GeoCoordinates {
-                latitude: 0.0,
-                longitude: 0.0
-            }))
-        );
-    }
     for (latitude, longitude) in [
         (91.0, 0.0),
         (0.0, -181.0),
-        (f64::NAN, 0.0),
-        (0.0, f64::INFINITY),
+        (f64::NAN, 1.0),
+        (1.0, f64::INFINITY),
     ] {
-        assert!(decode_geolocation((true, latitude, longitude, String::new())).is_err());
+        fields.insert("Latitude".into(), latitude.into());
+        fields.insert("Longitude".into(), longitude.into());
+        assert!(decode_geolocation(&fields).is_err());
     }
 }
 
 #[tokio::test]
-async fn location_follower_observes_changes_and_discards_a_lost_owner() {
+async fn cached_location_recovers_independently_of_the_phase() {
     let bus = PrivateBus::start();
-    let (server, _) = serve(&bus, (false, 0, 0, String::new())).await;
+    let server = serve(&bus, 1).await;
     let interface = server
         .object_server()
         .interface::<_, FakeSettings>(GLIMPSE_SETTINGS_OBJECT_PATH)
         .await
         .unwrap();
-    interface.get_mut().await.1 = (true, 51.5, -0.1, String::new());
     let provider = SettingsProvider::start(bus.connection().await);
     let mut location = provider.subscribe_location();
-    tokio::time::timeout(
-        Duration::from_secs(3),
-        location.wait_for(|fix| fix.is_some()),
-    )
-    .await
-    .unwrap()
-    .unwrap();
-    assert_eq!(location.borrow().as_ref().unwrap().latitude, 51.5);
-    for (snapshot, expected) in [
-        (
-            (true, 52.0, 21.0, "cached fix".into()),
-            Some(GeoCoordinates {
-                latitude: 52.0,
-                longitude: 21.0,
-            }),
-        ),
-        ((true, 99.0, 0.0, String::new()), None),
-        (
-            (true, 0.0, 0.0, String::new()),
-            Some(GeoCoordinates {
-                latitude: 0.0,
-                longitude: 0.0,
-            }),
-        ),
+    let mut state = provider.subscribe();
+    wait(&mut state, Some(SolarPhase::Day)).await;
+    tokio::time::timeout(Duration::from_secs(3), location.wait_for(Option::is_some))
+        .await
+        .unwrap()
+        .unwrap();
+    for (coordinates, expected) in [
+        (Some((52.0, 21.0)), Some(52.0)),
+        (Some((99.0, 0.0)), None),
+        (Some((0.0, 0.0)), Some(0.0)),
     ] {
-        interface.get_mut().await.1 = snapshot;
+        interface.get_mut().await.location = coordinates;
         interface
             .get()
             .await
-            .geolocation_changed(interface.signal_emitter())
+            .latitude_invalidate(interface.signal_emitter())
             .await
             .unwrap();
         tokio::time::timeout(
             Duration::from_secs(3),
-            location.wait_for(|fix| fix == &expected),
+            location.wait_for(|fix| fix.as_ref().map(|fix| fix.latitude) == expected),
         )
         .await
         .unwrap()
         .unwrap();
+        assert_eq!(state.borrow().as_ref().unwrap().phase, SolarPhase::Day);
     }
     server
         .release_name(GLIMPSE_SETTINGS_BUS_NAME)
@@ -203,26 +232,14 @@ async fn location_follower_observes_changes_and_discards_a_lost_owner() {
         .await
         .unwrap()
         .unwrap();
-    let (replacement, _) = serve(&bus, (false, 0, 0, String::new())).await;
-    let interface = replacement
-        .object_server()
-        .interface::<_, FakeSettings>(GLIMPSE_SETTINGS_OBJECT_PATH)
+    wait(&mut state, None).await;
+    let _next = serve(&bus, 2).await;
+    wait(&mut state, Some(SolarPhase::Night)).await;
+    tokio::time::timeout(Duration::from_secs(3), location.wait_for(Option::is_some))
         .await
+        .unwrap()
         .unwrap();
-    interface.get_mut().await.1 = (true, -33.0, 151.0, String::new());
-    interface
-        .get()
-        .await
-        .geolocation_changed(interface.signal_emitter())
-        .await
-        .unwrap();
-    tokio::time::timeout(
-        Duration::from_secs(3),
-        location.wait_for(|fix| fix.as_ref().is_some_and(|fix| fix.latitude == -33.0)),
-    )
-    .await
-    .unwrap()
-    .unwrap();
+    assert_eq!(location.borrow().as_ref().unwrap().latitude, 51.5);
     provider.shutdown().await;
 }
 
@@ -239,21 +256,17 @@ async fn wait(state: &mut watch::Receiver<Option<SolarStatus>>, phase: Option<So
     .unwrap();
 }
 
-async fn change(
-    connection: &zbus::Connection,
-    updates: &watch::Sender<SolarSnapshot>,
-    snapshot: SolarSnapshot,
-) {
-    updates.send_replace(snapshot);
+async fn change(connection: &zbus::Connection, phase: u32) {
     let interface = connection
         .object_server()
         .interface::<_, FakeSettings>(GLIMPSE_SETTINGS_OBJECT_PATH)
         .await
         .unwrap();
+    interface.get_mut().await.phase = phase;
     interface
         .get()
         .await
-        .solar_changed(interface.signal_emitter())
+        .phase_changed(interface.signal_emitter())
         .await
         .unwrap();
 }
@@ -264,23 +277,23 @@ async fn follower_reads_initial_changes_unknowns_and_a_replacement_owner() {
     let provider = SettingsProvider::start(bus.connection().await);
     let mut state = provider.subscribe();
     assert!(state.borrow().is_none());
-    let (first, updates) = serve(&bus, (true, 1, 0, String::new())).await;
+    let first = serve(&bus, 1).await;
     wait(&mut state, Some(SolarPhase::Day)).await;
     let late = SettingsProvider::start(bus.connection().await);
     wait(&mut late.subscribe(), Some(SolarPhase::Day)).await;
-    change(&first, &updates, (true, 2, 0, String::new())).await;
+    change(&first, 2).await;
     wait(&mut state, Some(SolarPhase::Night)).await;
-    change(&first, &updates, (false, 0, 0, "no fix".into())).await;
+    change(&first, 0).await;
     wait(&mut state, None).await;
-    change(&first, &updates, (true, 1, 0, String::new())).await;
+    change(&first, 1).await;
     wait(&mut state, Some(SolarPhase::Day)).await;
-    change(&first, &updates, (true, 3, 0, String::new())).await;
+    change(&first, 3).await;
     wait(&mut state, None).await;
-    change(&first, &updates, (true, 1, 0, String::new())).await;
+    change(&first, 1).await;
     wait(&mut state, Some(SolarPhase::Day)).await;
     first.release_name(GLIMPSE_SETTINGS_BUS_NAME).await.unwrap();
     wait(&mut state, None).await;
-    let (second, _) = serve(&bus, (true, 2, 0, String::new())).await;
+    let second = serve(&bus, 2).await;
     wait(&mut state, Some(SolarPhase::Night)).await;
     wait(&mut late.subscribe(), Some(SolarPhase::Night)).await;
     late.shutdown().await;
@@ -291,15 +304,7 @@ async fn follower_reads_initial_changes_unknowns_and_a_replacement_owner() {
 #[tokio::test]
 async fn losing_the_bus_discards_solar_and_location() {
     let mut bus = PrivateBus::start();
-    let (server, _) = serve(&bus, (true, 1, 0, String::new())).await;
-    server
-        .object_server()
-        .interface::<_, FakeSettings>(GLIMPSE_SETTINGS_OBJECT_PATH)
-        .await
-        .unwrap()
-        .get_mut()
-        .await
-        .1 = (true, 52.0, 21.0, String::new());
+    let _server = serve(&bus, 1).await;
     let provider = SettingsProvider::start(bus.connection().await);
     let mut state = provider.subscribe();
     let mut location = provider.subscribe_location();

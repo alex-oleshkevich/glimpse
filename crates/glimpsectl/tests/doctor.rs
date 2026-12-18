@@ -90,29 +90,53 @@ struct NightLight(Arc<AtomicBool>);
 #[zbus::interface(name = "me.aresa.Glimpse.NightLight1")]
 impl NightLight {
     #[zbus(property)]
-    fn snapshot(
-        &self,
-        #[zbus(header)] header: Option<zbus::message::Header<'_>>,
-    ) -> NightLightSnapshot {
+    fn schedule(&self, #[zbus(header)] header: Option<zbus::message::Header<'_>>) -> String {
         unique_destination(header);
-        let serving = self.0.load(Ordering::SeqCst);
-        NightLightSnapshot {
-            schedule: "automatic".into(),
-            overridden: false,
-            temperature: 6500,
-            target: 4200,
-            active: false,
-            serving,
-            reason: if serving {
-                String::new()
-            } else {
-                "gamma unavailable".into()
-            },
-            configured: "automatic".into(),
-            manual: false,
-            paused_until: 0,
-            pausable: false,
+        "automatic".into()
+    }
+    #[zbus(property)]
+    fn overridden(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn temperature(&self) -> u32 {
+        6500
+    }
+    #[zbus(property)]
+    fn target(&self) -> u32 {
+        4200
+    }
+    #[zbus(property)]
+    fn active(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn serving(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+    #[zbus(property)]
+    fn reason(&self) -> String {
+        if self.0.load(Ordering::SeqCst) {
+            String::new()
+        } else {
+            "gamma unavailable".into()
         }
+    }
+    #[zbus(property)]
+    fn configured(&self) -> String {
+        "automatic".into()
+    }
+    #[zbus(property)]
+    fn manual(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn paused_until_sec(&self) -> i64 {
+        0
+    }
+    #[zbus(property)]
+    fn pausable(&self) -> bool {
+        false
     }
 }
 
@@ -121,12 +145,29 @@ struct Weather;
 #[zbus::interface(name = "me.aresa.Glimpse.Weather1")]
 impl Weather {
     #[zbus(property)]
-    fn snapshot(
-        &self,
-        #[zbus(header)] header: Option<zbus::message::Header<'_>>,
-    ) -> WeatherSnapshot {
+    fn available(&self, #[zbus(header)] header: Option<zbus::message::Header<'_>>) -> bool {
         unique_destination(header);
-        (true, false, String::new(), 0, 0, Vec::new())
+        true
+    }
+    #[zbus(property)]
+    fn stale(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn reason(&self) -> String {
+        String::new()
+    }
+    #[zbus(property)]
+    fn updated_at_usec(&self) -> i64 {
+        0
+    }
+    #[zbus(property)]
+    fn units(&self) -> u8 {
+        0
+    }
+    #[zbus(property)]
+    fn places(&self) -> Vec<std::collections::HashMap<String, zbus::zvariant::OwnedValue>> {
+        Vec::new()
     }
 }
 
@@ -135,17 +176,29 @@ struct Calendar(Arc<AtomicBool>);
 #[zbus::interface(name = "me.aresa.Glimpse.Calendar1")]
 impl Calendar {
     #[zbus(property)]
-    fn snapshot(
-        &self,
-        #[zbus(header)] header: Option<zbus::message::Header<'_>>,
-    ) -> CalendarSnapshot {
+    fn reason(&self, #[zbus(header)] header: Option<zbus::message::Header<'_>>) -> String {
         unique_destination(header);
-        let reason = if self.0.load(Ordering::SeqCst) {
+        if self.0.load(Ordering::SeqCst) {
             String::new()
         } else {
-            "calendar feed unavailable".to_owned()
-        };
-        (reason, (false, 0), Vec::new(), 0)
+            "calendar feed unavailable".into()
+        }
+    }
+    #[zbus(property)]
+    fn truncated(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn truncated_from_usec(&self) -> i64 {
+        0
+    }
+    #[zbus(property)]
+    fn entries(&self) -> Vec<std::collections::HashMap<String, zbus::zvariant::OwnedValue>> {
+        Vec::new()
+    }
+    #[zbus(property)]
+    fn revision(&self) -> u64 {
+        0
     }
 }
 
@@ -154,12 +207,28 @@ struct Notifications;
 #[zbus::interface(name = "me.aresa.Glimpse.Notifications1")]
 impl Notifications {
     #[zbus(property)]
-    fn snapshot(
+    fn entries(
         &self,
         #[zbus(header)] header: Option<zbus::message::Header<'_>>,
-    ) -> NotificationsSnapshot {
+    ) -> Vec<std::collections::HashMap<String, zbus::zvariant::OwnedValue>> {
         unique_destination(header);
-        (Vec::new(), (false, 0), true, String::new())
+        Vec::new()
+    }
+    #[zbus(property)]
+    fn do_not_disturb(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn until_usec(&self) -> i64 {
+        0
+    }
+    #[zbus(property)]
+    fn serving(&self) -> bool {
+        true
+    }
+    #[zbus(property)]
+    fn reason(&self) -> String {
+        String::new()
     }
 }
 
@@ -168,37 +237,83 @@ struct Settings;
 #[zbus::interface(name = "me.aresa.Glimpse.Settings1")]
 impl Settings {
     #[zbus(property)]
-    fn mode(&self, #[zbus(header)] header: Option<zbus::message::Header<'_>>) -> ModeSnapshot {
+    fn mode_available(&self, #[zbus(header)] header: Option<zbus::message::Header<'_>>) -> bool {
         unique_destination(header);
-        (true, "external".into(), 0, 1, 0, String::new())
+        true
     }
     #[zbus(property)]
-    fn geolocation(&self) -> GeolocationSnapshot {
-        (false, 0.0, 0.0, "no fix".into())
+    fn policy(&self) -> String {
+        "external".into()
     }
     #[zbus(property)]
-    fn solar(&self) -> SolarSnapshot {
-        (false, 0, 0, "no fix".into())
+    fn requested(&self) -> u32 {
+        0
+    }
+    #[zbus(property)]
+    fn observed(&self) -> u32 {
+        1
+    }
+    #[zbus(property)]
+    fn temporary(&self) -> u32 {
+        0
+    }
+    #[zbus(property)]
+    fn mode_reason(&self) -> String {
+        String::new()
+    }
+    #[zbus(property)]
+    fn solar_available(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn phase(&self) -> u32 {
+        0
+    }
+    #[zbus(property)]
+    fn next_change_usec(&self) -> i64 {
+        0
+    }
+    #[zbus(property)]
+    fn solar_reason(&self) -> String {
+        "no fix".into()
+    }
+    #[zbus(property)]
+    fn has_fix(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn latitude(&self) -> f64 {
+        0.0
+    }
+    #[zbus(property)]
+    fn longitude(&self) -> f64 {
+        0.0
+    }
+    #[zbus(property)]
+    fn location_reason(&self) -> String {
+        "no fix".into()
     }
 }
 
 struct Idle;
 
-#[zbus::interface(name = "me.aresa.Glimpse.Idle1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Idle1")]
 impl Idle {
     #[zbus(property)]
-    fn inhibitors(&self) -> Vec<IdleInhibitorRecord> {
+    fn hold_expiries(&self) -> std::collections::HashMap<u64, u64> {
+        std::collections::HashMap::new()
+    }
+
+    #[zbus(property)]
+    fn inhibitors(&self) -> Vec<InhibitorWire> {
         Vec::new()
     }
     #[zbus(property)]
-    fn health(
-        &self,
-        #[zbus(header)] header: Option<zbus::message::Header<'_>>,
-    ) -> InhibitorsHealth {
+    fn health(&self, #[zbus(header)] header: Option<zbus::message::Header<'_>>) -> HealthWire {
         unique_destination(header);
         let mut health = InhibitorsHealth::default();
         health.screen_saver.kind = HealthKind::Ready;
-        health
+        health.into()
     }
 }
 
@@ -349,7 +464,7 @@ async fn doctor_reports_failures_in_text_and_json_and_optional_ui_absence_is_inf
 
 struct Niri;
 
-#[zbus::interface(name = "me.aresa.Glimpse.Compositor1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Compositor1")]
 impl Niri {
     #[zbus(property)]
     fn name(&self) -> String {
@@ -359,7 +474,7 @@ impl Niri {
 
 struct Hyprland(Arc<AtomicBool>);
 
-#[zbus::interface(name = "me.aresa.Glimpse.Compositor1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Compositor1")]
 impl Hyprland {
     #[zbus(property)]
     fn name(&self) -> String {
@@ -373,7 +488,7 @@ impl Hyprland {
 
 struct Hung;
 
-#[zbus::interface(name = "me.aresa.Glimpse.Compositor1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Compositor1")]
 impl Hung {
     #[zbus(property)]
     async fn name(&self) -> String {

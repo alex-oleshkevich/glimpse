@@ -12,14 +12,29 @@ struct DndCommands {
 
 #[zbus::interface(name = "me.aresa.Glimpse.Notifications1")]
 impl DndCommands {
+    #[zbus(property(emits_changed_signal = "invalidates"))]
+    fn entries(&self) -> Vec<glimpse_dbus::Properties> {
+        Vec::new()
+    }
+
     #[zbus(property)]
-    fn snapshot(&self) -> glimpse_dbus::notifications::NotificationsSnapshot {
-        (
-            Vec::new(),
-            (self.enabled.load(std::sync::atomic::Ordering::SeqCst), 0),
-            true,
-            String::new(),
-        )
+    fn do_not_disturb(&self) -> bool {
+        self.enabled.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    #[zbus(property)]
+    fn until_usec(&self) -> i64 {
+        0
+    }
+
+    #[zbus(property)]
+    fn serving(&self) -> bool {
+        true
+    }
+
+    #[zbus(property)]
+    fn reason(&self) -> &str {
+        ""
     }
 
     fn set_do_not_disturb(&self, enabled: bool, until: i64) {

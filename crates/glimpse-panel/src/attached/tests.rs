@@ -174,6 +174,7 @@ async fn private_bus_owns_handles_and_detaches_a_vanished_sender() {
         }
     };
     let owner = proxy(first).await;
+    glimpse_dbus::testing::check_proxy(owner.inner()).await;
     let stranger = proxy(second).await;
     let (_dir, path) = desktop();
     let path = path.to_str().unwrap();

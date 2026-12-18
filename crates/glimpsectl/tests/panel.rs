@@ -1,4 +1,10 @@
-use glimpse_dbus::{gtk_actions::object_path, own_name, testing::PrivateBus};
+use glimpse_dbus::{
+    gtk_actions::object_path,
+    own_name,
+    panel::{INTERFACE, PATH},
+    panel_bus_name,
+    testing::PrivateBus,
+};
 use std::{
     collections::HashMap,
     process::Stdio,
@@ -28,7 +34,17 @@ impl Actions {
         self.calls.fetch_add(1, Ordering::SeqCst);
         let first = self.first.swap(false, Ordering::SeqCst);
         if first {
-            for _ in 0..32 {
+            for _ in 0..128 {
+                connection
+                    .emit_signal(
+                        None::<&str>,
+                        PATH,
+                        "org.freedesktop.DBus.Properties",
+                        "PropertiesChanged",
+                        &(INTERFACE, Record::new(), vec!["Bars"]),
+                    )
+                    .await
+                    .unwrap();
                 connection
                     .emit_signal(
                         None::<&str>,
@@ -46,32 +62,47 @@ impl Actions {
                     .unwrap();
             }
         }
-        let bars: Vec<(u32, &str, &str)> = if first {
-            Vec::new()
-        } else {
-            vec![(2, "DP-1", "bottom")]
-        };
-        HashMap::from([
+        HashMap::from([(
+            "version".into(),
             (
-                "version".into(),
-                (
-                    false,
-                    "".try_into().unwrap(),
-                    vec![
-                        OwnedValue::try_from(Value::from(if first { "first" } else { "second" }))
-                            .unwrap(),
-                    ],
-                ),
+                false,
+                "".try_into().unwrap(),
+                vec![
+                    OwnedValue::try_from(Value::from(if first { "first" } else { "second" }))
+                        .unwrap(),
+                ],
+            ),
+        )])
+    }
+}
+
+type Record = HashMap<String, OwnedValue>;
+
+struct Panel(Arc<AtomicUsize>);
+
+#[zbus::interface(name = "me.aresa.Glimpse.Shell.Panel1")]
+impl Panel {
+    #[zbus(property)]
+    fn bars(&self) -> Vec<Record> {
+        if self.0.load(Ordering::SeqCst) == 1 {
+            return Vec::new();
+        }
+        vec![HashMap::from([
+            ("Index".into(), OwnedValue::from(2u32)),
+            (
+                "Connector".into(),
+                OwnedValue::try_from(Value::from("DP-1")).unwrap(),
             ),
             (
-                "bars".into(),
-                (
-                    false,
-                    "".try_into().unwrap(),
-                    vec![OwnedValue::try_from(Value::from(bars)).unwrap()],
-                ),
+                "Edge".into(),
+                OwnedValue::try_from(Value::from("bottom")).unwrap(),
             ),
-        ])
+        ])]
+    }
+
+    #[zbus(property)]
+    fn applets(&self) -> Vec<Record> {
+        Vec::new()
     }
 }
 
@@ -93,7 +124,12 @@ async fn watch_coalesces_initial_burst_and_discovers_owner_removal() {
         .await
         .unwrap();
     own_name(&server, app_id).await.unwrap();
-    own_name(&server, "me.test.Panel.AppletHost").await.unwrap();
+    server
+        .object_server()
+        .at(PATH, Panel(calls.clone()))
+        .await
+        .unwrap();
+    own_name(&server, &panel_bus_name(app_id)).await.unwrap();
     let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_glimpsectl"))
         .args(["panel", "list", "--watch", "--json"])
         .env("DBUS_SESSION_BUS_ADDRESS", bus.address())
@@ -133,6 +169,26 @@ async fn watch_coalesces_initial_burst_and_discovers_owner_removal() {
             .is_err()
     );
     assert_eq!(calls.load(Ordering::SeqCst), 2);
+    server
+        .emit_signal(
+            None::<&str>,
+            PATH,
+            "org.freedesktop.DBus.Properties",
+            "PropertiesChanged",
+            &(INTERFACE, Record::new(), vec!["Bars"]),
+        )
+        .await
+        .unwrap();
+    let updated: serde_json::Value = serde_json::from_str(
+        &tokio::time::timeout(Duration::from_secs(5), lines.next_line())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(updated[0]["version"], "second");
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
     server.release_name(app_id).await.unwrap();
     let removed: serde_json::Value = serde_json::from_str(
         &tokio::time::timeout(Duration::from_secs(5), lines.next_line())
@@ -165,10 +221,10 @@ async fn watch_coalesces_initial_burst_and_discovers_owner_removal() {
         )
         .await
         .unwrap();
-    own_name(&server, "me.test.NextPanel.AppletHost")
+    own_name(&server, &panel_bus_name(next_app_id))
         .await
         .unwrap();
-    let host_only: serde_json::Value = serde_json::from_str(
+    let alias_only: serde_json::Value = serde_json::from_str(
         &tokio::time::timeout(Duration::from_secs(5), lines.next_line())
             .await
             .unwrap()
@@ -176,7 +232,7 @@ async fn watch_coalesces_initial_burst_and_discovers_owner_removal() {
             .unwrap(),
     )
     .unwrap();
-    assert_eq!(host_only.as_array().unwrap().len(), 1);
+    assert_eq!(alias_only.as_array().unwrap().len(), 1);
     own_name(&server, next_app_id).await.unwrap();
     let acquired: serde_json::Value = serde_json::from_str(
         &tokio::time::timeout(Duration::from_secs(5), lines.next_line())
@@ -194,6 +250,49 @@ async fn watch_coalesces_initial_burst_and_discovers_owner_removal() {
             .iter()
             .any(|row| row["app_id"] == next_app_id)
     );
+    child.kill().await.unwrap();
+    child.wait().await.unwrap();
+}
+
+#[tokio::test]
+async fn inventory_discards_an_in_flight_row_on_owner_loss() {
+    struct Departing;
+    const ID: &str = "me.test.Departing";
+
+    #[zbus::interface(name = "org.gtk.Actions")]
+    impl Departing {
+        async fn describe_all(
+            &self,
+            #[zbus(connection)] connection: &zbus::Connection,
+        ) -> Descriptions {
+            connection.release_name(ID).await.unwrap();
+            Descriptions::new()
+        }
+    }
+
+    let bus = PrivateBus::start();
+    let server = bus.connection().await;
+    server
+        .object_server()
+        .at(object_path(ID), Departing)
+        .await
+        .unwrap();
+    own_name(&server, ID).await.unwrap();
+    own_name(&server, &panel_bus_name(ID)).await.unwrap();
+    let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_glimpsectl"))
+        .args(["panel", "list", "--watch", "--json"])
+        .env("DBUS_SESSION_BUS_ADDRESS", bus.address())
+        .stdout(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let first = tokio::time::timeout(Duration::from_secs(5), lines.next_line())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert_eq!(first, "[]");
     child.kill().await.unwrap();
     child.wait().await.unwrap();
 }

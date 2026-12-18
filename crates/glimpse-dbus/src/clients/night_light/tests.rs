@@ -8,9 +8,43 @@ use crate::testing::PrivateBus;
 
 use super::*;
 
+fn properties(temperature: u32) -> Properties {
+    Properties::from([
+        (
+            "Schedule".into(),
+            zbus::zvariant::Str::from("automatic").into(),
+        ),
+        ("Overridden".into(), false.into()),
+        ("Temperature".into(), temperature.into()),
+        ("Target".into(), 4000u32.into()),
+        ("Active".into(), false.into()),
+        ("Serving".into(), true.into()),
+        ("Reason".into(), zbus::zvariant::Str::from("").into()),
+        (
+            "Configured".into(),
+            zbus::zvariant::Str::from("automatic").into(),
+        ),
+        ("Manual".into(), false.into()),
+        ("PausedUntilSec".into(), 0i64.into()),
+        ("Pausable".into(), false.into()),
+    ])
+}
+
 #[test]
-fn the_wire_signature_matches_the_versioned_contract() {
-    assert_eq!(NightLightSnapshot::SIGNATURE, "(sbuubbssbxb)");
+fn decoding_requires_every_named_field_at_its_exact_type() {
+    let mut fields = properties(4500);
+    fields.insert("Unknown".into(), true.into());
+    assert_eq!(
+        NightLightSnapshot::try_from(&fields).unwrap().temperature,
+        4500
+    );
+    for key in properties(4500).keys() {
+        let mut malformed = fields.clone();
+        malformed.remove(key);
+        assert!(NightLightSnapshot::try_from(&malformed).is_err());
+        malformed.insert(key.clone(), 42u8.into());
+        assert!(NightLightSnapshot::try_from(&malformed).is_err());
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -39,20 +73,58 @@ struct TestProvider {
 #[zbus::interface(name = "me.aresa.Glimpse.NightLight1")]
 impl TestProvider {
     #[zbus(property)]
-    fn snapshot(&self) -> NightLightSnapshot {
-        NightLightSnapshot {
-            schedule: "automatic".to_owned(),
-            overridden: false,
-            temperature: self.temperature,
-            target: 4000,
-            active: false,
-            serving: true,
-            reason: String::new(),
-            configured: "automatic".to_owned(),
-            manual: false,
-            paused_until: 0,
-            pausable: false,
-        }
+    fn schedule(&self) -> &str {
+        "automatic"
+    }
+
+    #[zbus(property)]
+    fn overridden(&self) -> bool {
+        false
+    }
+
+    #[zbus(property)]
+    fn temperature(&self) -> u32 {
+        self.temperature
+    }
+
+    #[zbus(property)]
+    fn target(&self) -> u32 {
+        4000
+    }
+
+    #[zbus(property)]
+    fn active(&self) -> bool {
+        false
+    }
+
+    #[zbus(property)]
+    fn serving(&self) -> bool {
+        true
+    }
+
+    #[zbus(property)]
+    fn reason(&self) -> &str {
+        ""
+    }
+
+    #[zbus(property)]
+    fn configured(&self) -> &str {
+        "automatic"
+    }
+
+    #[zbus(property)]
+    fn manual(&self) -> bool {
+        false
+    }
+
+    #[zbus(property)]
+    fn paused_until_sec(&self) -> i64 {
+        0
+    }
+
+    #[zbus(property)]
+    fn pausable(&self) -> bool {
+        false
     }
 
     fn pause(&self) -> Result<(), TestError> {
@@ -191,42 +263,6 @@ async fn provider_connects_after_the_client_and_recovers_after_owner_loss() {
     provider.shutdown().await;
 }
 
-#[test]
-fn seven_field_snapshot_defaults_additive_fields() {
-    let value = OwnedValue::try_from(Value::from((
-        "automatic",
-        false,
-        6500u32,
-        4000u32,
-        false,
-        true,
-        "",
-    )))
-    .unwrap();
-    let snapshot = NightLightSnapshot::try_from(value).unwrap();
-    assert_eq!(snapshot.schedule, "automatic");
-    assert_eq!(snapshot.temperature, 6500);
-    assert_eq!(snapshot.target, 4000);
-    assert!(!snapshot.overridden);
-    assert!(!snapshot.active);
-    assert!(snapshot.serving);
-    assert!(snapshot.reason.is_empty());
-    assert!(snapshot.configured.is_empty());
-    assert!(!snapshot.manual);
-}
-
-#[test]
-fn malformed_snapshots_return_errors() {
-    for value in [
-        Value::from(("automatic", false)),
-        Value::from(("automatic", false, "wrong", 4000u32, false, true, "")),
-        Value::from(("automatic", false, 6500u32, 4000u32, false, true, "", false)),
-        Value::from("not a structure"),
-    ] {
-        assert!(NightLightSnapshot::try_from(OwnedValue::try_from(value).unwrap()).is_err());
-    }
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn connected_client_observes_snapshot_changes() {
     let bus = PrivateBus::start();
@@ -244,7 +280,7 @@ async fn connected_client_observes_snapshot_changes() {
     interface
         .get()
         .await
-        .snapshot_changed(interface.signal_emitter())
+        .temperature_changed(interface.signal_emitter())
         .await
         .unwrap();
     wait_until(&mut updates, |state| {
@@ -264,10 +300,7 @@ struct TransientProperties {
 
 #[zbus::interface(name = "org.freedesktop.DBus.Properties")]
 impl TransientProperties {
-    fn get_all(
-        &self,
-        interface: &str,
-    ) -> zbus::fdo::Result<std::collections::HashMap<String, OwnedValue>> {
+    fn get_all(&self, interface: &str) -> zbus::fdo::Result<Properties> {
         if interface != "me.aresa.Glimpse.NightLight1" {
             return Err(zbus::fdo::Error::UnknownInterface(interface.to_owned()));
         }
@@ -280,17 +313,11 @@ impl TransientProperties {
                 "transient GetAll failure".to_owned(),
             ));
         }
-        let snapshot = TestProvider {
-            calls: StdArc::new(Mutex::new(Vec::new())),
-            temperature: 4500,
+        let mut fields = properties(4500);
+        if self.attempts.load(std::sync::atomic::Ordering::SeqCst) == 3 {
+            fields.remove("Temperature");
         }
-        .snapshot();
-        let value = OwnedValue::try_from(Value::from(snapshot))
-            .map_err(|error| zbus::fdo::Error::Failed(error.to_string()))?;
-        Ok(std::collections::HashMap::from([(
-            "Snapshot".to_owned(),
-            value,
-        )]))
+        Ok(fields)
     }
 }
 
@@ -318,7 +345,31 @@ async fn client_recovers_from_get_all_failure_while_name_stays_owned() {
     let mut updates = provider.handle().subscribe();
     wait_until(&mut updates, |state| state.current.is_some()).await;
     assert_eq!(updates.borrow().current.as_ref().unwrap().temperature, 4500);
-    assert!(attempts.load(std::sync::atomic::Ordering::SeqCst) >= 2);
+    assert_eq!(attempts.load(std::sync::atomic::Ordering::SeqCst), 2);
+    let interface = server
+        .object_server()
+        .interface::<_, TestProvider>(GLIMPSE_NIGHT_LIGHT_OBJECT_PATH)
+        .await
+        .unwrap();
+    interface
+        .get()
+        .await
+        .temperature_changed(interface.signal_emitter())
+        .await
+        .unwrap();
+    wait_until(&mut updates, |state| {
+        state.unavailable.as_deref() == Some("missing Temperature")
+    })
+    .await;
+    assert!(provider.handle().proxy().await.is_err());
+    interface
+        .get()
+        .await
+        .temperature_changed(interface.signal_emitter())
+        .await
+        .unwrap();
+    wait_until(&mut updates, |state| state.current.is_some()).await;
+    assert_eq!(updates.borrow().current.as_ref().unwrap().temperature, 4500);
     provider.shutdown().await;
 }
 
@@ -330,30 +381,6 @@ fn repeated_unavailability_does_not_notify_subscribers() {
     receiver.borrow_and_update();
     replace_unavailable(&updates, "failed GetAll");
     assert!(!receiver.has_changed().unwrap());
-}
-
-#[test]
-fn a_nine_field_snapshot_defaults_the_pause_and_a_new_one_round_trips() {
-    let old = Value::from((
-        "automatic",
-        false,
-        6500u32,
-        4200u32,
-        false,
-        true,
-        "",
-        "automatic",
-        false,
-    ));
-    let mut snapshot = NightLightSnapshot::try_from(old).unwrap();
-    assert_eq!(snapshot.paused_until, 0);
-    assert!(!snapshot.pausable);
-    snapshot.paused_until = 1_800_000_000;
-    snapshot.pausable = true;
-    assert_eq!(
-        NightLightSnapshot::try_from(Value::from(snapshot.clone())).unwrap(),
-        snapshot
-    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -391,41 +418,59 @@ async fn an_inactive_pause_is_decoded_as_not_active_over_a_private_bus() {
     provider.shutdown().await;
 }
 
-struct OldProvider;
+struct Stalled {
+    started: StdArc<tokio::sync::Notify>,
+    resume: StdArc<tokio::sync::Notify>,
+}
 
-#[zbus::interface(name = "me.aresa.Glimpse.NightLight1")]
-impl OldProvider {
-    #[zbus(property)]
-    fn snapshot(&self) -> (String, bool, u32, u32, bool, bool, String, String, bool) {
-        (
-            "automatic".to_owned(),
-            false,
-            4200,
-            4200,
-            true,
-            true,
-            String::new(),
-            "automatic".to_owned(),
-            false,
-        )
+#[zbus::interface(name = "org.freedesktop.DBus.Properties")]
+impl Stalled {
+    async fn get_all(&self, _interface: &str) -> Properties {
+        self.started.notify_one();
+        self.resume.notified().await;
+        properties(1000)
     }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_old_provider_with_nine_fields_connects_as_not_paused() {
+async fn replacement_discards_an_in_flight_initial_read() {
     let bus = PrivateBus::start();
-    let server = bus.connection().await;
-    server
+    let first = serve(&bus, Calls::default()).await;
+    first
         .object_server()
-        .at(GLIMPSE_NIGHT_LIGHT_OBJECT_PATH, OldProvider)
+        .remove::<zbus::fdo::Properties, _>(GLIMPSE_NIGHT_LIGHT_OBJECT_PATH)
         .await
         .unwrap();
-    crate::own_name(&server, GLIMPSE_NIGHT_LIGHT_BUS_NAME)
+    let started = StdArc::new(tokio::sync::Notify::new());
+    let resume = StdArc::new(tokio::sync::Notify::new());
+    first
+        .object_server()
+        .at(
+            GLIMPSE_NIGHT_LIGHT_OBJECT_PATH,
+            Stalled {
+                started: started.clone(),
+                resume: resume.clone(),
+            },
+        )
         .await
         .unwrap();
     let mut provider = NightLightProvider::start(bus.connection().await);
     let handle = provider.handle();
-    wait_until(&mut handle.subscribe(), |state| state.current.is_some()).await;
-    assert_eq!(handle.snapshot().current.unwrap().paused_until, 0);
+    let mut state = handle.subscribe();
+    tokio::time::timeout(Duration::from_secs(3), started.notified())
+        .await
+        .unwrap();
+    first
+        .release_name(GLIMPSE_NIGHT_LIGHT_BUS_NAME)
+        .await
+        .unwrap();
+    let calls = Calls::default();
+    let _next = serve(&bus, calls.clone()).await;
+    wait_until(&mut state, |s| s.current.is_some()).await;
+    assert_eq!(handle.snapshot().current.unwrap().temperature, 6500);
+    resume.notify_one();
+    handle.set_temperature(3000).await.unwrap();
+    assert_eq!(*calls.lock().unwrap(), [Call::Temperature(3000)]);
+    assert_eq!(handle.snapshot().current.unwrap().temperature, 6500);
     provider.shutdown().await;
 }

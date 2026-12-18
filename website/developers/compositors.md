@@ -6,9 +6,9 @@ write a provider that implements the contract on this page.
 
 | Address | Value |
 | --- | --- |
-| Bus name | `me.aresa.Glimpse.Compositor` |
-| Object path | `/me/aresa/Glimpse/Compositor` |
-| Interface | `me.aresa.Glimpse.Compositor1` |
+| Bus name | `me.aresa.Glimpse.Session.Compositor` |
+| Object path | `/me/aresa/Glimpse/Session/Compositor` |
+| Interface | `me.aresa.Glimpse.Session.Compositor1` |
 
 ## Add a provider
 
@@ -95,7 +95,7 @@ through `ScreenshotWindow`.
 
 ## Errors
 
-Error names start with `me.aresa.Glimpse.Compositor1.Error.` and end in one of four words:
+Error names start with `me.aresa.Glimpse.Session.Compositor1.Error.` and end in one of four words:
 
 | Name | When |
 | --- | --- |

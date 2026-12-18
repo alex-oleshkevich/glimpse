@@ -1,9 +1,11 @@
+use super::Properties;
 use chrono::{DateTime, Utc};
 use glimpse_utils::clean;
 use zbus::proxy::CacheProperties;
+use zbus::zvariant::{DeserializeDict, SerializeDict, Type, Value};
 
 use super::follower::{
-    Changes, Follow, Provider, ProviderError, ProviderHandle, REASON, Snapshots, call, changes,
+    Follow, PropertyProvider, Provider, ProviderError, ProviderHandle, REASON, call,
 };
 use super::{epoch, optional_clean};
 use serde::{Deserialize, Serialize};
@@ -206,83 +208,104 @@ const SOURCE: usize = 60;
 const CITY: usize = 120;
 const COUNTRY_CODE: usize = 2;
 
-pub type OptionalDoubleWire = (
-    bool, // present
-    f64,  // value, ignored when absent
-);
-pub type OptionalByteWire = (
-    bool, // present
-    u8,   // value, ignored when absent
-);
-pub type OptionalU16Wire = (
-    bool, // present
-    u16,  // value, ignored when absent
-);
-pub type OptionalTimestampWire = (
-    bool, // present
-    i64,  // Unix microseconds, ignored when absent
-);
-pub type OptionalStringWire = (
-    bool,   // present
-    String, // value, ignored when absent
-);
-pub type CurrentWeatherWire = (
-    i64,                // observation time in Unix microseconds
-    u8,                 // condition: 0..=19 known, 255 unknown
-    bool,               // daylight at the observation time
-    f64,                // temperature in the snapshot's unit system
-    OptionalDoubleWire, // apparent temperature in the snapshot's unit system
-    OptionalByteWire,   // relative humidity percentage
-    OptionalDoubleWire, // wind speed in the snapshot's unit system
-    OptionalU16Wire,    // wind direction in degrees
-    OptionalDoubleWire, // precipitation in the snapshot's unit system
-);
-pub type HourForecastWire = (
-    i64,  // forecast time in Unix microseconds
-    u8,   // condition: 0..=19 known, 255 unknown
-    bool, // daylight at the forecast time
-    f64,  // temperature in the snapshot's unit system
-);
-pub type DayForecastWire = (
-    i64,                   // day start in Unix microseconds
-    u8,                    // condition: 0..=19 known, 255 unknown
-    f64,                   // low temperature in the snapshot's unit system
-    f64,                   // high temperature in the snapshot's unit system
-    OptionalByteWire,      // precipitation probability percentage
-    OptionalTimestampWire, // sunrise
-    OptionalTimestampWire, // sunset
-);
-pub type WeatherAlertWire = (
-    u8,                    // severity: 0 minor, 1 moderate, 2 severe, 3 extreme, 255 unknown
-    String,                // headline
-    OptionalStringWire,    // description
-    OptionalStringWire,    // issuing source
-    OptionalTimestampWire, // start time
-    OptionalTimestampWire, // expiration time
-);
-pub type PlaceWeatherWire = (
-    u8,                         // requested place: 0 current location, 1 coordinates, 2 named location
-    f64,                        // requested latitude, ignored for current and named locations
-    f64,                        // requested longitude, ignored for current and named locations
-    String,                     // requested location name, used only for named location
-    f64,                        // resolved latitude
-    f64,                        // resolved longitude
-    String,                     // canonical city, empty when unavailable
-    String,                     // canonical ISO 3166-1 alpha-2 country code, empty when unavailable
-    i32,                        // UTC offset in seconds
-    (bool, CurrentWeatherWire), // current conditions and whether they are present
-    Vec<HourForecastWire>,      // hourly forecast
-    Vec<DayForecastWire>,       // daily forecast
-    Vec<WeatherAlertWire>,      // active alerts
-);
-pub type WeatherSnapshot = (
-    bool,                  // weather data is available
-    bool,                  // retained data may be stale
-    String,                // unavailable or degraded reason, empty when healthy
-    i64,                   // last successful update in Unix microseconds, or 0
-    u8,                    // unit system: 0 metric, 1 imperial
-    Vec<PlaceWeatherWire>, // watched places
-);
+#[derive(Debug, Clone, PartialEq, SerializeDict, DeserializeDict, Type, Value)]
+#[zvariant(
+    signature = "a{sv}",
+    rename_all = "PascalCase",
+    crate = "zbus::zvariant"
+)]
+pub struct CurrentWeatherWire {
+    pub observed_at_usec: i64,
+    pub condition: u8,
+    pub is_day: bool,
+    pub temperature: f64,
+    pub apparent_temperature: Option<f64>,
+    pub humidity: Option<u8>,
+    pub wind_speed: Option<f64>,
+    pub wind_direction: Option<u16>,
+    pub precipitation: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, SerializeDict, DeserializeDict, Type, Value)]
+#[zvariant(
+    signature = "a{sv}",
+    rename_all = "PascalCase",
+    crate = "zbus::zvariant"
+)]
+pub struct HourForecastWire {
+    pub time_usec: i64,
+    pub condition: u8,
+    pub is_day: bool,
+    pub temperature: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, SerializeDict, DeserializeDict, Type, Value)]
+#[zvariant(
+    signature = "a{sv}",
+    rename_all = "PascalCase",
+    crate = "zbus::zvariant"
+)]
+pub struct DayForecastWire {
+    pub start_usec: i64,
+    pub condition: u8,
+    pub low: f64,
+    pub high: f64,
+    pub precipitation_chance: Option<u8>,
+    pub sunrise_usec: Option<i64>,
+    pub sunset_usec: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, SerializeDict, DeserializeDict, Type, Value)]
+#[zvariant(
+    signature = "a{sv}",
+    rename_all = "PascalCase",
+    crate = "zbus::zvariant"
+)]
+pub struct WeatherAlertWire {
+    pub severity: u8,
+    pub headline: String,
+    pub description: Option<String>,
+    pub source: Option<String>,
+    pub starts_at_usec: Option<i64>,
+    pub expires_at_usec: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, SerializeDict, DeserializeDict, Type, Value)]
+#[zvariant(
+    signature = "a{sv}",
+    rename_all = "PascalCase",
+    crate = "zbus::zvariant"
+)]
+pub struct PlaceWeatherWire {
+    pub kind: u8,
+    pub requested_latitude: Option<f64>,
+    pub requested_longitude: Option<f64>,
+    pub requested_name: Option<String>,
+    pub latitude: f64,
+    pub longitude: f64,
+    pub city: Option<String>,
+    pub country_code: Option<String>,
+    pub utc_offset_sec: i32,
+    pub current: Option<CurrentWeatherWire>,
+    pub hours: Vec<HourForecastWire>,
+    pub days: Vec<DayForecastWire>,
+    pub alerts: Vec<WeatherAlertWire>,
+}
+
+#[derive(Debug, Clone, PartialEq, Value)]
+#[zvariant(
+    signature = "a{sv}",
+    rename_all = "PascalCase",
+    crate = "zbus::zvariant"
+)]
+pub struct WeatherSnapshot {
+    pub available: bool,
+    pub stale: bool,
+    pub reason: String,
+    pub updated_at_usec: i64,
+    pub units: u8,
+    pub places: Vec<PlaceWeatherWire>,
+}
 
 #[zbus::proxy(
     interface = "me.aresa.Glimpse.Weather1",
@@ -290,9 +313,6 @@ pub type WeatherSnapshot = (
     default_path = "/me/aresa/Glimpse/Weather"
 )]
 pub trait Weather1 {
-    #[zbus(property)]
-    fn snapshot(&self) -> zbus::Result<WeatherSnapshot>;
-
     fn watch_place(
         &self,
         kind: u8,
@@ -301,6 +321,13 @@ pub trait Weather1 {
         location: &str,
     ) -> zbus::Result<()>;
     fn refresh(&self) -> zbus::Result<()>;
+}
+
+impl Weather1Proxy<'_> {
+    pub async fn snapshot(&self) -> zbus::Result<WeatherProviderState> {
+        WeatherProviderState::decode(super::get_all(self.inner()).await?)
+            .map_err(zbus::Error::Failure)
+    }
 }
 
 pub type WeatherProvider = Provider<WeatherProviderState>;
@@ -339,9 +366,7 @@ impl Follow for WeatherProviderState {
     }
 }
 
-impl Snapshots for WeatherProviderState {
-    type Snapshot = WeatherSnapshot;
-
+impl PropertyProvider for WeatherProviderState {
     const BUS_NAME: &'static str = GLIMPSE_WEATHER_BUS_NAME;
 
     async fn build(
@@ -350,24 +375,15 @@ impl Snapshots for WeatherProviderState {
     ) -> zbus::Result<Self::Proxy> {
         Weather1Proxy::builder(connection)
             .destination(owner)?
-            .cache_properties(CacheProperties::Yes)
+            .cache_properties(CacheProperties::No)
             .build()
             .await
     }
 
-    async fn read(proxy: &Self::Proxy) -> zbus::Result<Self::Snapshot> {
-        match proxy.cached_snapshot()? {
-            Some(snapshot) => Ok(snapshot),
-            None => proxy.snapshot().await,
-        }
-    }
-
-    async fn changes(proxy: &Self::Proxy) -> Changes<Self::Snapshot> {
-        changes(proxy.receive_snapshot_changed().await)
-    }
-
-    fn decode(snapshot: Self::Snapshot) -> Result<Self, String> {
-        decode_snapshot(snapshot)
+    fn decode(snapshot: Properties) -> Result<Self, String> {
+        let wire =
+            WeatherSnapshot::try_from(Value::from(snapshot)).map_err(|error| error.to_string())?;
+        decode_snapshot(wire)
     }
 }
 
@@ -432,104 +448,126 @@ pub fn encode_snapshot(
     stale: bool,
     reason: Option<&str>,
 ) -> WeatherSnapshot {
-    (
+    WeatherSnapshot {
         available,
         stale,
-        reason.unwrap_or_default().to_owned(),
-        status
-            .updated_at
-            .map(|updated| updated.timestamp_micros())
-            .unwrap_or_default(),
-        unit_code(status.units),
-        status.places.iter().map(encode_place).collect(),
-    )
+        reason: reason.unwrap_or_default().to_owned(),
+        updated_at_usec: status.updated_at.map_or(0, |time| time.timestamp_micros()),
+        units: unit_code(status.units),
+        places: status
+            .places
+            .iter()
+            .take(MOST_PLACES)
+            .map(encode_place)
+            .collect(),
+    }
 }
 
-pub fn decode_snapshot(snapshot: WeatherSnapshot) -> Result<WeatherProviderState, String> {
-    let (available, stale, reason, updated_at, units, places) = snapshot;
-    let updated_at = optional_epoch(updated_at)?;
-    let reason = clean(&reason, REASON);
+fn decode_snapshot(snapshot: WeatherSnapshot) -> Result<WeatherProviderState, String> {
+    let reason = clean(&snapshot.reason, REASON);
     Ok(WeatherProviderState {
         status: Some(WeatherStatus {
-            units: decode_units(units)?,
-            places: places
+            units: decode_units(snapshot.units)?,
+            places: snapshot
+                .places
                 .into_iter()
-                .filter(|place| place.0 != 2 || is_location(&place.3))
+                .filter(|place| {
+                    place.kind != 2 || place.requested_name.as_deref().is_none_or(is_location)
+                })
                 .take(MOST_PLACES)
                 .map(decode_place)
                 .collect::<Result<_, _>>()?,
-            updated_at,
+            updated_at: optional_epoch(snapshot.updated_at_usec)?,
         }),
-        available,
-        stale,
+        available: snapshot.available,
+        stale: snapshot.stale,
         reason: (!reason.is_empty()).then_some(reason),
         owner: true,
     })
 }
 
 fn encode_place(place: &PlaceWeather) -> PlaceWeatherWire {
-    let (kind, latitude, longitude, location) = match &place.place {
-        WatchedPlace::Here => (0, 0.0, 0.0, String::new()),
+    let (kind, requested_latitude, requested_longitude, requested_name) = match &place.place {
+        WatchedPlace::Here => (0, None, None, None),
         WatchedPlace::Coordinates {
             latitude,
             longitude,
-        } => (1, *latitude, *longitude, String::new()),
-        WatchedPlace::Location { name } => (2, 0.0, 0.0, name.clone()),
+        } => (1, Some(*latitude), Some(*longitude), None),
+        WatchedPlace::Location { name } => (2, None, None, Some(name.clone())),
     };
-    (
+    PlaceWeatherWire {
         kind,
-        latitude,
-        longitude,
-        location,
-        place.coordinates.latitude,
-        place.coordinates.longitude,
-        place.city.clone().unwrap_or_default(),
-        place.country_code.clone().unwrap_or_default(),
-        place.utc_offset_seconds,
-        encode_optional_current(place.current.as_ref()),
-        place.hours.iter().map(encode_hour).collect(),
-        place.days.iter().map(encode_day).collect(),
-        place.alerts.iter().map(encode_alert).collect(),
-    )
+        requested_latitude,
+        requested_longitude,
+        requested_name,
+        latitude: place.coordinates.latitude,
+        longitude: place.coordinates.longitude,
+        city: place.city.clone(),
+        country_code: place.country_code.clone(),
+        utc_offset_sec: place.utc_offset_seconds,
+        current: place.current.as_ref().map(encode_current),
+        hours: place.hours.iter().take(HOURS).map(encode_hour).collect(),
+        days: place.days.iter().take(DAYS).map(encode_day).collect(),
+        alerts: place
+            .alerts
+            .iter()
+            .take(MOST_ALERTS)
+            .map(encode_alert)
+            .collect(),
+    }
 }
 
 fn decode_place(place: PlaceWeatherWire) -> Result<PlaceWeather, String> {
-    let (
-        kind,
-        latitude,
-        longitude,
-        location,
-        resolved_latitude,
-        resolved_longitude,
-        city,
-        country_code,
-        utc_offset_seconds,
-        current,
-        hours,
-        days,
-        alerts,
-    ) = place;
-    Ok(PlaceWeather {
-        place: decode_place_kind(kind, latitude, longitude, location)?,
-        coordinates: GeoCoordinates {
-            latitude: resolved_latitude,
-            longitude: resolved_longitude,
+    let watched = match place.kind {
+        0 => WatchedPlace::Here,
+        1 => {
+            let latitude = place
+                .requested_latitude
+                .ok_or("missing requested latitude")?;
+            let longitude = place
+                .requested_longitude
+                .ok_or("missing requested longitude")?;
+            if !(-90.0..=90.0).contains(&latitude) || !(-180.0..=180.0).contains(&longitude) {
+                return Err("weather snapshot contains invalid coordinates".to_owned());
+            }
+            WatchedPlace::Coordinates {
+                latitude,
+                longitude,
+            }
+        }
+        2 => WatchedPlace::Location {
+            name: place.requested_name.ok_or("missing requested name")?,
         },
-        city: optional_clean(city, CITY),
-        country_code: optional_country_code(country_code),
-        utc_offset_seconds,
-        current: decode_optional_current(current)?,
-        hours: hours
+        kind => {
+            return Err(format!(
+                "weather snapshot contains unknown place kind {kind}"
+            ));
+        }
+    };
+    Ok(PlaceWeather {
+        place: watched,
+        coordinates: GeoCoordinates {
+            latitude: place.latitude,
+            longitude: place.longitude,
+        },
+        city: place.city.and_then(|s| optional_clean(s, CITY)),
+        country_code: place.country_code.and_then(optional_country_code),
+        utc_offset_seconds: place.utc_offset_sec,
+        current: place.current.map(decode_current).transpose()?,
+        hours: place
+            .hours
             .into_iter()
             .take(HOURS)
             .map(decode_hour)
             .collect::<Result<_, _>>()?,
-        days: days
+        days: place
+            .days
             .into_iter()
             .take(DAYS)
             .map(decode_day)
             .collect::<Result<_, _>>()?,
-        alerts: alerts
+        alerts: place
+            .alerts
             .into_iter()
             .take(MOST_ALERTS)
             .map(decode_alert)
@@ -537,133 +575,95 @@ fn decode_place(place: PlaceWeatherWire) -> Result<PlaceWeather, String> {
     })
 }
 
-fn encode_optional_current(current: Option<&CurrentWeather>) -> (bool, CurrentWeatherWire) {
-    match current {
-        Some(current) => (true, encode_current(current)),
-        None => (false, empty_current()),
+fn encode_current(current: &CurrentWeather) -> CurrentWeatherWire {
+    CurrentWeatherWire {
+        observed_at_usec: current.observed_at.timestamp_micros(),
+        condition: condition_code(current.condition),
+        is_day: current.is_day,
+        temperature: current.temperature,
+        apparent_temperature: current.apparent_temperature,
+        humidity: current.humidity,
+        wind_speed: current.wind_speed,
+        wind_direction: current.wind_direction,
+        precipitation: current.precipitation,
     }
 }
 
-fn decode_optional_current(
-    (present, current): (bool, CurrentWeatherWire),
-) -> Result<Option<CurrentWeather>, String> {
-    present.then(|| decode_current(current)).transpose()
-}
-
-fn encode_current(current: &CurrentWeather) -> CurrentWeatherWire {
-    (
-        current.observed_at.timestamp_micros(),
-        condition_code(current.condition),
-        current.is_day,
-        current.temperature,
-        optional_double(current.apparent_temperature),
-        optional_byte(current.humidity),
-        optional_double(current.wind_speed),
-        optional_u16(current.wind_direction),
-        optional_double(current.precipitation),
-    )
-}
-
 fn decode_current(current: CurrentWeatherWire) -> Result<CurrentWeather, String> {
-    let (
-        observed_at,
-        condition,
-        is_day,
-        temperature,
-        apparent_temperature,
-        humidity,
-        wind_speed,
-        wind_direction,
-        precipitation,
-    ) = current;
     Ok(CurrentWeather {
-        observed_at: epoch(observed_at)?,
-        condition: decode_condition(condition),
-        is_day,
-        temperature,
-        apparent_temperature: decode_optional(apparent_temperature),
-        humidity: decode_optional(humidity),
-        wind_speed: decode_optional(wind_speed),
-        wind_direction: decode_optional(wind_direction),
-        precipitation: decode_optional(precipitation),
+        observed_at: epoch(current.observed_at_usec)?,
+        condition: decode_condition(current.condition),
+        is_day: current.is_day,
+        temperature: current.temperature,
+        apparent_temperature: current.apparent_temperature,
+        humidity: current.humidity,
+        wind_speed: current.wind_speed,
+        wind_direction: current.wind_direction,
+        precipitation: current.precipitation,
     })
 }
 
-fn empty_current() -> CurrentWeatherWire {
-    (
-        0,
-        255,
-        false,
-        0.0,
-        (false, 0.0),
-        (false, 0),
-        (false, 0.0),
-        (false, 0),
-        (false, 0.0),
-    )
-}
-
 fn encode_hour(hour: &HourForecast) -> HourForecastWire {
-    (
-        hour.time.timestamp_micros(),
-        condition_code(hour.condition),
-        hour.is_day,
-        hour.temperature,
-    )
+    HourForecastWire {
+        time_usec: hour.time.timestamp_micros(),
+        condition: condition_code(hour.condition),
+        is_day: hour.is_day,
+        temperature: hour.temperature,
+    }
 }
 
 fn decode_hour(hour: HourForecastWire) -> Result<HourForecast, String> {
     Ok(HourForecast {
-        time: epoch(hour.0)?,
-        condition: decode_condition(hour.1),
-        is_day: hour.2,
-        temperature: hour.3,
+        time: epoch(hour.time_usec)?,
+        condition: decode_condition(hour.condition),
+        is_day: hour.is_day,
+        temperature: hour.temperature,
     })
 }
 
 fn encode_day(day: &DayForecast) -> DayForecastWire {
-    (
-        day.start.timestamp_micros(),
-        condition_code(day.condition),
-        day.low,
-        day.high,
-        optional_byte(day.precipitation_chance),
-        optional_timestamp(day.sunrise.as_ref()),
-        optional_timestamp(day.sunset.as_ref()),
-    )
+    DayForecastWire {
+        start_usec: day.start.timestamp_micros(),
+        condition: condition_code(day.condition),
+        low: day.low,
+        high: day.high,
+        precipitation_chance: day.precipitation_chance,
+        sunrise_usec: day.sunrise.map(|time| time.timestamp_micros()),
+        sunset_usec: day.sunset.map(|time| time.timestamp_micros()),
+    }
 }
 
 fn decode_day(day: DayForecastWire) -> Result<DayForecast, String> {
     Ok(DayForecast {
-        start: epoch(day.0)?,
-        condition: decode_condition(day.1),
-        low: day.2,
-        high: day.3,
-        precipitation_chance: decode_optional(day.4),
-        sunrise: decode_optional_timestamp(day.5)?,
-        sunset: decode_optional_timestamp(day.6)?,
+        start: epoch(day.start_usec)?,
+        condition: decode_condition(day.condition),
+        low: day.low,
+        high: day.high,
+        precipitation_chance: day.precipitation_chance,
+        sunrise: day.sunrise_usec.map(epoch).transpose()?,
+        sunset: day.sunset_usec.map(epoch).transpose()?,
     })
 }
 
 fn encode_alert(alert: &WeatherAlert) -> WeatherAlertWire {
-    (
-        severity_code(alert.severity),
-        alert.headline.clone(),
-        optional_string(alert.description.as_ref()),
-        optional_string(alert.source.as_ref()),
-        optional_timestamp(alert.starts_at.as_ref()),
-        optional_timestamp(alert.expires_at.as_ref()),
-    )
+    WeatherAlertWire {
+        severity: severity_code(alert.severity),
+        headline: alert.headline.clone(),
+        description: alert.description.clone(),
+        source: alert.source.clone(),
+        starts_at_usec: alert.starts_at.map(|time| time.timestamp_micros()),
+        expires_at_usec: alert.expires_at.map(|time| time.timestamp_micros()),
+    }
 }
 
 fn decode_alert(alert: WeatherAlertWire) -> Result<WeatherAlert, String> {
     Ok(WeatherAlert {
-        severity: decode_severity(alert.0),
-        headline: clean(&alert.1, HEADLINE),
-        description: decode_optional(alert.2).map(|value| clean(&value, DESCRIPTION)),
-        source: decode_optional(alert.3).map(|value| clean(&value, SOURCE)),
-        starts_at: decode_optional_timestamp(alert.4)?,
-        expires_at: decode_optional_timestamp(alert.5)?,
+        severity: decode_severity(alert.severity),
+        headline: clean(&alert.headline, HEADLINE),
+        description: alert.description.map(|s| clean(&s, DESCRIPTION)),
+        source: alert.source.map(|s| clean(&s, SOURCE)),
+        starts_at: alert.starts_at_usec.map(epoch).transpose()?,
+        expires_at: alert.expires_at_usec.map(epoch).transpose()?,
     })
 }
 
@@ -688,28 +688,6 @@ fn place_wire(place: &WatchedPlace) -> Result<(u8, f64, f64, String), WeatherPro
     }
 }
 
-fn decode_place_kind(
-    kind: u8,
-    latitude: f64,
-    longitude: f64,
-    location: String,
-) -> Result<WatchedPlace, String> {
-    match kind {
-        0 => Ok(WatchedPlace::Here),
-        1 if (-90.0..=90.0).contains(&latitude) && (-180.0..=180.0).contains(&longitude) => {
-            Ok(WatchedPlace::Coordinates {
-                latitude,
-                longitude,
-            })
-        }
-        1 => Err("weather snapshot contains invalid coordinates".to_owned()),
-        2 => Ok(WatchedPlace::Location { name: location }),
-        _ => Err(format!(
-            "weather snapshot contains unknown place kind {kind}"
-        )),
-    }
-}
-
 fn is_location(name: &str) -> bool {
     !name.trim().is_empty() && name.chars().count() <= CITY
 }
@@ -722,43 +700,10 @@ fn place_kind(place: &WatchedPlace) -> &'static str {
     }
 }
 
-fn optional_double(value: Option<f64>) -> OptionalDoubleWire {
-    value.map_or((false, 0.0), |value| (true, value))
-}
-
-fn optional_byte(value: Option<u8>) -> OptionalByteWire {
-    value.map_or((false, 0), |value| (true, value))
-}
-
-fn optional_u16(value: Option<u16>) -> OptionalU16Wire {
-    value.map_or((false, 0), |value| (true, value))
-}
-
-fn optional_timestamp(value: Option<&DateTime<Utc>>) -> OptionalTimestampWire {
-    value.map_or((false, 0), |value| (true, value.timestamp_micros()))
-}
-
-fn optional_string(value: Option<&String>) -> OptionalStringWire {
-    value.map_or((false, String::new()), |value| (true, value.clone()))
-}
-
-fn decode_optional<T>((present, value): (bool, T)) -> Option<T> {
-    present.then_some(value)
-}
-
 fn optional_country_code(value: String) -> Option<String> {
     let value = clean(&value, COUNTRY_CODE);
     (value.len() == COUNTRY_CODE && value.bytes().all(|byte| byte.is_ascii_uppercase()))
         .then_some(value)
-}
-
-fn decode_optional_timestamp(
-    value: OptionalTimestampWire,
-) -> Result<Option<DateTime<Utc>>, String> {
-    match value {
-        (true, value) => epoch(value).map(Some),
-        (false, _) => Ok(None),
-    }
 }
 
 fn optional_epoch(value: i64) -> Result<Option<DateTime<Utc>>, String> {

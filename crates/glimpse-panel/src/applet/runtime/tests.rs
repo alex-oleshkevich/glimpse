@@ -221,51 +221,64 @@ fn an_applet_status_omits_what_it_does_not_have() {
             ..Default::default()
         }],
     };
-    let variant = status.to_variant();
+    let variant = status.to_variant("applet.9");
     assert_eq!(variant.type_(), glib::VariantTy::VARDICT);
     assert_eq!(
-        lookup::<String>(&variant, "connector").as_deref(),
+        lookup::<String>(&variant, "Connector").as_deref(),
         Some("DP-1")
     );
     assert_eq!(
-        lookup::<String>(&variant, "position").as_deref(),
+        lookup::<String>(&variant, "Position").as_deref(),
         Some("left")
     );
-    assert_eq!(lookup::<String>(&variant, "zone").as_deref(), Some("right"));
-    assert_eq!(lookup::<u32>(&variant, "index"), Some(2));
+    assert_eq!(lookup::<String>(&variant, "Zone").as_deref(), Some("right"));
+    assert_eq!(lookup::<u32>(&variant, "Index"), Some(2));
     assert_eq!(
-        lookup::<String>(&variant, "name").as_deref(),
+        lookup::<String>(&variant, "Name").as_deref(),
         Some("clock-utc")
     );
-    assert_eq!(lookup::<String>(&variant, "kind").as_deref(), Some("clock"));
-    assert_eq!(lookup::<bool>(&variant, "alive"), Some(true));
-    assert_eq!(lookup::<bool>(&variant, "own-view"), Some(false));
-    assert_eq!(lookup::<bool>(&variant, "popover"), Some(true));
+    assert_eq!(lookup::<String>(&variant, "Kind").as_deref(), Some("clock"));
+    assert_eq!(lookup::<bool>(&variant, "Alive"), Some(true));
+    assert_eq!(lookup::<bool>(&variant, "OwnView"), Some(false));
+    assert_eq!(lookup::<bool>(&variant, "Popover"), Some(true));
     let indicators = glib::VariantDict::new(Some(&variant))
         .lookup_value(
-            "indicators",
+            "Indicators",
             Some(glib::VariantTy::new("aa{sv}").expect("type")),
         )
-        .expect("indicators");
+        .expect("Indicators");
     assert_eq!(indicators.n_children(), 1);
     let chip = indicators.child_value(0);
-    assert_eq!(lookup::<String>(&chip, "label").as_deref(), Some("12:00"));
-    assert_eq!(lookup::<bool>(&chip, "attention"), Some(false));
+    assert_eq!(lookup::<String>(&chip, "Label").as_deref(), Some("12:00"));
+    assert_eq!(lookup::<bool>(&chip, "Attention"), Some(false));
     for key in [
-        "icon", "overlay", "dot", "tooltip", "badge", "severity", "class",
+        "Icon", "Overlay", "Dot", "Tooltip", "Badge", "Severity", "Class",
     ] {
         assert!(lookup::<String>(&chip, key).is_none(), "{key} is omitted");
     }
 
+    assert_eq!(
+        lookup::<String>(&variant, "Id").as_deref(),
+        Some("applet.9")
+    );
+    status.kind = Some("next-event".to_owned());
+    status.indicators[0].tooltip = Some("private event".into());
+    let variant = status.to_variant("applet.9");
+    let chip = glib::VariantDict::new(Some(&variant))
+        .lookup_value("Indicators", None)
+        .unwrap()
+        .child_value(0);
+    assert!(lookup::<String>(&chip, "Label").is_none());
+    assert!(lookup::<String>(&chip, "Tooltip").is_none());
     status.kind = None;
     status.alive = false;
     status.indicators.clear();
-    let variant = status.to_variant();
-    assert!(lookup::<String>(&variant, "kind").is_none());
-    assert_eq!(lookup::<bool>(&variant, "alive"), Some(false));
+    let variant = status.to_variant("applet.9");
+    assert!(lookup::<String>(&variant, "Kind").is_none());
+    assert_eq!(lookup::<bool>(&variant, "Alive"), Some(false));
     let indicators = glib::VariantDict::new(Some(&variant))
-        .lookup_value("indicators", None)
-        .expect("indicators");
+        .lookup_value("Indicators", None)
+        .expect("Indicators");
     assert_eq!(indicators.n_children(), 0);
 }
 
@@ -430,6 +443,7 @@ fn an_applet_reaches_its_group() {
         Catcher::new(None, glimpse_config::Position::Top),
         slot("probe"),
         Arc::new(AtomicUsize::new(0)),
+        gio::SimpleActionGroup::new(),
     );
     settle();
 
@@ -510,6 +524,7 @@ fn an_applet_reaches_its_group() {
         Catcher::new(None, glimpse_config::Position::Top),
         slot("exploding"),
         Arc::new(AtomicUsize::new(0)),
+        gio::SimpleActionGroup::new(),
     );
     settle();
     assert!(
@@ -527,6 +542,7 @@ fn an_applet_reaches_its_group() {
         Catcher::new(None, glimpse_config::Position::Top),
         slot("strip"),
         Arc::new(AtomicUsize::new(0)),
+        gio::SimpleActionGroup::new(),
     );
     settle();
 
@@ -570,11 +586,8 @@ fn an_applet_reaches_its_group() {
 }
 
 fn an_applet_action_injects_what_a_pointer_would() {
-    let app = relm4::main_application();
-    if !app.is_registered() {
-        app.register(gio::Cancellable::NONE).expect("register");
-    }
-    let _handle = AppletHandle::launch(
+    let app = gio::SimpleActionGroup::new();
+    let handle = AppletHandle::launch(
         "actioned".to_owned(),
         None,
         Box::new(|_| Box::new(Probe)),
@@ -582,6 +595,7 @@ fn an_applet_action_injects_what_a_pointer_would() {
         Catcher::new(None, glimpse_config::Position::Top),
         slot("actioned"),
         Arc::new(AtomicUsize::new(0)),
+        app.clone(),
     );
     settle();
     seen();
@@ -592,25 +606,18 @@ fn an_applet_action_injects_what_a_pointer_would() {
         .map(|name| name.to_string())
         .filter(|name| name.starts_with("applet."))
         .collect();
-    assert!(
-        !actions.iter().any(|name| {
-            app.action_state(name)
-                .is_some_and(|state| lookup::<String>(&state, "name").as_deref() == Some("raiser"))
-        }),
-        "a dropped runtime removes its action"
-    );
     let name = actions
         .into_iter()
         .find(|name| {
             app.action_state(name).is_some_and(|state| {
-                lookup::<String>(&state, "name").as_deref() == Some("actioned")
+                lookup::<String>(&state, "Name").as_deref() == Some("actioned")
             })
         })
         .expect("the runtime exports applet.<serial>");
     let state = app.action_state(&name).expect("state");
-    assert_eq!(lookup::<bool>(&state, "alive"), Some(true));
-    assert_eq!(lookup::<bool>(&state, "own-view"), Some(false));
-    assert_eq!(lookup::<String>(&state, "kind").as_deref(), Some("clock"));
+    assert_eq!(lookup::<bool>(&state, "Alive"), Some(true));
+    assert_eq!(lookup::<bool>(&state, "OwnView"), Some(false));
+    assert_eq!(lookup::<String>(&state, "Kind").as_deref(), Some("clock"));
 
     app.activate_action(&name, Some(&("click", 3u32.to_variant()).to_variant()));
     settle();
@@ -628,7 +635,7 @@ fn an_applet_action_injects_what_a_pointer_would() {
     assert!(seen().is_empty(), "an unknown verb does nothing");
 
     let forged = glib::VariantDict::new(None);
-    forged.insert_value("alive", &false.to_variant());
+    forged.insert_value("Alive", &false.to_variant());
     app.change_action_state(&name, &forged.end());
     settle();
     assert_eq!(
@@ -642,11 +649,11 @@ fn an_applet_action_injects_what_a_pointer_would() {
     settle();
     EXPLODE.set(false);
     let dead = app.action_state(&name).expect("state");
-    assert_eq!(lookup::<bool>(&dead, "alive"), Some(false));
+    assert_eq!(lookup::<bool>(&dead, "Alive"), Some(false));
     assert_eq!(
         glib::VariantDict::new(Some(&dead))
-            .lookup_value("indicators", None)
-            .expect("indicators")
+            .lookup_value("Indicators", None)
+            .expect("Indicators")
             .n_children(),
         0,
         "a stopped applet publishes no indicators"
@@ -654,6 +661,9 @@ fn an_applet_action_injects_what_a_pointer_would() {
     app.activate_action(&name, Some(&("click", 1u32.to_variant()).to_variant()));
     settle();
     assert!(seen().is_empty(), "a stopped applet takes no action input");
+    drop(handle);
+    settle();
+    assert!(!app.has_action(&name));
 }
 
 fn a_raise_opens_a_popover_and_never_closes_one() {
@@ -666,6 +676,7 @@ fn a_raise_opens_a_popover_and_never_closes_one() {
         Rc::clone(&catcher),
         slot("raiser"),
         Arc::new(AtomicUsize::new(0)),
+        gio::SimpleActionGroup::new(),
     );
     settle();
 
@@ -717,6 +728,7 @@ fn an_audio_popover_quiets_osd_only_while_open() {
         Rc::clone(&catcher),
         slot("quieter"),
         Arc::clone(&osd_quiet),
+        gio::SimpleActionGroup::new(),
     );
     settle();
     assert_eq!(osd_quiet.load(Ordering::Relaxed), 0);
@@ -860,6 +872,7 @@ fn a_clock_interval_repaints_its_group() {
         Catcher::new(None, Position::Top),
         slot("ticking-clock"),
         Arc::new(AtomicUsize::new(0)),
+        gio::SimpleActionGroup::new(),
     );
     let window = gtk4::Window::new();
     window.set_child(Some(&handle.widget));

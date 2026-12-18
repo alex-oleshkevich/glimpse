@@ -108,34 +108,35 @@ async fn watch_registry_forwards_shared_registry_changes_into_the_actor() {
     let _ = actor_task.await;
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn emit_changes_sends_inhibitors_changed_on_every_mutation() {
+async fn each_registry_mutation_publishes_one_coherent_view() {
     use glimpse_dbus::idle::Idle1Proxy;
     use glimpse_dbus::testing::PrivateBus;
 
     let bus = PrivateBus::start();
     let app = bus.connection().await;
-    let (shared_registry, _any_idle_target_rx, generation_rx) = SharedRegistry::new();
-    let server = Idle1Server::new(shared_registry.clone(), None, Health::new().0);
-    app.object_server()
-        .at(GLIMPSE_IDLE_OBJECT_PATH, server)
-        .await
-        .unwrap();
-    glimpse_dbus::own_name(&app, GLIMPSE_IDLE_BUS_NAME)
-        .await
-        .unwrap();
-
-    let cancel = CancellationToken::new();
-    let task = tokio::spawn(emit_changes(
-        generation_rx,
-        app.clone(),
-        cancel.clone(),
-        Signal::Inhibitors,
-    ));
-
+    let (shared_registry, _, generation) = SharedRegistry::new();
+    let (health, health_changes) = Health::new();
+    let server = Idle1Server::start(
+        app,
+        shared_registry.clone(),
+        None,
+        health,
+        generation,
+        health_changes,
+    )
+    .await
+    .unwrap();
     let client = bus.connection().await;
     let proxy = Idle1Proxy::new(&client).await.unwrap();
-    let mut changes = proxy.receive_inhibitors_changed().await;
-    let mut expiry_changes = proxy.receive_hold_expiries_changed().await;
+    let properties = zbus::fdo::PropertiesProxy::builder(&client)
+        .destination(glimpse_dbus::idle::GLIMPSE_IDLE_BUS_NAME)
+        .unwrap()
+        .path(GLIMPSE_IDLE_OBJECT_PATH)
+        .unwrap()
+        .build()
+        .await
+        .unwrap();
+    let mut changes = glimpse_dbus::events(properties.receive_properties_changed().await.unwrap());
 
     shared_registry
         .mutate(|registry| {
@@ -145,78 +146,117 @@ async fn emit_changes_sends_inhibitors_changed_on_every_mutation() {
         })
         .await;
 
-    tokio::time::timeout(Duration::from_secs(5), changes.next())
-        .await
-        .expect("an Inhibitors PropertiesChanged signal within the timeout")
-        .expect("a live property-change stream item");
-
-    let changed = tokio::time::timeout(Duration::from_secs(5), expiry_changes.next())
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        changed
-            .get()
+    for present in [true, false] {
+        let signal = tokio::time::timeout(Duration::from_secs(5), changes.next())
             .await
             .unwrap()
-            .values()
-            .copied()
-            .collect::<Vec<_>>(),
-        [1_900]
+            .unwrap();
+        let glimpse_dbus::Delivery::Item(signal) = signal else {
+            panic!("missed idle signal")
+        };
+        let args = signal.args().unwrap();
+        assert_eq!(
+            args.invalidated_properties().as_ref(),
+            ["Inhibitors", "HoldExpiries"]
+        );
+        assert!(args.changed_properties().is_empty());
+        let view = proxy.snapshot().await.unwrap();
+        assert_eq!(view.inhibitors.len(), usize::from(present));
+        assert_eq!(view.hold_expiries.get(&1).copied(), present.then_some(1900));
+        if present {
+            shared_registry
+                .mutate(|registry| registry.release_record(1))
+                .await;
+        }
+    }
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), changes.next())
+            .await
+            .is_err()
     );
-    shared_registry
-        .mutate(|registry| registry.release_record(1))
-        .await;
-    let changed = tokio::time::timeout(Duration::from_secs(5), expiry_changes.next())
-        .await
-        .unwrap()
-        .unwrap();
-    assert!(changed.get().await.unwrap().is_empty());
-
-    cancel.cancel();
-    let _ = task.await;
+    server.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn emit_changes_refreshes_a_cached_health_property() {
-    use glimpse_dbus::idle::{Idle1Proxy, InhibitorsHealth};
+async fn get_all_keeps_inhibitors_and_deadlines_together_during_a_burst() {
+    use glimpse_dbus::idle::Idle1Proxy;
     use glimpse_dbus::testing::PrivateBus;
-    use zbus::proxy::CacheProperties;
 
     let bus = PrivateBus::start();
-    let app = bus.connection().await;
-    let (shared_registry, _any_idle_target_rx, _generation_rx) = SharedRegistry::new();
+    let (registry, _, generation) = SharedRegistry::new();
     let (health, health_changes) = Health::new();
-    let server = Idle1Server::new(shared_registry, None, health.clone());
-    app.object_server()
-        .at(GLIMPSE_IDLE_OBJECT_PATH, server)
-        .await
-        .unwrap();
-    glimpse_dbus::own_name(&app, GLIMPSE_IDLE_BUS_NAME)
-        .await
-        .unwrap();
-
-    let cancel = CancellationToken::new();
-    let task = tokio::spawn(emit_changes(
+    let server = Idle1Server::start(
+        bus.connection().await,
+        registry.clone(),
+        None,
+        health,
+        generation,
         health_changes,
-        app.clone(),
-        cancel.clone(),
-        Signal::Health,
-    ));
-
+    )
+    .await
+    .unwrap();
     let client = bus.connection().await;
-    let proxy = Idle1Proxy::builder(&client)
-        .cache_properties(CacheProperties::Yes)
-        .build()
-        .await
-        .unwrap();
-    assert_eq!(
-        proxy.cached_health().unwrap(),
-        Some(InhibitorsHealth::default()),
-        "nothing has reported yet, so every backend reads unknown"
-    );
+    let proxy = Idle1Proxy::new(&client).await.unwrap();
+    let mut changes = glimpse_dbus::changes(proxy.inner()).await.unwrap();
+    let update = async {
+        for sequence in 1..=100 {
+            registry
+                .mutate(|registry| {
+                    registry.release_record(sequence - 1);
+                    let id = registry.mint_id();
+                    registry.insert(idle_targeting_record(id), None);
+                    registry.set_hold_expiry(id, 1900 + id);
+                })
+                .await;
+            tokio::task::yield_now().await;
+        }
+    };
+    let observe = async {
+        loop {
+            changes.next().await.unwrap();
+            let state = proxy.snapshot().await.unwrap();
+            assert_eq!(state.inhibitors.len(), 1);
+            let id = state.inhibitors[0].id;
+            assert_eq!(state.hold_expiries.len(), 1);
+            assert_eq!(state.hold_expiries.get(&id), Some(&(1900 + id)));
+            if id == 100 {
+                break;
+            }
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(5), async {
+        tokio::join!(update, observe)
+    })
+    .await
+    .unwrap();
+    server.shutdown().await;
+}
 
-    let mut changes = proxy.receive_health_changed().await;
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn emit_changes_refreshes_health() {
+    use glimpse_dbus::idle::{Idle1Proxy, InhibitorsHealth};
+    use glimpse_dbus::testing::PrivateBus;
+
+    let bus = PrivateBus::start();
+    let (registry, _, generation) = SharedRegistry::new();
+    let (health, health_changes) = Health::new();
+    let server = Idle1Server::start(
+        bus.connection().await,
+        registry,
+        None,
+        health.clone(),
+        generation,
+        health_changes,
+    )
+    .await
+    .unwrap();
+    let client = bus.connection().await;
+    let proxy = Idle1Proxy::new(&client).await.unwrap();
+    let mut changes = glimpse_dbus::changes(proxy.inner()).await.unwrap();
+    assert_eq!(
+        proxy.snapshot().await.unwrap().health,
+        InhibitorsHealth::default()
+    );
     health.degraded(
         crate::inhibitors::Backend::Login1,
         "cannot reach org.freedesktop.login1",
@@ -225,34 +265,26 @@ async fn emit_changes_refreshes_a_cached_health_property() {
         .await
         .expect("a Health PropertiesChanged signal within the timeout")
         .expect("a live property-change stream item");
-    tokio::time::timeout(Duration::from_secs(5), async {
-        loop {
-            if proxy.cached_health().unwrap().is_some_and(|health| {
-                health.login1.kind == glimpse_dbus::idle::HealthKind::Degraded
-            }) {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    })
-    .await
-    .expect("the cached Health property refreshes after PropertiesChanged");
-
-    cancel.cancel();
-    let _ = task.await;
+    assert_eq!(
+        proxy.snapshot().await.unwrap().health.login1.kind,
+        glimpse_dbus::idle::HealthKind::Degraded
+    );
+    server.shutdown().await;
 }
 
 #[tokio::test]
 async fn reconfigure_waits_for_a_full_queue_and_applies_the_newest_config() {
     let bus = glimpse_dbus::testing::PrivateBus::start();
     let connection = bus.connection().await;
-    let (registry, _, _) = SharedRegistry::new();
-    let idle1 = Exported::start(
+    let (registry, _, generation) = SharedRegistry::new();
+    let (health, health_changes) = Health::new();
+    let idle1 = Idle1Server::start(
         connection,
-        GLIMPSE_IDLE_BUS_NAME,
-        GLIMPSE_IDLE_OBJECT_PATH,
-        Idle1Server::new(registry, None, Health::new().0),
-        std::future::pending::<()>(),
+        registry,
+        None,
+        health,
+        generation,
+        health_changes,
     )
     .await
     .unwrap();

@@ -1,25 +1,23 @@
 use std::collections::{BTreeMap, HashMap};
-use std::sync::Arc;
 
-use futures_util::StreamExt;
+use super::Properties;
 use glimpse_utils::clean;
 use serde::{Deserialize, Serialize};
-use tokio::sync::{RwLock, watch};
 use zbus::proxy::CacheProperties;
-use zbus::zvariant::{OwnedValue, Type, Value};
+use zbus::zvariant::{DeserializeDict, SerializeDict, Type, Value};
 
 use super::follower::{
-    Follow, Provider, ProviderError, ProviderHandle, REASON, call, replace_unavailable,
+    Follow, PropertyProvider, Provider, ProviderError, ProviderHandle, REASON, call,
 };
 
-pub const GLIMPSE_IDLE_BUS_NAME: &str = "me.aresa.Glimpse.Idle";
-pub const GLIMPSE_IDLE_OBJECT_PATH: &str = "/me/aresa/Glimpse/Idle";
+pub const GLIMPSE_IDLE_BUS_NAME: &str = "me.aresa.Glimpse.Session.Idle";
+pub const GLIMPSE_IDLE_OBJECT_PATH: &str = "/me/aresa/Glimpse/Session/Idle";
 
 const MOST_INHIBITORS: usize = 64;
 const IDENTIFIER: usize = 120;
 const HANDLE: usize = 255;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, Value, OwnedValue)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceKind {
     ScreenSaver,
@@ -27,9 +25,7 @@ pub enum SourceKind {
     Login1,
 }
 
-#[derive(
-    Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, Value, OwnedValue,
-)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Login1Mode {
     #[default]
@@ -38,7 +34,7 @@ pub enum Login1Mode {
     BlockWeak,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, Value, OwnedValue)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HealthKind {
     Ready,
@@ -46,7 +42,7 @@ pub enum HealthKind {
     Unsupported,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, Value, OwnedValue)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InhibitionTargets {
     pub idle: bool,
     pub suspend: bool,
@@ -110,7 +106,7 @@ impl InhibitionTargets {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type, Value, OwnedValue)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IdleInhibitorSource {
     pub kind: SourceKind,
     pub cookie: u32,
@@ -159,7 +155,7 @@ impl IdleInhibitorSource {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type, Value, OwnedValue)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IdleInhibitorRecord {
     pub id: u64,
     pub who: String,
@@ -179,13 +175,13 @@ impl IdleInhibitorRecord {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type, Value, OwnedValue)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackendHealth {
     pub kind: HealthKind,
     pub message: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type, Value, OwnedValue)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InhibitorsHealth {
     pub screen_saver: BackendHealth,
     pub portal: BackendHealth,
@@ -214,21 +210,243 @@ impl InhibitorsHealth {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, SerializeDict, DeserializeDict, Type, Value)]
+#[zvariant(
+    signature = "a{sv}",
+    rename_all = "PascalCase",
+    crate = "zbus::zvariant"
+)]
+pub struct SourceWire {
+    pub kind: String,
+    pub cookie: Option<u32>,
+    pub app_id: Option<String>,
+    pub request_handle: Option<String>,
+    pub pid: Option<u32>,
+    pub uid: Option<u32>,
+    pub mode: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, SerializeDict, DeserializeDict, Type, Value)]
+#[zvariant(
+    signature = "a{sv}",
+    rename_all = "PascalCase",
+    crate = "zbus::zvariant"
+)]
+pub struct InhibitorWire {
+    pub id: u64,
+    pub who: String,
+    pub why: String,
+    pub bus_name: String,
+    pub process_name: String,
+    pub source: SourceWire,
+    pub targets: Vec<String>,
+    pub can_release: bool,
+    pub added_at_sec: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, SerializeDict, DeserializeDict, Type, Value)]
+#[zvariant(
+    signature = "a{sv}",
+    rename_all = "PascalCase",
+    crate = "zbus::zvariant"
+)]
+pub struct BackendWire {
+    pub kind: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, PartialEq, SerializeDict, DeserializeDict, Type, Value)]
+#[zvariant(
+    signature = "a{sv}",
+    rename_all = "PascalCase",
+    crate = "zbus::zvariant"
+)]
+pub struct HealthWire {
+    pub screen_saver: BackendWire,
+    pub portal: BackendWire,
+    pub login1: BackendWire,
+    pub wayland: BackendWire,
+}
+
+#[derive(Debug, Clone, PartialEq, Value)]
+#[zvariant(
+    signature = "a{sv}",
+    rename_all = "PascalCase",
+    crate = "zbus::zvariant"
+)]
+pub struct IdleSnapshot {
+    pub inhibitors: Vec<InhibitorWire>,
+    pub hold_expiries: HashMap<u64, u64>,
+    pub health: HealthWire,
+}
+
+impl From<IdleInhibitorRecord> for InhibitorWire {
+    fn from(record: IdleInhibitorRecord) -> Self {
+        let source = record.source;
+        let portal = source.kind == SourceKind::Portal;
+        let login = source.kind == SourceKind::Login1;
+        let targets = [
+            (record.targets.idle, "idle"),
+            (record.targets.suspend, "suspend"),
+            (record.targets.shutdown, "shutdown"),
+            (record.targets.lid_switch, "lid-switch"),
+            (record.targets.power_key, "power-key"),
+            (record.targets.suspend_key, "suspend-key"),
+            (record.targets.hibernate_key, "hibernate-key"),
+        ]
+        .into_iter()
+        .filter(|(set, _)| *set)
+        .map(|(_, token)| token.to_owned())
+        .collect();
+        Self {
+            id: record.id,
+            who: record.who,
+            why: record.why,
+            bus_name: record.bus_name,
+            process_name: record.process_name,
+            source: SourceWire {
+                kind: match source.kind {
+                    SourceKind::ScreenSaver => "screen-saver",
+                    SourceKind::Portal => "portal",
+                    SourceKind::Login1 => "login1",
+                }
+                .to_owned(),
+                cookie: (source.kind == SourceKind::ScreenSaver).then_some(source.cookie),
+                app_id: portal.then_some(source.app_id),
+                request_handle: portal.then_some(source.request_handle),
+                pid: login.then_some(source.pid),
+                uid: login.then_some(source.uid),
+                mode: login.then(|| {
+                    match source.mode {
+                        Login1Mode::Block => "block",
+                        Login1Mode::Delay => "delay",
+                        Login1Mode::BlockWeak => "block-weak",
+                    }
+                    .to_owned()
+                }),
+            },
+            targets,
+            can_release: record.can_release,
+            added_at_sec: record.added_at_unix,
+        }
+    }
+}
+
+impl TryFrom<InhibitorWire> for IdleInhibitorRecord {
+    type Error = String;
+
+    fn try_from(record: InhibitorWire) -> Result<Self, String> {
+        let source = record.source;
+        let source = match source.kind.as_str() {
+            "screen-saver" => {
+                IdleInhibitorSource::screen_saver(source.cookie.ok_or("missing Cookie")?)
+            }
+            "portal" => IdleInhibitorSource::portal(
+                clean(
+                    &source.request_handle.ok_or("missing RequestHandle")?,
+                    HANDLE,
+                ),
+                clean(&source.app_id.ok_or("missing AppId")?, IDENTIFIER),
+            ),
+            "login1" => IdleInhibitorSource::login1(
+                source.pid.ok_or("missing Pid")?,
+                source.uid.ok_or("missing Uid")?,
+                match source.mode.as_deref() {
+                    Some("block") => Login1Mode::Block,
+                    Some("delay") => Login1Mode::Delay,
+                    Some("block-weak") => Login1Mode::BlockWeak,
+                    _ => return Err("invalid login1 mode".into()),
+                },
+            ),
+            _ => return Err("invalid inhibitor source".into()),
+        };
+        let mut targets = InhibitionTargets::NONE;
+        for token in record.targets {
+            match token.as_str() {
+                "idle" => targets.idle = true,
+                "suspend" => targets.suspend = true,
+                "shutdown" => targets.shutdown = true,
+                "lid-switch" => targets.lid_switch = true,
+                "power-key" => targets.power_key = true,
+                "suspend-key" => targets.suspend_key = true,
+                "hibernate-key" => targets.hibernate_key = true,
+                _ => return Err("invalid inhibitor target".into()),
+            }
+        }
+        Ok(Self {
+            id: record.id,
+            who: clean(&record.who, IDENTIFIER),
+            why: clean(&record.why, REASON),
+            bus_name: clean(&record.bus_name, HANDLE),
+            process_name: clean(&record.process_name, IDENTIFIER),
+            source,
+            targets,
+            can_release: record.can_release,
+            added_at_unix: record.added_at_sec,
+        })
+    }
+}
+
+impl From<BackendHealth> for BackendWire {
+    fn from(health: BackendHealth) -> Self {
+        Self {
+            kind: match health.kind {
+                HealthKind::Ready => "ready",
+                HealthKind::Degraded => "degraded",
+                HealthKind::Unsupported => "unsupported",
+            }
+            .to_owned(),
+            message: health.message,
+        }
+    }
+}
+
+impl TryFrom<BackendWire> for BackendHealth {
+    type Error = String;
+
+    fn try_from(health: BackendWire) -> Result<Self, String> {
+        Ok(Self {
+            kind: match health.kind.as_str() {
+                "ready" => HealthKind::Ready,
+                "degraded" => HealthKind::Degraded,
+                "unsupported" => HealthKind::Unsupported,
+                _ => return Err("invalid backend health".into()),
+            },
+            message: clean(&health.message, REASON),
+        })
+    }
+}
+
+impl From<InhibitorsHealth> for HealthWire {
+    fn from(health: InhibitorsHealth) -> Self {
+        Self {
+            screen_saver: health.screen_saver.into(),
+            portal: health.portal.into(),
+            login1: health.login1.into(),
+            wayland: health.wayland.into(),
+        }
+    }
+}
+
+impl TryFrom<HealthWire> for InhibitorsHealth {
+    type Error = String;
+
+    fn try_from(health: HealthWire) -> Result<Self, String> {
+        Ok(Self {
+            screen_saver: health.screen_saver.try_into()?,
+            portal: health.portal.try_into()?,
+            login1: health.login1.try_into()?,
+            wayland: health.wayland.try_into()?,
+        })
+    }
+}
+
 #[zbus::proxy(
-    interface = "me.aresa.Glimpse.Idle1",
-    default_service = "me.aresa.Glimpse.Idle",
-    default_path = "/me/aresa/Glimpse/Idle"
+    interface = "me.aresa.Glimpse.Session.Idle1",
+    default_service = "me.aresa.Glimpse.Session.Idle",
+    default_path = "/me/aresa/Glimpse/Session/Idle"
 )]
 pub trait Idle1 {
-    #[zbus(property)]
-    fn inhibitors(&self) -> zbus::Result<Vec<IdleInhibitorRecord>>;
-
-    #[zbus(property)]
-    fn hold_expiries(&self) -> zbus::Result<HashMap<u64, u64>>;
-
-    #[zbus(property)]
-    fn health(&self) -> zbus::Result<InhibitorsHealth>;
-
     fn hold(&self, seconds: u32) -> zbus::Result<u64>;
     fn release(&self, id: u64) -> zbus::Result<()>;
 }
@@ -303,9 +521,50 @@ impl ProviderError for IdleProviderError {
     }
 }
 
-impl IdleProvider {
-    pub fn start(connection: zbus::Connection) -> Self {
-        Self::spawn(|updates, current| follow_provider(connection, updates, current))
+impl Idle1Proxy<'_> {
+    pub async fn snapshot(&self) -> zbus::Result<IdleProviderState> {
+        IdleProviderState::decode(super::get_all(self.inner()).await?).map_err(zbus::Error::Failure)
+    }
+}
+
+impl PropertyProvider for IdleProviderState {
+    const BUS_NAME: &'static str = GLIMPSE_IDLE_BUS_NAME;
+
+    async fn build(
+        connection: &zbus::Connection,
+        owner: zbus::names::OwnedUniqueName,
+    ) -> zbus::Result<Self::Proxy> {
+        Idle1Proxy::builder(connection)
+            .destination(owner)?
+            .cache_properties(CacheProperties::No)
+            .build()
+            .await
+    }
+
+    fn decode(snapshot: Properties) -> Result<Self, String> {
+        let wire =
+            IdleSnapshot::try_from(Value::from(snapshot)).map_err(|error| error.to_string())?;
+        let inhibitors = wire
+            .inhibitors
+            .into_iter()
+            .take(MOST_INHIBITORS)
+            .map(IdleInhibitorRecord::try_from)
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(Self {
+            hold_expiries: inhibitors
+                .iter()
+                .filter_map(|record| {
+                    wire.hold_expiries
+                        .get(&record.id)
+                        .map(|expiry| (record.id, *expiry))
+                })
+                .collect(),
+            inhibitors,
+            health: wire.health.try_into()?,
+            available: true,
+            reason: None,
+            owner: true,
+        })
     }
 }
 
@@ -318,342 +577,6 @@ impl IdleProviderHandle {
     pub async fn release(&self, id: u64) -> Result<(), IdleProviderError> {
         tracing::debug!(id, "releasing idle hold");
         call(self.proxy().await?.release(id)).await
-    }
-}
-
-async fn cached_or_live_inhibitors(
-    proxy: &Idle1Proxy<'static>,
-) -> zbus::Result<Vec<IdleInhibitorRecord>> {
-    match proxy.cached_inhibitors() {
-        Ok(Some(inhibitors)) => Ok(inhibitors),
-        Ok(None) => proxy.inhibitors().await,
-        Err(error) => Err(error),
-    }
-}
-
-async fn cached_or_live_health(proxy: &Idle1Proxy<'static>) -> zbus::Result<InhibitorsHealth> {
-    match proxy.cached_health() {
-        Ok(Some(health)) => Ok(health),
-        Ok(None) => proxy.health().await,
-        Err(error) => Err(error),
-    }
-}
-
-async fn cached_or_live_hold_expiries(
-    proxy: &Idle1Proxy<'static>,
-) -> zbus::Result<HashMap<u64, u64>> {
-    let result = match proxy.cached_hold_expiries() {
-        Ok(Some(expiries)) => Ok(expiries),
-        Ok(None) => proxy.hold_expiries().await,
-        Err(error) => Err(error),
-    };
-    match result {
-        Err(zbus::Error::FDO(error)) if matches!(*error, zbus::fdo::Error::UnknownProperty(_)) => {
-            Ok(HashMap::new())
-        }
-        result => result,
-    }
-}
-
-async fn hold_expiries_or_empty(proxy: &Idle1Proxy<'static>) -> BTreeMap<u64, u64> {
-    match cached_or_live_hold_expiries(proxy).await {
-        Ok(expiries) => expiries.into_iter().collect(),
-        Err(error) => {
-            tracing::warn!(%error, "idle hold expiries read failed");
-            BTreeMap::new()
-        }
-    }
-}
-
-async fn publish_state(
-    updates: &watch::Sender<IdleProviderState>,
-    current: &RwLock<Option<Idle1Proxy<'static>>>,
-    proxy: &Idle1Proxy<'static>,
-    serving: &mut bool,
-    inhibitors: Vec<IdleInhibitorRecord>,
-    health: InhibitorsHealth,
-) {
-    if !*serving {
-        *current.write().await = Some(proxy.clone());
-        *serving = true;
-        tracing::info!("idle provider recovered without changing owner");
-    }
-    let state = IdleProviderState {
-        inhibitors: decode_inhibitors(inhibitors),
-        hold_expiries: hold_expiries_or_empty(proxy).await,
-        health: decode_health(health),
-        available: true,
-        reason: None,
-        owner: true,
-    };
-    tracing::debug!(
-        inhibitors = state.inhibitors.len(),
-        "idle provider state changed"
-    );
-    updates.send_replace(state);
-}
-
-async fn publish_failure(
-    updates: &watch::Sender<IdleProviderState>,
-    current: &RwLock<Option<Idle1Proxy<'static>>>,
-    serving: &mut bool,
-    error: zbus::Error,
-    context: &str,
-) {
-    let reason = clean(&error.to_string(), REASON);
-    tracing::warn!(reason, "{context}");
-    if *serving {
-        *current.write().await = None;
-        *serving = false;
-    }
-    replace_unavailable(updates, &reason);
-}
-
-async fn follow_provider(
-    connection: zbus::Connection,
-    updates: watch::Sender<IdleProviderState>,
-    current: Arc<RwLock<Option<Idle1Proxy<'static>>>>,
-) {
-    let dbus = match zbus::fdo::DBusProxy::new(&connection).await {
-        Ok(dbus) => dbus,
-        Err(error) => {
-            replace_unavailable(&updates, error.to_string());
-            tracing::warn!(%error, "cannot observe the idle provider owner");
-            return;
-        }
-    };
-    let mut owners = match super::owners(&dbus, GLIMPSE_IDLE_BUS_NAME).await {
-        Ok(owners) => owners,
-        Err(error) => {
-            replace_unavailable(&updates, error.to_string());
-            tracing::warn!(%error, "cannot observe idle provider owner changes");
-            return;
-        }
-    };
-
-    let mut last_inhibitors: Option<Vec<IdleInhibitorRecord>> = None;
-    let mut last_health: Option<InhibitorsHealth> = None;
-
-    let mut retry_delay = super::RetryDelay::default();
-    let mut initial = true;
-
-    loop {
-        let proxy = match super::provider_owner(
-            &dbus,
-            &mut owners,
-            GLIMPSE_IDLE_BUS_NAME,
-            initial,
-            &mut retry_delay,
-        )
-        .await
-        {
-            Ok(Some(owner)) => {
-                async {
-                    Idle1Proxy::builder(&connection)
-                        .destination(owner)?
-                        .cache_properties(CacheProperties::Yes)
-                        .build()
-                        .await
-                }
-                .await
-            }
-            Ok(None) => return,
-            Err(error) => Err(error),
-        };
-        initial = false;
-        let proxy = match proxy {
-            Ok(proxy) => {
-                retry_delay.reset();
-                proxy
-            }
-            Err(error) => {
-                *current.write().await = None;
-                replace_unavailable(&updates, error.to_string());
-                tracing::debug!(
-                    reason = clean(&error.to_string(), REASON),
-                    "idle provider property cache is unavailable"
-                );
-                continue;
-            }
-        };
-        let mut inhibitors_changed = proxy.receive_inhibitors_changed().await;
-        let mut health_changed = proxy.receive_health_changed().await;
-        let mut hold_expiries_changed = proxy.receive_hold_expiries_changed().await;
-
-        let mut serving = match (
-            cached_or_live_inhibitors(&proxy).await,
-            cached_or_live_health(&proxy).await,
-        ) {
-            (Ok(inhibitors), Ok(health)) => {
-                *current.write().await = Some(proxy.clone());
-                last_inhibitors = Some(inhibitors.clone());
-                last_health = Some(health.clone());
-                let state = IdleProviderState {
-                    inhibitors: decode_inhibitors(inhibitors),
-                    hold_expiries: hold_expiries_or_empty(&proxy).await,
-                    health: decode_health(health),
-                    available: true,
-                    reason: None,
-                    owner: true,
-                };
-                tracing::info!(
-                    inhibitors = state.inhibitors.len(),
-                    "idle provider connected"
-                );
-                updates.send_replace(state);
-                true
-            }
-            (Err(error), _) | (_, Err(error)) => {
-                *current.write().await = None;
-                let reason = clean(&error.to_string(), REASON);
-                replace_unavailable(&updates, &reason);
-                tracing::warn!(reason, "idle provider snapshot is unavailable");
-                false
-            }
-        };
-
-        let reason = loop {
-            tokio::select! {
-                changed = hold_expiries_changed.next() => {
-                    let Some(_) = changed else {
-                        break "idle hold expiries stream ended".to_owned();
-                    };
-                    if let (Some(inhibitors), Some(health)) = (last_inhibitors.clone(), last_health.clone()) {
-                        publish_state(&updates, &current, &proxy, &mut serving, inhibitors, health).await;
-                    }
-                }
-                changed = inhibitors_changed.next() => {
-                    let Some(changed) = changed else {
-                        break "idle inhibitors stream ended".to_owned();
-                    };
-                    match changed.get().await {
-                        Ok(inhibitors) => {
-                            last_inhibitors = Some(inhibitors.clone());
-                            match cached_or_live_health(&proxy).await {
-                                Ok(health) => {
-                                    last_health = Some(health.clone());
-                                    publish_state(&updates, &current, &proxy, &mut serving, inhibitors, health).await;
-                                }
-                                Err(error) => match last_health.clone() {
-                                    Some(health) => {
-                                        tracing::debug!(
-                                            reason = clean(&error.to_string(), REASON),
-                                            "idle provider health read failed; reusing last observed health"
-                                        );
-                                        publish_state(&updates, &current, &proxy, &mut serving, inhibitors, health).await;
-                                    }
-                                    None => {
-                                        publish_failure(&updates, &current, &mut serving, error, "idle provider health read failed").await;
-                                    }
-                                },
-                            }
-                        }
-                        Err(error) => {
-                            publish_failure(&updates, &current, &mut serving, error, "idle inhibitors change failed").await;
-                        }
-                    }
-                }
-                changed = health_changed.next() => {
-                    let Some(changed) = changed else {
-                        break "idle health stream ended".to_owned();
-                    };
-                    match changed.get().await {
-                        Ok(health) => {
-                            last_health = Some(health.clone());
-                            match cached_or_live_inhibitors(&proxy).await {
-                                Ok(inhibitors) => {
-                                    last_inhibitors = Some(inhibitors.clone());
-                                    publish_state(&updates, &current, &proxy, &mut serving, inhibitors, health).await;
-                                }
-                                Err(error) => match last_inhibitors.clone() {
-                                    Some(inhibitors) => {
-                                        tracing::debug!(
-                                            reason = clean(&error.to_string(), REASON),
-                                            "idle provider inhibitors read failed; reusing last observed inhibitors"
-                                        );
-                                        publish_state(&updates, &current, &proxy, &mut serving, inhibitors, health).await;
-                                    }
-                                    None => {
-                                        publish_failure(&updates, &current, &mut serving, error, "idle provider inhibitors read failed").await;
-                                    }
-                                },
-                            }
-                        }
-                        Err(error) => {
-                            publish_failure(&updates, &current, &mut serving, error, "idle health change failed").await;
-                        }
-                    }
-                }
-                owner = owners.next() => {
-                    let Some(owner) = owner else {
-                        break "idle provider owner stream ended".to_owned();
-                    };
-                    let (old_owner, new_owner) = match owner {
-                        crate::Delivery::Item(change) => change,
-                        crate::Delivery::Missed => break "provider owner changed".to_owned(),
-                    };
-                    if old_owner {
-                        break match new_owner {
-                            true => "provider owner changed",
-                            false => "provider has no bus owner",
-                        }.to_owned();
-                    }
-                    if !serving && new_owner {
-                        break "provider took the name".to_owned();
-                    }
-                }
-            }
-        };
-        if serving {
-            *current.write().await = None;
-            replace_unavailable(&updates, &reason);
-            tracing::warn!(reason, "idle provider disconnected");
-        } else {
-            tracing::debug!(reason, "idle provider rebuilding its proxy");
-        }
-    }
-}
-
-fn decode_inhibitors(records: Vec<IdleInhibitorRecord>) -> Vec<IdleInhibitorRecord> {
-    records
-        .into_iter()
-        .take(MOST_INHIBITORS)
-        .map(clean_record)
-        .collect()
-}
-
-fn clean_record(record: IdleInhibitorRecord) -> IdleInhibitorRecord {
-    IdleInhibitorRecord {
-        who: clean(&record.who, IDENTIFIER),
-        why: clean(&record.why, REASON),
-        bus_name: clean(&record.bus_name, HANDLE),
-        process_name: clean(&record.process_name, IDENTIFIER),
-        source: clean_source(record.source),
-        ..record
-    }
-}
-
-fn clean_source(source: IdleInhibitorSource) -> IdleInhibitorSource {
-    IdleInhibitorSource {
-        app_id: clean(&source.app_id, IDENTIFIER),
-        request_handle: clean(&source.request_handle, HANDLE),
-        ..source
-    }
-}
-
-fn decode_health(health: InhibitorsHealth) -> InhibitorsHealth {
-    InhibitorsHealth {
-        screen_saver: clean_backend_health(health.screen_saver),
-        portal: clean_backend_health(health.portal),
-        login1: clean_backend_health(health.login1),
-        wayland: clean_backend_health(health.wayland),
-    }
-}
-
-fn clean_backend_health(health: BackendHealth) -> BackendHealth {
-    BackendHealth {
-        message: clean(&health.message, REASON),
-        ..health
     }
 }
 

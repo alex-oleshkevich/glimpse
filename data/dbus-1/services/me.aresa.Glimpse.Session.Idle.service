@@ -1,4 +1,4 @@
 [D-BUS Service]
-Name=me.aresa.Glimpse.Idle
+Name=me.aresa.Glimpse.Session.Idle
 Exec=/usr/bin/glimpse-idle
 SystemdService=glimpse-idle.service

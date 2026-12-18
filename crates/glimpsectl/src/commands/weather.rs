@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
+use glimpse_dbus::weather::Weather1Proxy;
 use glimpse_dbus::weather::{Condition, PlaceWeather, UnitSystem, WatchedPlace, WeatherStatus};
-use glimpse_dbus::weather::{Weather1Proxy, decode_snapshot};
 use serde::Serialize;
 use zbus::Connection;
 
@@ -16,12 +16,9 @@ struct Report<'a> {
 }
 
 pub async fn weather_status(connection: &Connection, json: bool) -> Result<()> {
-    let snapshot = within(proxy::<Weather1Proxy>(connection).await?.snapshot())
+    let state = within(proxy::<Weather1Proxy>(connection).await?.snapshot())
         .await
         .context("cannot read the weather")?;
-    let state = decode_snapshot(snapshot)
-        .map_err(anyhow::Error::msg)
-        .context("the weather provider sent a snapshot this build cannot read")?;
 
     if json {
         return emit(&Report {

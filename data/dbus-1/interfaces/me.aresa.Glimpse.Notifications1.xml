@@ -1,0 +1,35 @@
+<node>
+  <interface name="me.aresa.Glimpse.Notifications1">
+    <method name="Dismiss">
+      <arg name="id" type="u" direction="in"/>
+    </method>
+    <method name="Remove">
+      <arg name="id" type="u" direction="in"/>
+    </method>
+    <method name="Activate">
+      <arg name="id" type="u" direction="in"/>
+      <arg name="activation_token" type="s" direction="in"/>
+    </method>
+    <method name="InvokeAction">
+      <arg name="id" type="u" direction="in"/>
+      <arg name="action_key" type="s" direction="in"/>
+      <arg name="activation_token" type="s" direction="in"/>
+    </method>
+    <method name="ClearApplication">
+      <arg name="application_id" type="s" direction="in"/>
+    </method>
+    <method name="ClearAll">
+    </method>
+    <method name="SetDoNotDisturb">
+      <arg name="enabled" type="b" direction="in"/>
+      <arg name="until_us" type="x" direction="in"/>
+    </method>
+    <property name="DoNotDisturb" type="b" access="read"/>
+    <property name="Entries" type="aa{sv}" access="read">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="invalidates"/>
+    </property>
+    <property name="Reason" type="s" access="read"/>
+    <property name="Serving" type="b" access="read"/>
+    <property name="UntilUsec" type="x" access="read"/>
+  </interface>
+</node>

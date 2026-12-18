@@ -8,23 +8,32 @@ use zbus::Connection;
 use super::*;
 use crate::inhibitors::Backend;
 use crate::inhibitors::test_support::{FakeLogin1, start_fake_login1, start_paused_fake_login1};
+use glimpse_dbus::idle::InhibitorsHealth;
 
 async fn start_server(
     bus: &PrivateBus,
-) -> (Connection, Connection, Arc<SharedRegistry>, FakeLogin1) {
+) -> (
+    Connection,
+    Exported<Idle1Server>,
+    Arc<SharedRegistry>,
+    FakeLogin1,
+) {
     let (login1_conn, fake_login1) = start_fake_login1(bus).await;
     let app = bus.connection().await;
-    let (registry, _any_idle_target, _generation) = SharedRegistry::new();
+    let (registry, _any_idle_target, generation) = SharedRegistry::new();
     let login1 = Login1ManagerProxy::new(&app).await.unwrap();
-    let server = Idle1Server::new(registry.clone(), Some(login1), Health::new().0);
-    app.object_server()
-        .at(GLIMPSE_IDLE_OBJECT_PATH, server)
-        .await
-        .unwrap();
-    glimpse_dbus::own_name(&app, GLIMPSE_IDLE_BUS_NAME)
-        .await
-        .unwrap();
-    (login1_conn, app, registry, fake_login1)
+    let (health, health_changes) = Health::new();
+    let server = Idle1Server::start(
+        app,
+        registry.clone(),
+        Some(login1),
+        health,
+        generation,
+        health_changes,
+    )
+    .await
+    .unwrap();
+    (login1_conn, server, registry, fake_login1)
 }
 
 async fn start_server_with_paused_login1(
@@ -41,7 +50,7 @@ async fn start_server_with_paused_login1(
     let app = bus.connection().await;
     let (registry, _any_idle_target, _generation) = SharedRegistry::new();
     let login1 = Login1ManagerProxy::new(&app).await.unwrap();
-    let server = Idle1Server::new(registry.clone(), Some(login1), Health::new().0);
+    let server = Idle1Server::new(registry.clone(), Some(login1), &Health::new().0).await;
     app.object_server()
         .at(GLIMPSE_IDLE_OBJECT_PATH, server)
         .await
@@ -85,10 +94,22 @@ async fn hold_returns_an_id_with_manual_hold_targets_and_auto_releases() {
     let client = bus.connection().await;
     let proxy = Idle1Proxy::new(&client).await.unwrap();
 
+    glimpse_dbus::testing::check_proxy(proxy.inner()).await;
     let id = proxy.hold(1).await.unwrap();
     assert_ne!(id, 0, "0 is a sentinel, never a real Hold id");
 
-    let inhibitors = proxy.inhibitors().await.unwrap();
+    let inhibitors = tokio::time::timeout(Duration::from_secs(3), async {
+        let mut changes = glimpse_dbus::changes(proxy.inner()).await.unwrap();
+        loop {
+            let state = proxy.snapshot().await.unwrap();
+            if state.hold_expiries.contains_key(&id) {
+                break state.inhibitors;
+            }
+            futures_util::StreamExt::next(&mut changes).await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
     let record = inhibitors.iter().find(|record| record.id == id).unwrap();
     assert_eq!(record.targets, TestTargets::manual_hold());
     assert!(record.can_release);
@@ -100,8 +121,8 @@ async fn hold_returns_an_id_with_manual_hold_targets_and_auto_releases() {
     assert_eq!(record.why, "Manual hold");
     let _indefinite = proxy.hold(0).await.unwrap();
     assert_eq!(
-        proxy.hold_expiries().await.unwrap(),
-        HashMap::from([(id, record.added_at_unix + 1)])
+        proxy.snapshot().await.unwrap().hold_expiries,
+        std::collections::BTreeMap::from([(id, record.added_at_unix + 1)])
     );
 
     wait_until_released(&registry, id).await;
@@ -174,7 +195,7 @@ async fn hold_zero_seconds_never_auto_releases_only_release_clears_it() {
 
     let id = proxy.hold(0).await.unwrap();
 
-    assert!(proxy.hold_expiries().await.unwrap().is_empty());
+    assert!(proxy.snapshot().await.unwrap().hold_expiries.is_empty());
 
     tokio::time::advance(Duration::from_secs(3600)).await;
     for _ in 0..50 {
@@ -292,7 +313,7 @@ async fn hold_leaves_nothing_when_logind_fails() {
     let app = bus.connection().await;
     let (registry, _any_idle_target, _generation) = SharedRegistry::new();
     let login1 = Login1ManagerProxy::new(&app).await.unwrap();
-    let server = Idle1Server::new(registry.clone(), Some(login1), Health::new().0);
+    let server = Idle1Server::new(registry.clone(), Some(login1), &Health::new().0).await;
     app.object_server()
         .at(GLIMPSE_IDLE_OBJECT_PATH, server)
         .await
@@ -312,8 +333,8 @@ async fn hold_leaves_nothing_when_logind_fails() {
         ),
         "unexpected error: {error:?}"
     );
-    assert!(proxy.inhibitors().await.unwrap().is_empty());
-    assert!(proxy.hold_expiries().await.unwrap().is_empty());
+    assert!(proxy.snapshot().await.unwrap().inhibitors.is_empty());
+    assert!(proxy.snapshot().await.unwrap().hold_expiries.is_empty());
 }
 #[tokio::test(start_paused = true)]
 async fn release_of_a_non_releasable_record_returns_not_supported() {
@@ -377,7 +398,7 @@ async fn hold_without_login1_returns_not_supported() {
     let bus = PrivateBus::start();
     let app = bus.connection().await;
     let (registry, _any_idle_target, _generation) = SharedRegistry::new();
-    let server = Idle1Server::new(registry, None, Health::new().0);
+    let server = Idle1Server::new(registry, None, &Health::new().0).await;
     app.object_server()
         .at(GLIMPSE_IDLE_OBJECT_PATH, server)
         .await
@@ -398,15 +419,15 @@ async fn hold_without_login1_returns_not_supported() {
         ),
         "unexpected error: {error:?}"
     );
-    assert!(proxy.inhibitors().await.unwrap().is_empty());
+    assert!(proxy.snapshot().await.unwrap().inhibitors.is_empty());
 }
 #[tokio::test]
 async fn health_reports_every_backend_from_the_one_shared_value() {
     let (registry, _any_idle_target, _generation) = SharedRegistry::new();
     let health = Health::new().0;
-    let server = Idle1Server::new(registry, None, health.clone());
+    let mut server = Idle1Server::new(registry.clone(), None, &health).await;
 
-    let initial = server.health().await;
+    let initial = InhibitorsHealth::try_from(server.health()).unwrap();
     for kind in [
         initial.screen_saver.kind,
         initial.portal.kind,
@@ -421,7 +442,8 @@ async fn health_reports_every_backend_from_the_one_shared_value() {
     health.degraded(Backend::Login1, "cannot reach org.freedesktop.login1");
     health.degraded(Backend::Wayland, "no ext-idle-notify-v1");
 
-    let reported = server.health().await;
+    server.publish(sample(&registry, &health).await);
+    let reported = InhibitorsHealth::try_from(server.health()).unwrap();
     assert_eq!(reported.screen_saver.message, "Bus name already owned");
     assert_eq!(reported.portal.message, "Bus name already owned");
     assert_eq!(

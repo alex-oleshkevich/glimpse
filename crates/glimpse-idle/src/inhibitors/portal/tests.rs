@@ -416,7 +416,7 @@ async fn wait_until_request_is_gone(bus: &PrivateBus, handle: &ObjectPath<'_>) {
 async fn releasing_a_portal_record_through_idle1_removes_its_request_object() {
     let bus = PrivateBus::start();
     let (_login1_conn, app, registry, _fake_login1) = start_server(&bus).await;
-    let idle1 = crate::inhibitors::Idle1Server::new(registry.clone(), None, Health::new().0);
+    let idle1 = crate::inhibitors::Idle1Server::new(registry.clone(), None, &Health::new().0).await;
     app.object_server()
         .at(glimpse_dbus::idle::GLIMPSE_IDLE_OBJECT_PATH, idle1)
         .await

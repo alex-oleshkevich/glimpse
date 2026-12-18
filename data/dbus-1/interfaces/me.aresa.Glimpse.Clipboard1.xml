@@ -1,0 +1,27 @@
+<node>
+  <interface name="me.aresa.Glimpse.Clipboard1">
+    <method name="List">
+      <arg type="aa{sv}" direction="out"/>
+    </method>
+    <method name="Get">
+      <arg name="id" type="t" direction="in"/>
+      <arg type="s" direction="out"/>
+      <arg type="ay" direction="out"/>
+    </method>
+    <method name="Copy">
+      <arg name="id" type="t" direction="in"/>
+    </method>
+    <method name="CopyText">
+      <arg name="text" type="s" direction="in"/>
+    </method>
+    <method name="Pin">
+      <arg name="id" type="t" direction="in"/>
+      <arg name="pinned" type="b" direction="in"/>
+    </method>
+    <method name="Forget">
+      <arg name="id" type="t" direction="in"/>
+    </method>
+    <method name="Clear">
+    </method>
+  </interface>
+</node>

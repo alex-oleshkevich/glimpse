@@ -5,7 +5,7 @@ use glimpse_dbus::testing::PrivateBus;
 use glimpse_dbus::weather::WatchedPlace;
 use glimpse_dbus::weather::{
     GLIMPSE_WEATHER_BUS_NAME, GLIMPSE_WEATHER_OBJECT_PATH, PlaceWeatherWire, WeatherProvider,
-    WeatherProviderState, WeatherSnapshot,
+    WeatherProviderState,
 };
 use tokio::sync::watch;
 use zbus::Connection;
@@ -20,43 +20,47 @@ struct TestProvider {
 #[zbus::interface(name = "me.aresa.Glimpse.Weather1")]
 impl TestProvider {
     #[zbus(property)]
-    fn snapshot(&self) -> WeatherSnapshot {
-        let place: PlaceWeatherWire = (
-            0,
-            0.0,
-            0.0,
-            String::new(),
-            54.7,
-            25.3,
-            self.city.clone(),
-            "LT".to_owned(),
-            7_200,
-            (
-                false,
-                (
-                    0,
-                    255,
-                    false,
-                    0.0,
-                    (false, 0.0),
-                    (false, 0),
-                    (false, 0.0),
-                    (false, 0),
-                    (false, 0.0),
-                ),
-            ),
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-        );
-        (
-            true,
-            false,
-            String::new(),
-            1_789_382_400_000_000,
-            0,
-            vec![place],
-        )
+    fn available(&self) -> bool {
+        true
+    }
+
+    #[zbus(property)]
+    fn stale(&self) -> bool {
+        false
+    }
+
+    #[zbus(property)]
+    fn reason(&self) -> &str {
+        ""
+    }
+
+    #[zbus(property)]
+    fn updated_at_usec(&self) -> i64 {
+        0
+    }
+
+    #[zbus(property)]
+    fn units(&self) -> u8 {
+        0
+    }
+
+    #[zbus(property(emits_changed_signal = "invalidates"))]
+    fn places(&self) -> Vec<PlaceWeatherWire> {
+        vec![PlaceWeatherWire {
+            kind: 0,
+            requested_latitude: None,
+            requested_longitude: None,
+            requested_name: None,
+            latitude: 54.7,
+            longitude: 25.3,
+            city: Some(self.city.clone()),
+            country_code: Some("LT".to_owned()),
+            utc_offset_sec: 7200,
+            current: None,
+            hours: Vec::new(),
+            days: Vec::new(),
+            alerts: Vec::new(),
+        }]
     }
 
     fn watch_place(&self, kind: u8, latitude: f64, longitude: f64, location: &str) {
@@ -185,7 +189,7 @@ async fn connected_client_observes_snapshot_changes() {
     interface
         .get()
         .await
-        .snapshot_changed(interface.signal_emitter())
+        .places_invalidate(interface.signal_emitter())
         .await
         .unwrap();
     wait_until(&mut updates, |state| {

@@ -98,6 +98,7 @@ async fn exported_interface_rejects_invalid_actions_and_awaits_admission() {
     let proxy = glimpse_dbus::session::SessionProxy::new(&client)
         .await
         .expect("proxy");
+    glimpse_dbus::testing::check_proxy(proxy.inner()).await;
     let error = proxy.request_action("suspend").await.expect_err("invalid");
     assert!(
         matches!(error, zbus::Error::MethodError(name, _, _) if name.as_str() == "org.freedesktop.DBus.Error.InvalidArgs")

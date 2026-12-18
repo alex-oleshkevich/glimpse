@@ -18,6 +18,9 @@ done
 for f in data/dbus-1/services/*.service; do
     [[ -e "$f" ]] && install -Dm644 "$f" "$dbusdir/$(basename "$f")"
 done
+for f in data/dbus-1/interfaces/*.xml; do
+    [[ -e "$f" ]] && install -Dm644 "$f" "$destdir$prefix/share/dbus-1/interfaces/$(basename "$f")"
+done
 install -Dm644 target/locale/me.aresa.Glimpse.Shot.desktop "$applicationsdir/me.aresa.Glimpse.Shot.desktop"
 install -Dm644 target/locale/me.aresa.Glimpse.Lens.desktop "$applicationsdir/me.aresa.Glimpse.Lens.desktop"
 install -Dm644 target/locale/me.aresa.Glimpse.Lens.Ruler.desktop "$applicationsdir/me.aresa.Glimpse.Lens.Ruler.desktop"

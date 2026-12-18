@@ -75,10 +75,15 @@ enum Error {
 struct Provider {
     active: bool,
     paused: bool,
+    clears: u32,
 }
 
 #[zbus::interface(name = "me.aresa.Glimpse.NightLight1")]
 impl Provider {
+    fn clear_temperature_override(&mut self) {
+        self.clears += 1;
+    }
+
     fn pause(&mut self) -> Result<(), Error> {
         if !self.active {
             return Err(Error::NotActive("off".to_owned()));
@@ -108,6 +113,7 @@ async fn pause_and_resume_use_the_existing_exit_mapping_over_a_private_bus() {
             Provider {
                 active: true,
                 paused: false,
+                clears: 0,
             },
         )
         .await
@@ -123,6 +129,10 @@ async fn pause_and_resume_use_the_existing_exit_mapping_over_a_private_bus() {
         .await
         .unwrap();
     assert!(interface.get().await.paused);
+    glimpsectl::commands::sunset_temperature(&client, None)
+        .await
+        .unwrap();
+    assert_eq!(interface.get().await.clears, 1);
     sunset_resume(&client).await.unwrap();
     assert!(!interface.get().await.paused);
     interface.get_mut().await.active = false;

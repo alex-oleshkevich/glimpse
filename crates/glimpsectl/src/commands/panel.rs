@@ -2,11 +2,14 @@ use std::collections::{BTreeSet, HashMap};
 
 use anyhow::Result;
 use glimpse_dbus::gtk_actions::{GtkActionsProxy, object_path};
+use glimpse_dbus::panel::{INTERFACE, PATH, Panel1Proxy};
+use glimpse_dbus::{applet_host_name, panel_bus_name, panel_id_from_bus_name};
 use serde::Serialize;
 use zbus::Connection;
 use zbus::export::futures_core::Stream;
+use zbus::names::OwnedUniqueName;
 use zbus::proxy::CacheProperties;
-use zbus::zvariant::{OwnedValue, Value};
+use zbus::zvariant::OwnedValue;
 
 use super::{emit, safe, within, yes_no};
 use crate::cli::{
@@ -15,9 +18,9 @@ use crate::cli::{
 use crate::errors::{Gone, Refused};
 use crate::render::{self, Table};
 
-type Descriptions = HashMap<String, (bool, zbus::zvariant::Signature, Vec<OwnedValue>)>;
+type Record = HashMap<String, OwnedValue>;
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 struct Indicator {
     #[serde(skip_serializing_if = "Option::is_none")]
     icon: Option<String>,
@@ -41,7 +44,7 @@ struct Indicator {
     class: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 struct AppletRow {
     #[serde(skip)]
     action: String,
@@ -67,37 +70,38 @@ fn flag(values: &HashMap<String, OwnedValue>, key: &str) -> Option<bool> {
     bool::try_from(values.get(key)?).ok()
 }
 
-fn decode(action: &str, value: &OwnedValue) -> Option<AppletRow> {
-    let values = HashMap::<String, OwnedValue>::try_from(value.clone()).ok()?;
-    let indicators = values
-        .get("indicators")
-        .and_then(|value| Vec::<HashMap<String, OwnedValue>>::try_from(value.clone()).ok())
-        .unwrap_or_default()
+fn decode(values: Record) -> Option<AppletRow> {
+    let action = <&str>::try_from(values.get("Id")?).ok()?;
+    action.strip_prefix("applet.")?.parse::<u64>().ok()?;
+    let indicators = Vec::<Record>::try_from(values.get("Indicators")?.clone())
+        .ok()?
         .iter()
-        .map(|values| Indicator {
-            icon: text(values, "icon"),
-            overlay: text(values, "overlay"),
-            dot: text(values, "dot"),
-            label: text(values, "label"),
-            tooltip: text(values, "tooltip"),
-            badge: text(values, "badge"),
-            attention: flag(values, "attention"),
-            notice: flag(values, "notice"),
-            severity: text(values, "severity"),
-            class: text(values, "class"),
+        .map(|values| {
+            Some(Indicator {
+                icon: text(values, "Icon"),
+                overlay: text(values, "Overlay"),
+                dot: text(values, "Dot"),
+                label: text(values, "Label"),
+                tooltip: text(values, "Tooltip"),
+                badge: text(values, "Badge"),
+                attention: Some(flag(values, "Attention")?),
+                notice: Some(flag(values, "Notice")?),
+                severity: text(values, "Severity"),
+                class: text(values, "Class"),
+            })
         })
-        .collect();
+        .collect::<Option<_>>()?;
     Some(AppletRow {
         action: action.to_owned(),
-        connector: text(&values, "connector")?,
-        position: text(&values, "position")?.parse().ok()?,
-        zone: text(&values, "zone")?,
-        index: u32::try_from(values.get("index")?).ok()?,
-        name: text(&values, "name")?,
-        kind: text(&values, "kind"),
-        alive: flag(&values, "alive")?,
-        own_view: flag(&values, "own-view")?,
-        popover: flag(&values, "popover")?,
+        connector: text(&values, "Connector")?,
+        position: text(&values, "Position")?.parse().ok()?,
+        zone: text(&values, "Zone")?,
+        index: u32::try_from(values.get("Index")?).ok()?,
+        name: text(&values, "Name")?,
+        kind: text(&values, "Kind"),
+        alive: flag(&values, "Alive")?,
+        own_view: flag(&values, "OwnView")?,
+        popover: flag(&values, "Popover")?,
         indicators,
     })
 }
@@ -119,14 +123,18 @@ fn sort(rows: &mut [AppletRow]) {
     });
 }
 
-fn rows(descriptions: &Descriptions) -> Vec<AppletRow> {
-    let mut rows: Vec<_> = descriptions
-        .iter()
-        .filter(|(action, _)| action.starts_with("applet."))
-        .filter_map(|(action, (_, _, state))| decode(action, state.first()?))
-        .collect();
+async fn rows(proxy: &Panel1Proxy<'_>) -> Result<Vec<AppletRow>> {
+    let mut ids = BTreeSet::new();
+    let mut rows = Vec::new();
+    for record in within(proxy.applets()).await? {
+        let row = decode(record).ok_or_else(|| Refused("invalid panel applet".into()))?;
+        if !ids.insert(row.action.clone()) {
+            return Err(Refused("duplicate panel applet id".into()).into());
+        }
+        rows.push(row);
+    }
     sort(&mut rows);
-    rows
+    Ok(rows)
 }
 
 fn indicator_summary(row: &AppletRow) -> String {
@@ -191,16 +199,34 @@ fn print_rows(rows: &[AppletRow], json: bool) -> Result<()> {
     Ok(())
 }
 
-async fn proxy<'a>(connection: &'a Connection, app_id: &'a str) -> Result<GtkActionsProxy<'a>> {
-    let path = object_path(app_id);
+async fn proxy(
+    connection: &Connection,
+    owner: zbus::names::OwnedUniqueName,
+) -> Result<Panel1Proxy<'static>> {
     within(
-        GtkActionsProxy::builder(connection)
-            .destination(app_id)?
-            .path(path)?
+        Panel1Proxy::builder(connection)
+            .destination(owner)?
             .cache_properties(CacheProperties::No)
             .build(),
     )
     .await
+}
+
+pub(super) async fn panel_owner(
+    dbus: &zbus::fdo::DBusProxy<'_>,
+    app_id: &str,
+) -> Result<OwnedUniqueName> {
+    let name = panel_bus_name(app_id);
+    let owner = within(dbus.get_name_owner(name.as_str().try_into()?)).await?;
+    if within(dbus.get_name_owner(app_id.try_into()?)).await? != owner {
+        return Err(Refused("the panel and GTK application have different owners".into()).into());
+    }
+    Ok(owner)
+}
+
+async fn instance(connection: &Connection, app_id: &str) -> Result<Panel1Proxy<'static>> {
+    let dbus = within(zbus::fdo::DBusProxy::new(connection)).await?;
+    proxy(connection, panel_owner(&dbus, app_id).await?).await
 }
 
 fn print_watch_row(row: &AppletRow, json: bool) -> Result<render::Flow> {
@@ -211,9 +237,8 @@ fn print_watch_row(row: &AppletRow, json: bool) -> Result<render::Flow> {
     }
 }
 
-fn removal_line(visible: &mut Vec<AppletRow>, action: &str, json: bool) -> Option<String> {
+fn removal_line(action: &str, json: bool) -> Option<String> {
     let serial = action.strip_prefix("applet.")?;
-    visible.retain(|row| row.action != action);
     Some(if json {
         serde_json::json!({"removed": action}).to_string()
     } else {
@@ -223,13 +248,13 @@ fn removal_line(visible: &mut Vec<AppletRow>, action: &str, json: bool) -> Optio
 
 async fn applets(connection: &Connection, app_id: &str, watch: bool, json: bool) -> Result<()> {
     if !watch {
-        let actions = proxy(connection, app_id).await?;
-        return print_rows(&rows(&within(actions.describe_all()).await?), json);
+        let panel = instance(connection, app_id).await?;
+        return print_rows(&rows(&panel).await?, json);
     }
     let dbus = within(zbus::fdo::DBusProxy::new(connection)).await?;
-    let mut owners =
-        Box::pin(within(dbus.receive_name_owner_changed_with_args(&[(0, app_id)])).await?);
-    let owner = within(dbus.get_name_owner(app_id.try_into()?)).await?;
+    let name = panel_bus_name(app_id);
+    let mut owners = Box::pin(within(dbus.receive_name_owner_changed()).await?);
+    let owner = panel_owner(&dbus, app_id).await?;
     let followed = owner.clone();
     let mut lost = Box::pin(async move {
         loop {
@@ -237,73 +262,48 @@ async fn applets(connection: &Connection, app_id: &str, watch: bool, json: bool)
             else {
                 return Err(Gone.into());
             };
-            if change
-                .args()?
-                .old_owner()
-                .as_ref()
-                .is_some_and(|old| old.as_str() == followed.as_str())
+            let args = change.args()?;
+            if (args.name().as_str() == name || args.name().as_str() == app_id)
+                && args
+                    .old_owner()
+                    .as_ref()
+                    .is_some_and(|old| old.as_str() == followed.as_str())
             {
                 return Err(Gone.into());
             }
         }
     });
-    let actions = tokio::select! {
-        biased;
-        result = &mut lost => return result,
-        actions = within(GtkActionsProxy::builder(connection)
-            .destination(owner)?
-            .path(object_path(app_id))?
-            .cache_properties(CacheProperties::No)
-            .build()) => actions?,
-    };
-    let mut changes = tokio::select! {
-        biased;
-        result = &mut lost => return result,
-        changes = within(actions.receive_changed()) => Box::pin(changes?),
-    };
-    let descriptions = tokio::select! {
-        biased;
-        result = &mut lost => return result,
-        descriptions = within(actions.describe_all()) => descriptions?,
-    };
-    let mut visible = rows(&descriptions);
-    for row in &visible {
-        if let render::Flow::Stop = print_watch_row(row, json)? {
-            return Ok(());
-        }
-    }
-    loop {
-        tokio::select! {
-            biased;
-            result = &mut lost => return result,
-            change = std::future::poll_fn(|cx| changes.as_mut().poll_next(cx)) => {
-                let Some(change) = change else { return Err(Gone.into()) };
-                let args = change.args()?;
-                for action in args.removals() {
-                    if let Some(line) = removal_line(&mut visible, action, json)
-                        && let render::Flow::Stop = render::print(&line)? { return Ok(()) }
+    let follow = async {
+        let panel = proxy(connection, owner).await?;
+        let mut changes = within(glimpse_dbus::changes(panel.inner())).await?;
+        let mut visible: Vec<AppletRow> = Vec::new();
+        loop {
+            let next = rows(&panel).await?;
+            for row in &visible {
+                if !next.iter().any(|current| current.action == row.action)
+                    && let Some(line) = removal_line(&row.action, json)
+                    && let render::Flow::Stop = render::print(&line)?
+                {
+                    return Ok(());
                 }
-                let mut updated = Vec::new();
-                for (action, value) in args.state_changes().iter() {
-                    if visible.iter().any(|row| row.action == *action)
-                        && let Some(row) = decode(action, value) {
-                        updated.push(row);
-                    }
-                }
-                for (action, (_, _, state)) in args.additions().iter() {
-                    if action.starts_with("applet.") && let Some(row) = state.first().and_then(|value| decode(action, value)) {
-                        updated.push(row);
-                    }
-                }
-                sort(&mut updated);
-                for row in updated {
-                    visible.retain(|existing| existing.action != row.action);
-                    if let render::Flow::Stop = print_watch_row(&row, json)? { return Ok(()) }
-                    visible.push(row);
-                }
-                sort(&mut visible);
             }
+            for row in &next {
+                if !visible.contains(row)
+                    && let render::Flow::Stop = print_watch_row(row, json)?
+                {
+                    return Ok(());
+                }
+            }
+            visible = next;
+            std::future::poll_fn(|cx| changes.as_mut().poll_next(cx))
+                .await
+                .ok_or(Gone)?;
         }
+    };
+    tokio::select! {
+        biased;
+        result = &mut lost => result,
+        result = follow => result,
     }
 }
 
@@ -327,8 +327,8 @@ pub async fn panel(
             visibility(connection, app_id, "conceal", &target, 0).await
         }
         PanelCommand::Popovers(PopoversCommand::Close) => {
-            let actions = proxy(connection, app_id).await?;
-            within(actions.activate("close-popovers", Vec::new(), HashMap::new())).await
+            let panel = instance(connection, app_id).await?;
+            within(panel.close_popovers()).await
         }
     }
 }
@@ -340,37 +340,22 @@ async fn visibility(
     target: &PanelTarget,
     duration: u32,
 ) -> Result<()> {
-    let actions = proxy(connection, app_id).await?;
-    let descriptions = within(actions.describe_all()).await?;
-    let bars = decode_visibility(&descriptions)
-        .ok_or_else(|| Refused("this panel cannot hide; restart it after updating".into()))?;
+    let panel = instance(connection, app_id).await?;
+    let bars = decode_bars(within(panel.bars()).await?)
+        .ok_or_else(|| Refused("invalid panel bars".into()))?;
     select(&bars, target)?;
     let output = target.output.as_deref().unwrap_or_default();
     let edge = target.edge.map(|edge| edge.to_string()).unwrap_or_default();
-    within(actions.activate(
-        "visibility",
-        vec![Value::from((verb, output, edge.as_str(), duration))],
-        HashMap::new(),
-    ))
-    .await
+    within(panel.set_visibility(verb, output, &edge, duration)).await
 }
 
-type VisibilityRow = (u32, String, String, bool, bool);
-
-fn decode_visibility(descriptions: &Descriptions) -> Option<Vec<VisibilityRow>> {
-    let state = descriptions.get("visibility")?.2.first()?.clone();
-    Vec::<VisibilityRow>::try_from(state).ok()
-}
-
-fn select(bars: &[VisibilityRow], target: &PanelTarget) -> Result<(), Refused> {
-    let matched = bars.iter().any(|(_, connector, edge, _, _)| {
+fn select(bars: &[BarRow], target: &PanelTarget) -> Result<(), Refused> {
+    let matched = bars.iter().any(|bar| {
         target
             .output
             .as_ref()
-            .is_none_or(|output| output == connector)
-            && target
-                .edge
-                .is_none_or(|wanted| edge.parse::<Position>() == Ok(wanted))
+            .is_none_or(|output| *output == bar.connector)
+            && target.edge.is_none_or(|wanted| wanted == bar.position)
     });
     if matched {
         return Ok(());
@@ -424,63 +409,64 @@ pub async fn applet_live(
     if let AppletCommand::List { watch, .. } = command {
         return applets(connection, app_id, watch, json).await;
     }
-    let actions = proxy(connection, app_id).await?;
-    let (target, verb, argument, steps) = match command {
-        AppletCommand::Inspect { target, .. } => {
-            let rows = rows(&within(actions.describe_all()).await?);
-            let row = resolve_live(&rows, &target)?;
-            return if json {
-                emit(row)
-            } else {
-                print_rows(std::slice::from_ref(row), false)
-            };
-        }
-        AppletCommand::Click { target, button } => (target, "click", Value::from(button), 1),
-        AppletCommand::Scroll {
-            target,
-            direction,
-            steps,
-        } => (target, "scroll", Value::from(direction.delta()), steps),
-        AppletCommand::Open(target) => (target, "open", Value::from(0_u32), 1),
-        AppletCommand::Close(target) => (target, "close", Value::from(0_u32), 1),
-        AppletCommand::Toggle(target) => (target, "toggle", Value::from(0_u32), 1),
+    let target = match &command {
+        AppletCommand::Inspect { target, .. }
+        | AppletCommand::Click { target, .. }
+        | AppletCommand::Scroll { target, .. }
+        | AppletCommand::Open(target)
+        | AppletCommand::Close(target)
+        | AppletCommand::Toggle(target) => target,
         _ => return Err(Refused("expected a live applet command".into()).into()),
     };
-    let rows = rows(&within(actions.describe_all()).await?);
-    let row = resolve_live(&rows, &target)?;
-    if row.own_view && matches!(verb, "click" | "scroll") {
-        return Err(Refused(format!(
-            "{} takes input per item; use applet open",
-            target.name
-        ))
-        .into());
+    let panel = instance(connection, app_id).await?;
+    let rows = rows(&panel).await?;
+    let row = resolve_live(&rows, target)?;
+    let id = row.action.as_str();
+    match command {
+        AppletCommand::Inspect { .. } if json => emit(row),
+        AppletCommand::Inspect { .. } => print_rows(std::slice::from_ref(row), false),
+        AppletCommand::Click { .. } | AppletCommand::Scroll { .. } if row.own_view => Err(Refused(
+            format!("{} takes input per item; use applet open", target.name),
+        )
+        .into()),
+        AppletCommand::Click { button, .. } => within(panel.click(id, button)).await,
+        AppletCommand::Scroll {
+            direction, steps, ..
+        } => {
+            let (dx, dy) = direction.delta();
+            for _ in 0..steps {
+                within(panel.scroll(id, dx, dy)).await?;
+            }
+            Ok(())
+        }
+        AppletCommand::Open(_) => within(panel.open(id)).await,
+        AppletCommand::Close(_) => within(panel.close(id)).await,
+        AppletCommand::Toggle(_) => within(panel.toggle(id)).await,
+        _ => unreachable!(),
     }
-    for _ in 0..steps {
-        within(actions.activate(
-            &row.action,
-            vec![Value::from((verb, argument.clone()))],
-            HashMap::new(),
-        ))
-        .await?;
+}
+
+async fn panel_owners(dbus: &zbus::fdo::DBusProxy<'_>) -> Result<Vec<(String, OwnedUniqueName)>> {
+    let mut panels = Vec::new();
+    for name in within(dbus.list_names()).await? {
+        if let Some(id) = panel_id_from_bus_name(name.as_str())
+            && panel_bus_name(&id) == name.as_str()
+            && let Ok(owner) = panel_owner(dbus, &id).await
+        {
+            panels.push((id, owner));
+        }
     }
-    Ok(())
+    panels.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+    Ok(panels)
 }
 
 pub(super) async fn panel_names(connection: &Connection) -> Result<Vec<String>> {
     let dbus = within(zbus::fdo::DBusProxy::new(connection)).await?;
-    let owned = within(dbus.list_names()).await?;
-    let mut panels = BTreeSet::new();
-    for name in &owned {
-        if let Some(name) = name.as_str().strip_suffix(".AppletHost")
-            && owned.iter().any(|owned| owned.as_str() == name)
-        {
-            panels.insert(name.to_owned());
-        }
-        if name.as_str() == "me.aresa.GlimpsePanel" {
-            panels.insert(name.to_string());
-        }
-    }
-    Ok(panels.into_iter().collect())
+    Ok(panel_owners(&dbus)
+        .await?
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect())
 }
 
 #[derive(Serialize)]
@@ -506,25 +492,25 @@ struct BarRow {
     state: Option<&'static str>,
 }
 
-fn decode_bars(descriptions: &Descriptions) -> Option<Vec<BarRow>> {
-    let state = descriptions.get("bars")?.2.first()?.clone();
-    let visibility = decode_visibility(descriptions).unwrap_or_default();
-    Vec::<(u32, String, String)>::try_from(state)
-        .ok()?
+fn decode_bars(records: Vec<Record>) -> Option<Vec<BarRow>> {
+    records
         .into_iter()
-        .map(|(index, connector, position)| {
-            let state = visibility
-                .iter()
-                .find(|row| row.0 == index && row.1 == connector)
-                .map(|&(_, _, _, pinned, visible)| match (pinned, visible) {
-                    (true, _) => "shown",
-                    (false, true) => "revealed",
-                    (false, false) => "hidden",
-                });
+        .map(|record| {
+            let state = match (flag(&record, "Pinned"), flag(&record, "Visible")) {
+                (Some(true), Some(_)) => Some("shown"),
+                (Some(false), Some(true)) => Some("revealed"),
+                (Some(false), Some(false)) => Some("hidden"),
+                (None, None)
+                    if !record.contains_key("Pinned") && !record.contains_key("Visible") =>
+                {
+                    None
+                }
+                _ => return None,
+            };
             Some(BarRow {
-                index,
-                connector: safe(&connector),
-                position: position.parse().ok()?,
+                index: u32::try_from(record.get("Index")?).ok()?,
+                connector: text(&record, "Connector")?,
+                position: text(&record, "Edge")?.parse().ok()?,
                 state,
             })
         })
@@ -535,7 +521,7 @@ async fn panel_row(
     connection: &Connection,
     dbus: &zbus::fdo::DBusProxy<'_>,
     app_id: String,
-    owner: zbus::names::OwnedUniqueName,
+    owner: OwnedUniqueName,
     manager: Option<&glimpse_dbus::systemd1::Systemd1ManagerProxy<'_>>,
 ) -> Result<PanelRow> {
     use glimpse_dbus::systemd1::Systemd1UnitProxy;
@@ -587,11 +573,14 @@ async fn panel_row(
         .and_then(|value| zbus::zvariant::Structure::try_from(value.clone()).ok())
         .and_then(|value| <(bool, String)>::try_from(value).ok())
         .map(|(ok, message)| (ok, safe(&message)));
-    let bars = descriptions.as_ref().and_then(decode_bars);
-    let applet_count = descriptions
-        .as_ref()
-        .map(|descriptions| rows(descriptions).len());
-    let host = glimpse_dbus::applet_host::applet_host_name(&app_id);
+    let (bars, applet_count) = match proxy(connection, owner.clone()).await {
+        Ok(panel) => (
+            within(panel.bars()).await.ok().and_then(decode_bars),
+            rows(&panel).await.ok().map(|rows| rows.len()),
+        ),
+        Err(_) => (None, None),
+    };
+    let host = applet_host_name(&app_id);
     let host = within(dbus.get_name_owner(host.as_str().try_into()?))
         .await
         .ok();
@@ -631,10 +620,7 @@ async fn panel_rows(connection: &Connection) -> Result<Vec<PanelRow>> {
         Err(_) => None,
     };
     let mut result = Vec::new();
-    for app_id in panel_names(connection).await? {
-        let Ok(owner) = within(dbus.get_name_owner(app_id.as_str().try_into()?)).await else {
-            continue;
-        };
+    for (app_id, owner) in panel_owners(&dbus).await? {
         result.push(panel_row(connection, &dbus, app_id, owner, manager.as_ref()).await?);
     }
     Ok(result)
@@ -703,7 +689,6 @@ async fn panel_list(connection: &Connection, watch: bool, json: bool) -> Result<
         print_panels(&panel_rows(connection).await?, json, false)?;
         return Ok(());
     }
-    let mut owners = Box::pin(within(dbus.receive_name_owner_changed()).await?);
     let rule = zbus::MatchRule::builder()
         .msg_type(zbus::message::Type::Signal)
         .interface("org.gtk.Actions")?
@@ -717,48 +702,80 @@ async fn panel_list(connection: &Connection, watch: bool, json: bool) -> Result<
         ))
         .await?,
     );
-    let mut visible = panel_rows(connection).await?;
-    if let render::Flow::Stop = print_panels(&visible, json, true)? {
-        return Ok(());
-    }
+    let rule = zbus::MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .interface("org.freedesktop.DBus.Properties")?
+        .path(PATH)?
+        .member("PropertiesChanged")?
+        .arg(0, INTERFACE)?
+        .build();
+    let mut properties = Box::pin(
+        within(zbus::MessageStream::for_match_rule(
+            rule,
+            connection,
+            Some(64),
+        ))
+        .await?,
+    );
+    let mut owners = Box::pin(within(dbus.receive_name_owner_changed()).await?);
+    let mut ids = within(dbus.list_names())
+        .await?
+        .iter()
+        .filter_map(|name| panel_id_from_bus_name(name.as_str()))
+        .collect::<BTreeSet<_>>();
+    let mut visible: Option<Vec<PanelRow>> = None;
+    let mut pending = false;
+    let mut read = Box::pin(panel_rows(connection));
+    let mut reading = true;
     loop {
         let refresh = tokio::select! {
-            change = std::future::poll_fn(|cx| changes.as_mut().poll_next(cx)) => {
-                let Some(change) = change else { return Err(Gone.into()); };
-                let change = change?;
-                let header = change.header();
-                visible.iter().any(|row| header.sender().is_some_and(|sender| sender.as_str() == row.owner) && header.path().is_some_and(|path| path.as_str() == object_path(&row.app_id)))
-            }
+            biased;
             owner = std::future::poll_fn(|cx| owners.as_mut().poll_next(cx)) => {
                 let Some(owner) = owner else { return Err(Gone.into()); };
                 let args = owner.args()?;
                 let name = args.name().as_str();
-                name.ends_with(".AppletHost")
-                    || name == "me.aresa.GlimpsePanel"
-                    || visible.iter().any(|row| row.app_id == name)
-                    || (!name.starts_with(':')
-                        && within(dbus.list_names()).await?.iter().any(|host| {
-                            host.as_str().strip_suffix(".AppletHost") == Some(name)
-                        }))
+                if let Some(id) = panel_id_from_bus_name(name) {
+                    if args.new_owner().is_some() {
+                        ids.insert(id);
+                    } else {
+                        ids.remove(&id);
+                    }
+                } else if !ids.contains(name) && !ids.iter().any(|id| applet_host_name(id) == name) {
+                    continue;
+                }
+                visible = None;
+                pending = false;
+                reading = false;
+                true
+            }
+            change = std::future::poll_fn(|cx| changes.as_mut().poll_next(cx)) => {
+                let change = change.ok_or(Gone)??;
+                let header = change.header();
+                visible.as_ref().map_or_else(
+                    || ids.iter().any(|id| header.path().is_some_and(|path| path.as_str() == object_path(id))),
+                    |rows| rows.iter().any(|row| header.sender().is_some_and(|sender| sender.as_str() == row.owner) && header.path().is_some_and(|path| path.as_str() == object_path(&row.app_id))),
+                )
+            }
+            change = std::future::poll_fn(|cx| properties.as_mut().poll_next(cx)) => {
+                let change = change.ok_or(Gone)??;
+                visible.as_ref().is_none_or(|rows| rows.iter().any(|row| change.header().sender().is_some_and(|sender| sender.as_str() == row.owner)))
+            }
+            result = &mut read, if reading => {
+                let rows = result?;
+                if let render::Flow::Stop = print_panels(&rows, json, true)? {
+                    return Ok(());
+                }
+                visible = Some(rows);
+                reading = false;
+                std::mem::take(&mut pending)
             }
         };
         if refresh {
-            for _ in 0..64 {
-                match std::future::poll_fn(|cx| {
-                    std::task::Poll::Ready(changes.as_mut().poll_next(cx))
-                })
-                .await
-                {
-                    std::task::Poll::Ready(Some(change)) => {
-                        change?;
-                    }
-                    std::task::Poll::Ready(None) => return Err(Gone.into()),
-                    std::task::Poll::Pending => break,
-                }
-            }
-            visible = panel_rows(connection).await?;
-            if let render::Flow::Stop = print_panels(&visible, json, true)? {
-                return Ok(());
+            if reading {
+                pending = true;
+            } else {
+                read = Box::pin(panel_rows(connection));
+                reading = true;
             }
         }
     }

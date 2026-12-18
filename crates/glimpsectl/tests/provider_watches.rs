@@ -20,7 +20,23 @@ struct Notifications {
 #[zbus::interface(name = "me.aresa.Glimpse.Notifications1")]
 impl Notifications {
     #[zbus(property)]
-    async fn snapshot(&self) -> NotificationsSnapshot {
+    fn entries(&self) -> Vec<std::collections::HashMap<String, zbus::zvariant::OwnedValue>> {
+        Vec::new()
+    }
+    #[zbus(property)]
+    fn do_not_disturb(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn until_usec(&self) -> i64 {
+        0
+    }
+    #[zbus(property)]
+    fn serving(&self) -> bool {
+        true
+    }
+    #[zbus(property)]
+    async fn reason(&self) -> String {
         let value = self.value.load(Ordering::SeqCst);
         if self.first.swap(false, Ordering::SeqCst) {
             self.value.store(1, Ordering::SeqCst);
@@ -28,11 +44,11 @@ impl Notifications {
                 &self.connection,
                 GLIMPSE_NOTIFICATIONS_OBJECT_PATH,
                 "me.aresa.Glimpse.Notifications1",
-                "Snapshot",
+                "Reason",
             )
             .await;
         }
-        (Vec::new(), (false, 0), true, value.to_string())
+        value.to_string()
     }
 }
 
@@ -41,20 +57,48 @@ struct NightLight(Arc<AtomicU32>);
 #[zbus::interface(name = "me.aresa.Glimpse.NightLight1")]
 impl NightLight {
     #[zbus(property)]
-    fn snapshot(&self) -> NightLightSnapshot {
-        NightLightSnapshot {
-            schedule: "automatic".into(),
-            overridden: false,
-            temperature: 6500 + self.0.load(Ordering::SeqCst),
-            target: 4200,
-            active: false,
-            serving: true,
-            reason: String::new(),
-            configured: "automatic".into(),
-            manual: false,
-            paused_until: 0,
-            pausable: false,
-        }
+    fn schedule(&self) -> String {
+        "automatic".into()
+    }
+    #[zbus(property)]
+    fn overridden(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn temperature(&self) -> u32 {
+        6500 - self.0.load(Ordering::SeqCst)
+    }
+    #[zbus(property)]
+    fn target(&self) -> u32 {
+        4200
+    }
+    #[zbus(property)]
+    fn active(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn serving(&self) -> bool {
+        true
+    }
+    #[zbus(property)]
+    fn reason(&self) -> String {
+        String::new()
+    }
+    #[zbus(property)]
+    fn configured(&self) -> String {
+        "automatic".into()
+    }
+    #[zbus(property)]
+    fn manual(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn paused_until_sec(&self) -> i64 {
+        0
+    }
+    #[zbus(property)]
+    fn pausable(&self) -> bool {
+        false
     }
 }
 
@@ -63,32 +107,82 @@ struct Settings(Arc<AtomicU32>);
 #[zbus::interface(name = "me.aresa.Glimpse.Settings1")]
 impl Settings {
     #[zbus(property)]
-    fn mode(&self) -> ModeSnapshot {
-        (
-            true,
-            "external".into(),
-            0,
-            1 + self.0.load(Ordering::SeqCst),
-            0,
-            String::new(),
-        )
+    fn mode_available(&self) -> bool {
+        true
+    }
+    #[zbus(property)]
+    fn policy(&self) -> String {
+        "external".into()
+    }
+    #[zbus(property)]
+    fn requested(&self) -> u32 {
+        0
+    }
+    #[zbus(property)]
+    fn observed(&self) -> u32 {
+        1 + self.0.load(Ordering::SeqCst)
+    }
+    #[zbus(property)]
+    fn temporary(&self) -> u32 {
+        0
+    }
+    #[zbus(property)]
+    fn mode_reason(&self) -> String {
+        String::new()
+    }
+    #[zbus(property)]
+    fn solar_available(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn phase(&self) -> u32 {
+        0
+    }
+    #[zbus(property)]
+    fn next_change_usec(&self) -> i64 {
+        0
+    }
+    #[zbus(property)]
+    fn solar_reason(&self) -> String {
+        "no fix".into()
+    }
+    #[zbus(property)]
+    fn has_fix(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn latitude(&self) -> f64 {
+        0.0
+    }
+    #[zbus(property)]
+    fn longitude(&self) -> f64 {
+        0.0
+    }
+    #[zbus(property)]
+    fn location_reason(&self) -> String {
+        "no fix".into()
     }
 }
 
 struct Idle(Arc<AtomicU32>);
 
-#[zbus::interface(name = "me.aresa.Glimpse.Idle1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Idle1")]
 impl Idle {
     #[zbus(property)]
-    fn inhibitors(&self) -> Vec<IdleInhibitorRecord> {
+    fn hold_expiries(&self) -> std::collections::HashMap<u64, u64> {
+        std::collections::HashMap::new()
+    }
+
+    #[zbus(property)]
+    fn inhibitors(&self) -> Vec<InhibitorWire> {
         Vec::new()
     }
 
     #[zbus(property)]
-    fn health(&self) -> InhibitorsHealth {
+    fn health(&self) -> HealthWire {
         let mut health = InhibitorsHealth::default();
         health.login1.message = self.0.load(Ordering::SeqCst).to_string();
-        health
+        health.into()
     }
 }
 
@@ -131,27 +225,27 @@ async fn watches_subscribe_before_initial_read_follow_real_property_signals_and_
             GLIMPSE_NOTIFICATIONS_BUS_NAME,
             GLIMPSE_NOTIFICATIONS_OBJECT_PATH,
             "me.aresa.Glimpse.Notifications1",
-            "Snapshot",
+            "Reason",
         ),
         (
             ["night-light", "status"],
             GLIMPSE_NIGHT_LIGHT_BUS_NAME,
             GLIMPSE_NIGHT_LIGHT_OBJECT_PATH,
             "me.aresa.Glimpse.NightLight1",
-            "Snapshot",
+            "Temperature",
         ),
         (
             ["appearance", "status"],
             GLIMPSE_SETTINGS_BUS_NAME,
             GLIMPSE_SETTINGS_OBJECT_PATH,
             "me.aresa.Glimpse.Settings1",
-            "Mode",
+            "Observed",
         ),
         (
             ["idle", "status"],
             GLIMPSE_IDLE_BUS_NAME,
             GLIMPSE_IDLE_OBJECT_PATH,
-            "me.aresa.Glimpse.Idle1",
+            "me.aresa.Glimpse.Session.Idle1",
             "Health",
         ),
     ] {
@@ -254,7 +348,7 @@ async fn a_closed_watch_pipe_stops_successfully_after_the_next_change() {
         &server,
         GLIMPSE_SETTINGS_OBJECT_PATH,
         "me.aresa.Glimpse.Settings1",
-        "Mode",
+        "Observed",
     )
     .await;
     assert!(
@@ -275,10 +369,19 @@ struct PendingSettings {
 #[zbus::interface(name = "me.aresa.Glimpse.Settings1")]
 impl PendingSettings {
     #[zbus(property)]
-    async fn mode(
-        &self,
-        #[zbus(header)] header: Option<zbus::message::Header<'_>>,
-    ) -> ModeSnapshot {
+    fn mode_available(&self) -> bool {
+        true
+    }
+    #[zbus(property)]
+    fn policy(&self) -> String {
+        "external".into()
+    }
+    #[zbus(property)]
+    fn requested(&self) -> u32 {
+        0
+    }
+    #[zbus(property)]
+    async fn observed(&self, #[zbus(header)] header: Option<zbus::message::Header<'_>>) -> u32 {
         assert!(
             header
                 .unwrap()
@@ -291,7 +394,47 @@ impl PendingSettings {
         if self.blocked.load(Ordering::SeqCst) {
             self.unblock.notified().await;
         }
-        (true, "external".into(), 0, 1, 0, String::new())
+        1
+    }
+    #[zbus(property)]
+    fn temporary(&self) -> u32 {
+        0
+    }
+    #[zbus(property)]
+    fn mode_reason(&self) -> String {
+        String::new()
+    }
+    #[zbus(property)]
+    fn solar_available(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn phase(&self) -> u32 {
+        0
+    }
+    #[zbus(property)]
+    fn next_change_usec(&self) -> i64 {
+        0
+    }
+    #[zbus(property)]
+    fn solar_reason(&self) -> String {
+        "no fix".into()
+    }
+    #[zbus(property)]
+    fn has_fix(&self) -> bool {
+        false
+    }
+    #[zbus(property)]
+    fn latitude(&self) -> f64 {
+        0.0
+    }
+    #[zbus(property)]
+    fn longitude(&self) -> f64 {
+        0.0
+    }
+    #[zbus(property)]
+    fn location_reason(&self) -> String {
+        "no fix".into()
     }
 }
 
@@ -300,9 +443,9 @@ struct ReplacementSettings(Arc<AtomicU32>);
 #[zbus::interface(name = "me.aresa.Glimpse.Settings1")]
 impl ReplacementSettings {
     #[zbus(property)]
-    fn mode(&self) -> ModeSnapshot {
+    fn observed(&self) -> u32 {
         self.0.fetch_add(1, Ordering::SeqCst);
-        (true, "external".into(), 0, 2, 0, String::new())
+        2
     }
 }
 
@@ -360,7 +503,7 @@ async fn losing_the_original_owner_cancels_pending_initial_and_refresh_reads_wit
                 &server,
                 GLIMPSE_SETTINGS_OBJECT_PATH,
                 "me.aresa.Glimpse.Settings1",
-                "Mode",
+                "Observed",
             )
             .await;
             tokio::time::timeout(Duration::from_secs(8), received.recv())

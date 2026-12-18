@@ -34,15 +34,15 @@ fn a_snapshot_prefers_the_health_reason_over_the_empty_reading_one() {
         CancellationToken::new(),
     );
 
-    let (available, stale, reason, ..) = snapshot(&weather);
+    let view = snapshot(&weather);
 
-    assert!(!available);
+    assert!(!view.available);
     assert!(
-        !stale,
+        !view.stale,
         "nothing has been read, so there is nothing to go stale"
     );
     assert_eq!(
-        reason, "starting",
+        view.reason, "starting",
         "a service still starting says so; the empty-reading message is for one that has started"
     );
 }
@@ -73,15 +73,27 @@ async fn introspection_and_typed_methods_match_the_frozen_interface() {
 
     proxy.watch_place(1, 54.7, 25.3, "").await.unwrap();
     proxy.refresh().await.unwrap();
-    let invalid = proxy.watch_place(3, 0.0, 0.0, "").await.unwrap_err();
+    let invalid = proxy.watch_place(255, 0.0, 0.0, "").await.unwrap_err();
     assert!(matches!(
         invalid,
         zbus::Error::MethodError(name, _, _)
             if name.as_str() == "me.aresa.Glimpse.Weather1.Error.InvalidPlace"
     ));
     let snapshot = proxy.snapshot().await.unwrap();
-    assert!(!snapshot.0);
-    assert_eq!(snapshot.4, 0);
+    assert!(!snapshot.available);
+    assert_eq!(
+        snapshot.status.unwrap().units,
+        glimpse_dbus::weather::UnitSystem::Metric
+    );
+    for latitude in 1..8 {
+        proxy
+            .watch_place(1, f64::from(latitude), 0.0, "")
+            .await
+            .unwrap();
+    }
+    assert!(
+        matches!(proxy.watch_place(1, 0.0, 0.0, "").await, Err(zbus::Error::MethodError(name, _, _)) if name.as_str() == "me.aresa.Glimpse.Weather1.Error.LimitExceeded")
+    );
 
     let reply = client
         .call_method(
@@ -94,24 +106,7 @@ async fn introspection_and_typed_methods_match_the_frozen_interface() {
         .await
         .unwrap();
     let xml: String = reply.body().deserialize().unwrap();
-    let start = xml
-        .find("<interface name=\"me.aresa.Glimpse.Weather1\">")
-        .unwrap();
-    let end = start + xml[start..].find("</interface>").unwrap() + "</interface>".len();
-    assert_eq!(
-        &xml[start..end],
-        r#"<interface name="me.aresa.Glimpse.Weather1">
-    <method name="WatchPlace">
-      <arg name="kind" type="y" direction="in"/>
-      <arg name="latitude" type="d" direction="in"/>
-      <arg name="longitude" type="d" direction="in"/>
-      <arg name="location" type="s" direction="in"/>
-    </method>
-    <method name="Refresh">
-    </method>
-    <property name="Snapshot" type="(bbsxya(yddsddssi(b(xybd(bd)(by)(bd)(bq)(bd)))a(xybd)a(xydd(by)(bx)(bx))a(ys(bs)(bs)(bx)(bx))))" access="read"/>
-  </interface>"#
-    );
+    glimpse_dbus::testing::check_interface("me.aresa.Glimpse.Weather1", &xml);
 
     provider.shutdown().await;
     cancel.cancel();

@@ -87,6 +87,9 @@ done
 for f in data/dbus-1/services/*.service; do
     [[ -e "$f" ]] && install -Dm644 "$f" "$pkgroot/usr/share/dbus-1/services/$(basename "$f")"
 done
+for f in data/dbus-1/interfaces/*.xml; do
+    [[ -e "$f" ]] && install -Dm644 "$f" "$pkgroot/usr/share/dbus-1/interfaces/$(basename "$f")"
+done
 for f in data/portals/*.portal; do
     [[ -e "$f" ]] && install -Dm644 "$f" "$pkgroot/usr/share/xdg-desktop-portal/portals/$(basename "$f")"
 done
