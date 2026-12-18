@@ -58,9 +58,10 @@ Without a command, `inhibit` prints the hold's id, and `glimpsectl idle release 
 from another terminal. With `glimpsectl idle inhibit -- CMD...`, the hold lasts only while `CMD`
 runs, and `glimpsectl` exits with the command's status.
 
-Listeners that were held back run as soon as the last hold ends, if you haven't touched the keyboard
-or pointer since. Video players and calls hold the timers off on their own while
-`respect-inhibitors` is on, and `glimpsectl idle status` shows who is holding what.
+When the last hold ends, timers that haven't fired start over. With the default AC profile,
+the screen locks after another 30 idle minutes and the computer suspends after 60, even if
+the presentation lasted 59 minutes. Video players and calls can hold the timers while
+`respect-inhibitors` is on. Run `glimpsectl idle status` to see who is holding what.
 
 ## Change the lock screen background
 

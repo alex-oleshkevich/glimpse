@@ -55,9 +55,11 @@ on-idle = "systemctl suspend"
 ## Hold idle and suspend
 
 Apps that play video or hold a call keep the timers from firing while `respect-inhibitors` is on.
-A listener whose timeout passes during a hold waits. When the last hold ends, every waiting
-listener fires at once if you are still idle. Listeners with `respect-inhibitors = false` still fire
-during a hold.
+When the last hold ends, each timer that hasn't fired starts over, even if its original timeout
+was still ahead. Keyboard or pointer activity restarts the idle period.
+
+Set `respect-inhibitors = false` to skip this delay for a listener. To ignore the compositor's
+own idle inhibitors too, your compositor must support version 2 of `ext-idle-notify-v1`.
 
 `glimpsectl idle inhibit` creates a manual hold that blocks both `idle` and `suspend`. It needs
 logind; `Idle1.Hold` fails without it. The registry allows 32 holds per source and 128 in total.

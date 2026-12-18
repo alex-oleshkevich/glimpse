@@ -7,6 +7,7 @@ use std::time::Duration;
 use glimpse_config::{Idle, IdleListener};
 use tokio::process::Command as TokioCommand;
 use tokio::sync::{Mutex as AsyncMutex, mpsc, watch};
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 const COMMAND_QUEUE_SIZE: usize = 16;
@@ -25,6 +26,12 @@ pub struct ActiveListener {
     pub on_idle: String,
     pub on_resume: String,
     pub respect_inhibitors: bool,
+}
+
+impl ActiveListener {
+    pub fn timeout_ms(&self) -> u32 {
+        self.timeout.saturating_mul(1000).min(u64::from(u32::MAX)) as u32
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,7 +114,8 @@ pub struct Actor {
     config: Idle,
     power_source: PowerSource,
     fired: HashSet<usize>,
-    suppressed: HashSet<usize>,
+    pending: HashMap<usize, Duration>,
+    released_at: Option<Instant>,
     any_idle_target: bool,
     command_locks: HashMap<usize, Arc<AsyncMutex<()>>>,
 }
@@ -128,7 +136,8 @@ impl Actor {
                 config,
                 power_source,
                 fired: HashSet::new(),
-                suppressed: HashSet::new(),
+                pending: HashMap::new(),
+                released_at: None,
                 any_idle_target: false,
                 command_locks,
             },
@@ -143,6 +152,7 @@ impl Actor {
         tracing::debug!("idle actor started");
         loop {
             tokio::select! {
+                biased;
                 _ = cancel.cancelled() => break,
                 event = self.command_rx.recv() => match event {
                     Some(Event::ApplyConfig(config)) => self.apply_config(config),
@@ -150,8 +160,13 @@ impl Actor {
                     Some(Event::ListenerIdle { generation, id }) => self.listener_idle(generation, id),
                     Some(Event::ListenerResume { generation, id }) => self.listener_resume(generation, id),
                     Some(Event::RegistryChanged(value)) => self.set_any_idle_target(value),
-                    Some(Event::BackendReset) => self.backend_reset(),
+                    Some(Event::BackendReset) => self.reset_listeners(),
                     None => break,
+                },
+                id = next_timeout(self.released_at, &self.pending) => {
+                    if let Some(listener) = self.active_listener(id) {
+                        self.fire(id, listener.on_idle);
+                    }
                 }
             }
         }
@@ -185,9 +200,7 @@ impl Actor {
             return;
         }
 
-        self.resume_fired_before_replace();
-        self.fired.clear();
-        self.suppressed.clear();
+        self.reset_listeners();
 
         let state = state_for_config(&self.config, self.power_source, current.generation + 1);
         self.sync_command_locks(&state.listeners);
@@ -204,9 +217,12 @@ impl Actor {
         if self.fired.contains(&id) {
             return;
         }
-        if listener.respect_inhibitors && self.any_idle_target {
-            self.suppressed.insert(id);
-            return;
+        if listener.respect_inhibitors {
+            let timeout = Duration::from_millis(listener.timeout_ms().into());
+            if self.any_idle_target || self.released_at.is_some_and(|at| at.elapsed() < timeout) {
+                self.pending.insert(id, timeout);
+                return;
+            }
         }
         self.fire(id, listener.on_idle);
     }
@@ -218,7 +234,7 @@ impl Actor {
         let Some(listener) = self.active_listener(id) else {
             return;
         };
-        self.suppressed.remove(&id);
+        self.pending.remove(&id);
         if !self.fired.remove(&id) {
             return;
         }
@@ -226,36 +242,28 @@ impl Actor {
     }
 
     fn fire(&mut self, id: usize, on_idle: String) {
+        self.pending.remove(&id);
         self.fired.insert(id);
         self.spawn_command(id, on_idle);
     }
 
     fn set_any_idle_target(&mut self, value: bool) {
-        self.any_idle_target = value;
-        if value {
-            return;
-        }
-        for id in sorted(&std::mem::take(&mut self.suppressed)) {
-            let Some(listener) = self.active_listener(id) else {
-                continue;
-            };
-            self.fire(id, listener.on_idle);
+        if self.any_idle_target != value {
+            self.any_idle_target = value;
+            self.released_at = (!value).then(Instant::now);
         }
     }
 
-    fn backend_reset(&mut self) {
-        self.resume_fired_before_replace();
-        self.fired.clear();
-        self.suppressed.clear();
-    }
-
-    fn resume_fired_before_replace(&mut self) {
+    fn reset_listeners(&mut self) {
         for id in sorted(&self.fired) {
             let Some(listener) = self.active_listener(id) else {
                 continue;
             };
             self.spawn_command(id, listener.on_resume);
         }
+        self.fired.clear();
+        self.pending.clear();
+        self.released_at = None;
     }
 
     fn spawn_command(&self, id: usize, command: String) {
@@ -301,6 +309,15 @@ impl Actor {
                 .or_insert_with(|| Arc::new(AsyncMutex::new(())));
         }
     }
+}
+
+async fn next_timeout(released_at: Option<Instant>, pending: &HashMap<usize, Duration>) -> usize {
+    let next = pending.iter().map(|(&id, &timeout)| (timeout, id)).min();
+    let (Some(start), Some((timeout, id))) = (released_at, next) else {
+        return std::future::pending().await;
+    };
+    tokio::time::sleep_until(start + timeout).await;
+    id
 }
 
 fn power_source_for(on_battery: bool) -> PowerSource {
