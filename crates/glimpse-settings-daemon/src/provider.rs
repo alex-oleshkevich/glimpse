@@ -1,6 +1,6 @@
+use glimpse_dbus::provider::{Changes, publish};
 use glimpse_dbus::settings::{
-    GLIMPSE_SETTINGS_BUS_NAME, GLIMPSE_SETTINGS_OBJECT_PATH, GeolocationSnapshot, Mode,
-    ModeSnapshot, SolarPhase, SolarSnapshot,
+    GLIMPSE_SETTINGS_BUS_NAME, GLIMPSE_SETTINGS_OBJECT_PATH, Mode, SolarPhase,
 };
 use glimpse_dbus::{Exported, Snapshot};
 use glimpse_services::{CommandError, DesktopModeHandle, GeolocationHandle, SolarHandle};
@@ -9,37 +9,189 @@ pub struct Provider {
     solar: SolarHandle,
     location: GeolocationHandle,
     mode: DesktopModeHandle,
+    view: View,
+}
+
+struct View {
+    mode_available: bool,
+    policy: String,
+    requested: u32,
+    observed: u32,
+    temporary: u32,
+    mode_reason: String,
+    solar_available: bool,
+    phase: u32,
+    next_change_usec: i64,
+    solar_reason: String,
+    has_fix: bool,
+    latitude: f64,
+    longitude: f64,
+    location_reason: String,
+}
+
+impl View {
+    fn sample(solar: &SolarHandle, location: &GeolocationHandle, mode: &DesktopModeHandle) -> Self {
+        let mode_reason = mode
+            .health()
+            .borrow()
+            .unavailable_reason()
+            .map_or_else(String::new, |reason| glimpse_utils::clean(reason, 240));
+        let status = mode.snapshot();
+        let location_reason = location
+            .health()
+            .borrow()
+            .unavailable_reason()
+            .map_or_else(String::new, |reason| glimpse_utils::clean(reason, 240));
+        let fix = location.snapshot().coordinates;
+        let solar_reason = solar
+            .health()
+            .borrow()
+            .unavailable_reason()
+            .map(|reason| glimpse_utils::clean(reason, 240));
+        let (phase, next_change_usec, solar_reason) = match (solar_reason, solar.snapshot()) {
+            (Some(reason), _) => (0, 0, reason),
+            (None, None) => (0, 0, "no solar phase yet".to_owned()),
+            (None, Some(status)) => (
+                match status.phase {
+                    SolarPhase::Day => 1,
+                    SolarPhase::Night => 2,
+                },
+                status.next_change.map_or(0, |time| time.timestamp_micros()),
+                String::new(),
+            ),
+        };
+        Self {
+            mode_available: mode_reason.is_empty(),
+            policy: status.policy.as_str().into(),
+            requested: status.requested.map_or(0, Mode::code),
+            observed: status.observed.map_or(0, Mode::code),
+            temporary: status.temporary.map_or(0, Mode::code),
+            mode_reason,
+            solar_available: phase != 0,
+            phase,
+            next_change_usec,
+            solar_reason,
+            has_fix: fix.is_some(),
+            latitude: fix.as_ref().map_or(0.0, |fix| fix.latitude),
+            longitude: fix.as_ref().map_or(0.0, |fix| fix.longitude),
+            location_reason,
+        }
+    }
 }
 
 impl Snapshot for Provider {
-    async fn emit_snapshot_changed(
-        &self,
-        emitter: &zbus::object_server::SignalEmitter<'_>,
-    ) -> zbus::Result<()> {
-        self.solar_changed(emitter).await?;
-        self.geolocation_changed(emitter).await?;
-        self.mode_changed(emitter).await
+    fn publish(&mut self) -> Changes {
+        let next = View::sample(&self.solar, &self.location, &self.mode);
+        let mut changes = Changes::default();
+        changes.compare(
+            "ModeAvailable",
+            &self.view.mode_available,
+            &next.mode_available,
+        );
+        changes.compare("Policy", &self.view.policy, &next.policy);
+        changes.compare("Requested", &self.view.requested, &next.requested);
+        changes.compare("Observed", &self.view.observed, &next.observed);
+        changes.compare("Temporary", &self.view.temporary, &next.temporary);
+        changes.compare("ModeReason", &self.view.mode_reason, &next.mode_reason);
+        changes.compare(
+            "SolarAvailable",
+            &self.view.solar_available,
+            &next.solar_available,
+        );
+        changes.compare("Phase", &self.view.phase, &next.phase);
+        changes.compare(
+            "NextChangeUsec",
+            &self.view.next_change_usec,
+            &next.next_change_usec,
+        );
+        changes.compare("SolarReason", &self.view.solar_reason, &next.solar_reason);
+        changes.compare("HasFix", &self.view.has_fix, &next.has_fix);
+        if self.view.latitude != next.latitude {
+            changes.invalidate("Latitude");
+        }
+        if self.view.longitude != next.longitude {
+            changes.invalidate("Longitude");
+        }
+        changes.compare(
+            "LocationReason",
+            &self.view.location_reason,
+            &next.location_reason,
+        );
+        self.view = next;
+        changes
     }
 }
 
 #[zbus::interface(name = "me.aresa.Glimpse.Settings1")]
 impl Provider {
     #[zbus(property)]
-    fn mode(&self) -> ModeSnapshot {
-        let health = self.mode.health();
-        let reason = health
-            .borrow()
-            .unavailable_reason()
-            .map_or_else(String::new, |reason| glimpse_utils::clean(reason, 240));
-        let status = self.mode.snapshot();
-        (
-            reason.is_empty(),
-            status.policy.as_str().into(),
-            status.requested.map_or(0, Mode::code),
-            status.observed.map_or(0, Mode::code),
-            status.temporary.map_or(0, Mode::code),
-            reason,
-        )
+    fn mode_available(&self) -> bool {
+        self.view.mode_available
+    }
+
+    #[zbus(property)]
+    fn policy(&self) -> &str {
+        &self.view.policy
+    }
+
+    #[zbus(property)]
+    fn requested(&self) -> u32 {
+        self.view.requested
+    }
+
+    #[zbus(property)]
+    fn observed(&self) -> u32 {
+        self.view.observed
+    }
+
+    #[zbus(property)]
+    fn temporary(&self) -> u32 {
+        self.view.temporary
+    }
+
+    #[zbus(property)]
+    fn mode_reason(&self) -> &str {
+        &self.view.mode_reason
+    }
+
+    #[zbus(property)]
+    fn solar_available(&self) -> bool {
+        self.view.solar_available
+    }
+
+    #[zbus(property)]
+    fn phase(&self) -> u32 {
+        self.view.phase
+    }
+
+    #[zbus(property)]
+    fn next_change_usec(&self) -> i64 {
+        self.view.next_change_usec
+    }
+
+    #[zbus(property)]
+    fn solar_reason(&self) -> &str {
+        &self.view.solar_reason
+    }
+
+    #[zbus(property)]
+    fn has_fix(&self) -> bool {
+        self.view.has_fix
+    }
+
+    #[zbus(property(emits_changed_signal = "invalidates"))]
+    fn latitude(&self) -> f64 {
+        self.view.latitude
+    }
+
+    #[zbus(property(emits_changed_signal = "invalidates"))]
+    fn longitude(&self) -> f64 {
+        self.view.longitude
+    }
+
+    #[zbus(property)]
+    fn location_reason(&self) -> &str {
+        &self.view.location_reason
     }
 
     async fn set_temporary_mode(&self, mode: u32) -> zbus::fdo::Result<()> {
@@ -53,40 +205,6 @@ impl Provider {
 
     async fn resume(&self) -> zbus::fdo::Result<()> {
         self.mode.resume().await.map_err(command_error)
-    }
-
-    #[zbus(property)]
-    fn geolocation(&self) -> GeolocationSnapshot {
-        let reason = self
-            .location
-            .health()
-            .borrow()
-            .unavailable_reason()
-            .map_or_else(String::new, |reason| glimpse_utils::clean(reason, 240));
-        match self.location.snapshot().coordinates {
-            Some(fix) => (true, fix.latitude, fix.longitude, reason),
-            None => (false, 0.0, 0.0, reason),
-        }
-    }
-
-    #[zbus(property)]
-    fn solar(&self) -> SolarSnapshot {
-        let health = self.solar.health();
-        if let Some(reason) = health.borrow().unavailable_reason() {
-            return (false, 0, 0, glimpse_utils::clean(reason, 240));
-        }
-        match self.solar.snapshot() {
-            Some(status) => (
-                true,
-                match status.phase {
-                    SolarPhase::Day => 1,
-                    SolarPhase::Night => 2,
-                },
-                status.next_change.map_or(0, |time| time.timestamp_micros()),
-                String::new(),
-            ),
-            None => (false, 0, 0, "no solar phase yet".to_owned()),
-        }
     }
 }
 
@@ -122,11 +240,7 @@ pub async fn start(
             else {
                 return;
             };
-            let provider = interface.get().await;
-            if let Err(error) = provider
-                .emit_snapshot_changed(interface.signal_emitter())
-                .await
-            {
+            if let Err(error) = publish(&interface).await {
                 tracing::warn!(%error, "cannot publish settings changes");
             }
         }
@@ -136,6 +250,7 @@ pub async fn start(
         GLIMPSE_SETTINGS_BUS_NAME,
         GLIMPSE_SETTINGS_OBJECT_PATH,
         Provider {
+            view: View::sample(&solar, &location, &mode),
             solar,
             location,
             mode,

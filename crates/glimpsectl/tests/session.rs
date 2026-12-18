@@ -9,7 +9,7 @@ struct Agents {
     reject: bool,
 }
 
-#[zbus::interface(name = "me.aresa.Glimpse.Session")]
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Actions1")]
 impl Agents {
     async fn request_action(&self, action: &str) -> zbus::fdo::Result<()> {
         self.calls.lock().unwrap().push(action.to_owned());

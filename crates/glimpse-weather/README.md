@@ -5,13 +5,12 @@ daemon's geolocation property through an injected watch receiver; fixed coordina
 places are independent of it. This process acquires no location, owns `me.aresa.Glimpse.Weather`
 and exports only the `me.aresa.Glimpse.Weather1` interface.
 
-The interface exposes one coherent `Snapshot` property plus `WatchPlace` and `Refresh`.
+Read `Places`, `Units`, `UpdatedAtUsec`, `Available`, `Stale` and `Reason` together with `GetAll`.
 `WatchPlace(kind, latitude, longitude, location)` uses kind `0` for here, kind `1` for fixed
 coordinates, and kind `2` for a named location. Latitude and longitude are ignored for kinds `0`
-and `2`; `location` is ignored for kinds `0` and `1`. A snapshot's positional place tuple retains
-the requested kind, coordinates, and location name, then supplies resolved coordinates plus a
-canonical city and ISO 3166-1 alpha-2 country code; either canonical name field is an empty string
-when it is unavailable. A watch is the 30-minute service lease, so consumers renew it
+and `2`. The provider ignores `location` for kinds `0` and `1`. Each place keeps the requested
+kind and input alongside the resolved coordinates. `City` and `CountryCode` are optional.
+A watch is a 30-minute service lease, so consumers renew it
 while they need the place and the provider fetches nothing when no lease remains. The process keeps
 no client registry and does not own solar state, Night Light or UI theme; its units are the ones
 `LC_MEASUREMENT` names.

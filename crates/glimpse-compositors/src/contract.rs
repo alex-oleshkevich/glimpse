@@ -1,5 +1,5 @@
-pub const BUS_NAME: &str = "me.aresa.Glimpse.Compositor";
-pub const OBJECT_PATH: &str = "/me/aresa/Glimpse/Compositor";
+pub const BUS_NAME: &str = "me.aresa.Glimpse.Session.Compositor";
+pub const OBJECT_PATH: &str = "/me/aresa/Glimpse/Session/Compositor";
 
 pub type Item = std::collections::HashMap<String, zbus::zvariant::OwnedValue>;
 
@@ -79,7 +79,7 @@ impl Capability {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, zbus::DBusError)]
-#[zbus(prefix = "me.aresa.Glimpse.Compositor1.Error")]
+#[zbus(prefix = "me.aresa.Glimpse.Session.Compositor1.Error")]
 pub enum Error {
     Unsupported(String),
     Refused(String),

@@ -360,39 +360,39 @@ async fn weather(
     connection: &Connection,
     owner: zbus::names::OwnedUniqueName,
 ) -> Result<(bool, String)> {
-    let (available, _stale, reason, ..) = within(
+    let state = within(
         owned_proxy::<Weather1Proxy>(connection, owner)
             .await?
             .snapshot(),
     )
     .await?;
-    Ok((available, reason))
+    Ok((state.available, state.reason.unwrap_or_default()))
 }
 
 async fn calendar(
     connection: &Connection,
     owner: zbus::names::OwnedUniqueName,
 ) -> Result<(bool, String)> {
-    let (reason, ..) = within(
+    let state = within(
         owned_proxy::<Calendar1Proxy>(connection, owner)
             .await?
             .snapshot(),
     )
     .await?;
-    Ok((true, reason))
+    Ok((state.available, state.reason.unwrap_or_default()))
 }
 
 async fn notifications(
     connection: &Connection,
     owner: zbus::names::OwnedUniqueName,
 ) -> Result<(bool, String)> {
-    let (_, _, serving, reason) = within(
+    let view = within(
         owned_proxy::<Notifications1Proxy>(connection, owner)
             .await?
             .snapshot(),
     )
     .await?;
-    Ok((serving, reason))
+    Ok((view.serving, view.reason))
 }
 
 async fn settings(
@@ -400,14 +400,11 @@ async fn settings(
     owner: zbus::names::OwnedUniqueName,
 ) -> Result<(bool, String)> {
     let settings = owned_proxy::<Settings1Proxy>(connection, owner).await?;
-    let (mode, location, solar) = within(async {
-        tokio::try_join!(settings.mode(), settings.geolocation(), settings.solar())
-    })
-    .await?;
-    decode_mode(mode.clone()).map_err(anyhow::Error::msg)?;
-    decode_geolocation(location).map_err(anyhow::Error::msg)?;
-    decode_solar(solar).map_err(anyhow::Error::msg)?;
-    Ok((mode.0, mode.5))
+    let properties = within(glimpse_dbus::get_all(settings.inner())).await?;
+    let mode = decode_mode(&properties).map_err(anyhow::Error::msg)?;
+    decode_geolocation(&properties).map_err(anyhow::Error::msg)?;
+    decode_solar(&properties).map_err(anyhow::Error::msg)?;
+    Ok((mode.available, mode.reason))
 }
 
 async fn idle(
@@ -415,7 +412,7 @@ async fn idle(
     owner: zbus::names::OwnedUniqueName,
 ) -> Result<(bool, String)> {
     let idle = owned_proxy::<Idle1Proxy>(connection, owner).await?;
-    let (_, health) = within(async { tokio::try_join!(idle.inhibitors(), idle.health()) }).await?;
+    let health = within(idle.snapshot()).await?.health;
     let backends = [
         health.screen_saver,
         health.portal,

@@ -15,6 +15,7 @@ use tokio::process::Command;
 use tokio::signal::unix::{Signal, SignalKind, signal};
 use tokio::sync::mpsc;
 use tokio::time::Instant;
+use zbus::export::futures_core::Stream;
 use zbus::zvariant::Fd;
 
 use crate::cli::{RunArgs, Zone};
@@ -313,7 +314,8 @@ pub async fn applets_run(args: RunArgs, panel_app_id: &str, json: bool) -> Resul
         None
     };
     let result = async {
-    let name = applet_host_name(isolated_panel.as_ref().map_or(panel_app_id, |panel| panel.app_id.as_str()));
+    let app_id = isolated_panel.as_ref().map_or(panel_app_id, |panel| panel.app_id.as_str());
+    let name = applet_host_name(app_id);
     let host = HostTarget {
         name: &name,
         panel,
@@ -324,10 +326,6 @@ pub async fn applets_run(args: RunArgs, panel_app_id: &str, json: bool) -> Resul
         super::has_owner(&bus, &name).await?,
         "no panel is running: {name} is not on the session bus"
     );
-    let proxy = AppletHostProxy::builder(&bus)
-        .destination(name.clone())?
-        .build()
-        .await?;
     let mut entry = match entry {
         Some(entry) => entry,
         None => {
@@ -339,6 +337,17 @@ pub async fn applets_run(args: RunArgs, panel_app_id: &str, json: bool) -> Resul
                 .map_err(anyhow::Error::msg)?
         }
     };
+    let dbus = super::within(zbus::fdo::DBusProxy::new(&bus)).await?;
+    let mut owners = Box::pin(super::within(dbus.receive_name_owner_changed_with_args(&[(0, &name)])).await?);
+    let owner = super::within(dbus.get_name_owner(name.as_str().try_into()?)).await?;
+    let panel_owner = super::panel::panel_owner(&dbus, app_id).await?;
+    let host_pid = super::within(dbus.get_connection_unix_process_id(owner.as_str().try_into()?)).await?;
+    let panel_pid = super::within(dbus.get_connection_unix_process_id(panel_owner.as_str().try_into()?)).await?;
+    ensure!(host_pid == panel_pid, "the applet host and panel have different owners");
+    let proxy = AppletHostProxy::builder(&bus)
+        .destination(owner.clone())?
+        .build()
+        .await?;
     let mut handle = Some(attach(&proxy, &host, &entry, &current_settings, &flags).await?);
     let mut tty = io::stdin().is_terminal();
     let (command_tx, mut commands) = mpsc::unbounded_channel();
@@ -373,6 +382,12 @@ pub async fn applets_run(args: RunArgs, panel_app_id: &str, json: bool) -> Resul
 
     loop {
         tokio::select! {
+            change = std::future::poll_fn(|cx| owners.as_mut().poll_next(cx)) => {
+                let Some(change) = change else { return Err(crate::errors::Gone.into()); };
+                if change.args()?.old_owner().as_ref().is_some_and(|old| old.as_str() == owner.as_str()) {
+                    return Err(crate::errors::Gone.into());
+                }
+            }
             _ = interrupt.recv() => break,
             _ = terminate.recv() => break,
             _ = hangup.recv() => break,

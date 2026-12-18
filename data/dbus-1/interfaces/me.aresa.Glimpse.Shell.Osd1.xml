@@ -1,0 +1,9 @@
+<node>
+  <interface name="me.aresa.Glimpse.Shell.Osd1">
+    <method name="Show">
+      <arg name="values" type="a{sv}" direction="in"/>
+    </method>
+    <method name="Hide">
+    </method>
+  </interface>
+</node>

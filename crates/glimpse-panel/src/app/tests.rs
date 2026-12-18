@@ -74,21 +74,37 @@ fn bar_wire_retains_empty_surfaces_and_their_configured_indices() {
             monitor: "DP-1".into(),
         },
     ];
-    let state = bars_state(&config, keys.iter());
-    assert_eq!(state.type_().as_str(), "a(uss)");
-    assert_eq!(
-        state.get::<Vec<(u32, String, String)>>().unwrap(),
-        [
-            (1, "DP-2".into(), "left".into()),
-            (1, "DP-1".into(), "left".into())
-        ]
+    let shown = panel::Output {
+        pinned: false,
+        visible: true,
+    };
+    let state = bars_state(
+        &config,
+        [(&keys[0], None), (&keys[1], Some(&shown))].into_iter(),
     );
+    assert_eq!(state.type_().as_str(), "aa{sv}");
+    assert_eq!(state.n_children(), 2);
+    for (index, key) in keys.iter().enumerate() {
+        let row = glib::VariantDict::new(Some(&state.child_value(index)));
+        assert_eq!(row.lookup::<u32>("Index").unwrap(), Some(1));
+        assert_eq!(
+            row.lookup::<String>("Connector").unwrap(),
+            Some(key.monitor.clone())
+        );
+        assert_eq!(
+            row.lookup::<String>("Edge").unwrap().as_deref(),
+            Some("left")
+        );
+        assert_eq!(
+            row.lookup::<bool>("Pinned").unwrap(),
+            (index == 1).then_some(false)
+        );
+        assert_eq!(
+            row.lookup::<bool>("Visible").unwrap(),
+            (index == 1).then_some(true)
+        );
+    }
     let empty = bars_state(&config, std::iter::empty());
-    assert_eq!(empty.type_().as_str(), "a(uss)");
-    assert!(
-        empty
-            .get::<Vec<(u32, String, String)>>()
-            .unwrap()
-            .is_empty()
-    );
+    assert_eq!(empty.type_().as_str(), "aa{sv}");
+    assert_eq!(empty.n_children(), 0);
 }

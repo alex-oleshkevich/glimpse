@@ -1,0 +1,20 @@
+<node>
+  <interface name="me.aresa.Glimpse.Weather1">
+    <method name="WatchPlace">
+      <arg name="kind" type="y" direction="in"/>
+      <arg name="latitude" type="d" direction="in"/>
+      <arg name="longitude" type="d" direction="in"/>
+      <arg name="location" type="s" direction="in"/>
+    </method>
+    <method name="Refresh">
+    </method>
+    <property name="Available" type="b" access="read"/>
+    <property name="Places" type="aa{sv}" access="read">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="invalidates"/>
+    </property>
+    <property name="Reason" type="s" access="read"/>
+    <property name="Stale" type="b" access="read"/>
+    <property name="Units" type="y" access="read"/>
+    <property name="UpdatedAtUsec" type="x" access="read"/>
+  </interface>
+</node>

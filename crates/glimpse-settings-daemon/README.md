@@ -6,7 +6,7 @@ It acquires the name exclusively before starting its services, so a second insta
 acquiring location or writing desktop preferences. SIGTERM and SIGINT stop its services and release the name.
 
 Solar calculation lives in `glimpse-services`; this binary supplies its configured location input
-and exports read-only `Solar`, `Geolocation` and `Mode` properties.
+and publishes each domain’s values and health as read-only properties.
 GeoClue retries, city accuracy, the last fix kept under `state_dir()` and transient client cleanup belong to the
 location service. It reads `config.toml` only, never `panel.toml`; `--config-dir` stacks a directory
 above the user's, file changes and SIGHUP reload it, and a rejected reload keeps the last valid
@@ -22,4 +22,4 @@ the hold's last write remains in force. Holds are not persisted, so a crash can 
 applied. The adapter flushes each write and checks the stored preference before reporting success;
 a failed pin stays degraded until a command or policy change retries it. `appearance.color-scheme`
 selects `desktop` to follow the desktop preference, or local `light` or `dark` for glimpse's own
-surfaces. `Mode` publishes the configured policy by name.
+surfaces. `Policy` publishes the configured policy by name.

@@ -12,15 +12,15 @@ Services with configuration also reread it on their own when a file changes.
 
 | Unit | Service bus name | Restart |
 | --- | --- | --- |
-| `glimpse-panel.service` | `me.aresa.GlimpsePanel.AppletHost` | On failure |
+| `glimpse-panel.service` | `me.aresa.Glimpse.Shell.Panel`, `me.aresa.Glimpse.Shell.AppletHost`, `me.aresa.Glimpse.Clipboard` | On failure |
 | `glimpse-wallpaper.service` | None | On failure |
 | `glimpse-lock.service` | None | Always, no start limit; skipped while the Wayland display socket is missing |
 | `glimpse-notifications.service` | `me.aresa.Glimpse.Notifications`, `org.freedesktop.Notifications` | On failure |
-| `glimpse-agents.service` | `me.aresa.Glimpse.Agents`, `me.aresa.Glimpse.Osd` | On failure |
-| `glimpse-idle.service` | `me.aresa.Glimpse.Idle`, `me.aresa.Glimpse.Idle.Portal`, `org.freedesktop.ScreenSaver` | On failure |
+| `glimpse-agents.service` | `me.aresa.Glimpse.Session.Actions`, `me.aresa.Glimpse.Shell.Osd` | On failure |
+| `glimpse-idle.service` | `me.aresa.Glimpse.Session.Idle`, `me.aresa.Glimpse.Idle.Portal`, `org.freedesktop.ScreenSaver` | On failure |
 | `glimpse-settings-daemon.service` | `me.aresa.Glimpse.Settings` | On failure |
-| `glimpse-compositor-niri.service` | `me.aresa.Glimpse.Compositor` | On failure, except exit 4 (name already owned); requires `NIRI_SOCKET` and a successful probe |
-| `glimpse-compositor-hyprland.service` | `me.aresa.Glimpse.Compositor` | On failure, except exit 4 (name already owned); requires `HYPRLAND_INSTANCE_SIGNATURE` and a successful probe |
+| `glimpse-compositor-niri.service` | `me.aresa.Glimpse.Session.Compositor` | On failure, except exit 4 (name already owned); requires `NIRI_SOCKET` and a successful probe |
+| `glimpse-compositor-hyprland.service` | `me.aresa.Glimpse.Session.Compositor` | On failure, except exit 4 (name already owned); requires `HYPRLAND_INSTANCE_SIGNATURE` and a successful probe |
 | `glimpse-sunset.service` | `me.aresa.Glimpse.NightLight` | On failure, except exit 4 (no gamma control) |
 | `glimpse-weather.service` | `me.aresa.Glimpse.Weather` | On failure |
 | `glimpse-calendar.service` | `me.aresa.Glimpse.Calendar` | On failure |
@@ -63,8 +63,8 @@ glimpsectl applet restart me.aresa.GlimpseTodo
 
 ## Applet host interface
 
-`glimpse-panel` exports `me.aresa.Glimpse.AppletHost1` at `/me/aresa/Glimpse/AppletHost` on the bus
-name `me.aresa.GlimpsePanel.AppletHost`. `glimpsectl applet run` uses it; any program can.
+`glimpse-panel` exports `me.aresa.Glimpse.Shell.AppletHost1` at `/me/aresa/Glimpse/Shell/AppletHost` on the bus
+name `me.aresa.Glimpse.Shell.AppletHost`. `glimpsectl applet run` uses it; any program can.
 
 | Method | Arguments | Returns |
 | --- | --- | --- |

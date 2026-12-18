@@ -17,7 +17,7 @@ fn owned(value: impl Into<Value<'static>>) -> OwnedValue {
     OwnedValue::try_from(value.into()).expect("an owned value")
 }
 
-#[zbus::interface(name = "me.aresa.Glimpse.Compositor1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Compositor1")]
 impl Squatter {
     #[zbus(property)]
     fn name(&self) -> String {
@@ -69,7 +69,7 @@ async fn invalidate(connection: &zbus::Connection, property: &str) {
             "org.freedesktop.DBus.Properties",
             "PropertiesChanged",
             &(
-                "me.aresa.Glimpse.Compositor1",
+                "me.aresa.Glimpse.Session.Compositor1",
                 HashMap::<String, OwnedValue>::new(),
                 vec![property],
             ),
@@ -168,7 +168,7 @@ async fn keyboard_change(owner: &zbus::Connection, name: &str, item: Item) {
             "org.freedesktop.DBus.Properties",
             "PropertiesChanged",
             &(
-                "me.aresa.Glimpse.Compositor1",
+                "me.aresa.Glimpse.Session.Compositor1",
                 HashMap::from([(name.to_owned(), owned(item))]),
                 Vec::<String>::new(),
             ),
@@ -305,7 +305,7 @@ async fn a_delayed_keyboard_consumer_cannot_stall_the_shared_bus() {
             OBJECT_PATH,
             Some("org.freedesktop.DBus.Properties"),
             "GetAll",
-            &("me.aresa.Glimpse.Compositor1",),
+            &("me.aresa.Glimpse.Session.Compositor1",),
         ),
     )
     .await

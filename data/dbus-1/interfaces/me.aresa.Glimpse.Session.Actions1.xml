@@ -1,0 +1,7 @@
+<node>
+  <interface name="me.aresa.Glimpse.Session.Actions1">
+    <method name="RequestAction">
+      <arg name="action" type="s" direction="in"/>
+    </method>
+  </interface>
+</node>

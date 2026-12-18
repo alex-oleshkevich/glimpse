@@ -19,13 +19,11 @@ pub async fn idle_status(connection: &Connection, json: bool) -> Result<()> {
 }
 
 async fn status_snapshot(idle: &Idle1Proxy<'_>, json: bool, compact: bool) -> Result<String> {
-    let inhibitors = within(idle.inhibitors())
+    let snapshot = within(idle.snapshot())
         .await
         .context("cannot read the idle inhibitors")?;
-    let health = within(idle.health())
-        .await
-        .context("cannot read the idle health")?;
-
+    let inhibitors = snapshot.inhibitors;
+    let health = snapshot.health;
     if json {
         let value = serde_json::json!({ "inhibitors": inhibitors, "health": health });
         return Ok(if compact {
@@ -34,9 +32,7 @@ async fn status_snapshot(idle: &Idle1Proxy<'_>, json: bool, compact: bool) -> Re
             serde_json::to_string_pretty(&value)?
         });
     }
-    let expiries = within(idle.hold_expiries())
-        .await
-        .context("cannot read idle inhibitor expiries")?;
+    let expiries = snapshot.hold_expiries;
     let sources = Section::new("Sources")
         .with(
             Table::default()
@@ -71,7 +67,7 @@ pub async fn idle_watch(connection: &Connection, json: bool) -> Result<()> {
         connection,
         glimpse_dbus::idle::GLIMPSE_IDLE_BUS_NAME,
         glimpse_dbus::idle::GLIMPSE_IDLE_OBJECT_PATH,
-        "me.aresa.Glimpse.Idle1",
+        "me.aresa.Glimpse.Session.Idle1",
         |owner| async move {
             let proxy = within(
                 Idle1Proxy::builder(connection)

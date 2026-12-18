@@ -161,7 +161,7 @@ home trash only** — `files/`, `info/`, `expunged/` and `directorysizes`, leavi
 
 **session actions** — logind capabilities and inhibitors on their own subscription, window count from
 the compositor. **Log out, reboot and power-off are admitted on the session bus by
-`me.aresa.Glimpse.Session` and this service never runs them**; suspend, hibernate, and lock still
+`me.aresa.Glimpse.Session.Actions` and this service never runs them**; suspend, hibernate, and lock still
 call logind.
 
 **privacy** — camera, microphone, screen capture and location as one state, reporting rather than

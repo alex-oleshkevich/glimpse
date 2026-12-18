@@ -67,8 +67,9 @@ requires a running unit and asks systemd to restart it, including development un
 **Every call to a provider is bounded, because zbus does not bound one for you** — a peer that owns
 its name and never replies leaves `Proxy::call` awaiting forever, so each request goes through
 `within` on the same `glimpse_dbus::DEADLINE` the panel uses, and a timeout maps to `Exit::Timeout`.
-**A `--watch` subscription starts before its first snapshot and exits 3 when its provider loses
-its owner.** JSON watch output is NDJSON. `weather` has no watch mode.
+**A `--watch` subscription starts before its first read.** A watch pinned to a single provider exits
+3 on owner loss. `panel list --watch` keeps reporting arrivals and removals. JSON watch output is NDJSON.
+`weather` has no watch mode.
 **`exit` maps D-Bus error names to exit codes**, with an unlisted
 name mapping to 1 and 2 reserved for clap; `message` is the display half of the same mapping —
 `zbus::Error::FDO` already exposes its text as `source()`, so a naive print doubles it, and

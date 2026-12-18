@@ -1,6 +1,6 @@
 # glimpse-compositor-niri
 
-The niri provider: serves `me.aresa.Glimpse.Compositor` by implementing `glimpse_compositors::Backend`
+The niri provider: serves `me.aresa.Glimpse.Session.Compositor` by implementing `glimpse_compositors::Backend`
 over niri's IPC socket (`$NIRI_SOCKET`). It reads no glimpse configuration.
 
 ## Rules

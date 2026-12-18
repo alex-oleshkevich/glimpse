@@ -73,8 +73,11 @@ for binary in glimpsectl glimpse-panel glimpse-lock glimpse-wallpaper glimpse-su
     fi
 done
 
-for file in /usr/bin/glimpse-dpms /usr/share/glimpse/config.default.toml /usr/share/glimpse/config.commented.toml /usr/share/glimpse/config.schema.json /usr/share/glimpse/panel.default.toml /usr/share/glimpse/panel.commented.toml /usr/share/glimpse/panel.schema.json /usr/share/glimpse/themes/adwaita/default.jpg /usr/share/glimpse/sdk/templates/ts/index.tsx.jinja /usr/share/glimpse/sdk/skills/glimpse-exec-applet/SKILL.md /usr/share/locale/ru/LC_MESSAGES/glimpse.mo /usr/lib/systemd/user/glimpse-session.target /usr/share/dbus-1/services/me.aresa.Glimpse.Idle.service /usr/share/xdg-desktop-portal/portals/glimpse.portal /etc/geoclue/conf.d/glimpse.conf /etc/pam.d/glimpse-lock /usr/lib/systemd/user/glimpse-settings-daemon.service /usr/share/dbus-1/services/me.aresa.Glimpse.Settings.service; do
+for file in /usr/bin/glimpse-dpms /usr/share/glimpse/config.default.toml /usr/share/glimpse/config.commented.toml /usr/share/glimpse/config.schema.json /usr/share/glimpse/panel.default.toml /usr/share/glimpse/panel.commented.toml /usr/share/glimpse/panel.schema.json /usr/share/glimpse/themes/adwaita/default.jpg /usr/share/glimpse/sdk/templates/ts/index.tsx.jinja /usr/share/glimpse/sdk/skills/glimpse-exec-applet/SKILL.md /usr/share/locale/ru/LC_MESSAGES/glimpse.mo /usr/lib/systemd/user/glimpse-session.target /usr/share/dbus-1/services/me.aresa.Glimpse.Session.Idle.service /usr/share/xdg-desktop-portal/portals/glimpse.portal /etc/geoclue/conf.d/glimpse.conf /etc/pam.d/glimpse-lock /usr/lib/systemd/user/glimpse-settings-daemon.service /usr/share/dbus-1/services/me.aresa.Glimpse.Settings.service; do
     test -e "$file"
+done
+for suffix in Calendar1 Clipboard1 NightLight1 Notifications1 Settings1 Weather1 Session.Actions1 Session.Compositor1 Session.Idle1 Shell.Panel1 Shell.AppletHost1 Shell.Osd1; do
+    test -e "/usr/share/dbus-1/interfaces/me.aresa.Glimpse.$suffix.xml"
 done
 
 case "$distro" in
@@ -94,7 +97,7 @@ case "$distro" in
     opensuse) zypper --non-interactive remove glimpse ;;
 esac
 
-for file in /usr/bin/glimpsectl /usr/bin/glimpse-panel /usr/bin/glimpse-lock /usr/bin/glimpse-dpms /usr/lib/systemd/user/glimpse-session.target /usr/share/dbus-1/services/me.aresa.Glimpse.Idle.service /usr/share/xdg-desktop-portal/portals/glimpse.portal /usr/share/glimpse/config.default.toml /usr/bin/glimpse-settings-daemon /usr/lib/systemd/user/glimpse-settings-daemon.service /usr/share/dbus-1/services/me.aresa.Glimpse.Settings.service; do
+for file in /usr/bin/glimpsectl /usr/bin/glimpse-panel /usr/bin/glimpse-lock /usr/bin/glimpse-dpms /usr/lib/systemd/user/glimpse-session.target /usr/share/dbus-1/services/me.aresa.Glimpse.Session.Idle.service /usr/share/xdg-desktop-portal/portals/glimpse.portal /usr/share/glimpse/config.default.toml /usr/bin/glimpse-settings-daemon /usr/lib/systemd/user/glimpse-settings-daemon.service /usr/share/dbus-1/services/me.aresa.Glimpse.Settings.service; do
     test ! -e "$file"
 done
 cmp /tmp/glimpse-config-before /root/.config/glimpse/config.toml

@@ -73,7 +73,14 @@ pub(super) async fn rows(connection: &Connection) -> Result<Vec<ComponentRow>> {
         owned
             .iter()
             .map(|name| name.as_str())
-            .filter(|name| name.starts_with("me.aresa.Glimpse") && !name.ends_with(".AppletHost"))
+            .filter(|name| {
+                name.starts_with("me.aresa.Glimpse")
+                    && !matches!(
+                        name.strip_prefix("me.aresa.Glimpse.Shell.")
+                            .and_then(|suffix| suffix.split('.').next()),
+                        Some("Panel" | "AppletHost")
+                    )
+            })
             .map(str::to_owned),
     );
     names.extend(super::panel::panel_names(connection).await?);

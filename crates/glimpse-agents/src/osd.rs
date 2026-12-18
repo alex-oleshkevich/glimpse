@@ -27,7 +27,7 @@ impl Server {
     }
 }
 
-#[zbus::interface(name = "me.aresa.Glimpse.Osd1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Shell.Osd1")]
 impl Server {
     async fn show(&self, values: HashMap<String, OwnedValue>) -> fdo::Result<()> {
         let message = parse(values)?;

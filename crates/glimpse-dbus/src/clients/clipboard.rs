@@ -1,15 +1,20 @@
-use serde::{Deserialize, Serialize};
-use zbus::zvariant::Type;
+use zbus::zvariant::{DeserializeDict, SerializeDict, Type};
 
 pub const GLIMPSE_CLIPBOARD_BUS_NAME: &str = "me.aresa.Glimpse.Clipboard";
 pub const GLIMPSE_CLIPBOARD_OBJECT_PATH: &str = "/me/aresa/Glimpse/Clipboard";
 
-#[derive(Debug, Clone, PartialEq, Eq, Type, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Type, SerializeDict, DeserializeDict)]
+#[zvariant(
+    signature = "a{sv}",
+    rename_all = "PascalCase",
+    crate = "zbus::zvariant"
+)]
 pub struct ClipboardItem {
     pub id: u64,
     pub kind: String,
     pub mime: String,
     pub pinned: bool,
+    #[zvariant(rename = "CopiedAtSec")]
     pub copied_at_secs: i64,
     pub size: u64,
     pub preview: String,

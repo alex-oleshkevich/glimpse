@@ -9,7 +9,7 @@ StartLimitIntervalSec=60
 
 [Service]
 Type=dbus
-BusName=me.aresa.Glimpse.Idle
+BusName=me.aresa.Glimpse.Session.Idle
 ExecStart=/usr/bin/glimpse-idle
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure

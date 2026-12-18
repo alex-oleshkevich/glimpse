@@ -1,22 +1,27 @@
 use super::*;
 
-struct OldIdle1;
+struct MissingExpiries;
 
-#[zbus::interface(name = "me.aresa.Glimpse.Idle1")]
-impl OldIdle1 {
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Idle1")]
+impl MissingExpiries {
     #[zbus(property)]
-    fn inhibitors(&self) -> Vec<IdleInhibitorRecord> {
+    fn inhibitors(&self) -> Vec<InhibitorWire> {
         Vec::new()
+    }
+
+    #[zbus(property)]
+    fn health(&self) -> HealthWire {
+        InhibitorsHealth::default().into()
     }
 }
 
 #[tokio::test]
-async fn a_missing_expiry_property_decodes_as_an_empty_map_without_an_error() {
+async fn a_missing_expiry_property_rejects_the_view() {
     let bus = crate::testing::PrivateBus::start();
     let server = bus.connection().await;
     server
         .object_server()
-        .at(GLIMPSE_IDLE_OBJECT_PATH, OldIdle1)
+        .at(GLIMPSE_IDLE_OBJECT_PATH, MissingExpiries)
         .await
         .unwrap();
     crate::own_name(&server, GLIMPSE_IDLE_BUS_NAME)
@@ -24,30 +29,15 @@ async fn a_missing_expiry_property_decodes_as_an_empty_map_without_an_error() {
         .unwrap();
     let client = bus.connection().await;
     let proxy = Idle1Proxy::new(&client).await.unwrap();
-    assert!(
-        cached_or_live_hold_expiries(&proxy)
-            .await
-            .unwrap()
-            .is_empty()
-    );
+    assert!(proxy.snapshot().await.is_err());
 }
 
 #[test]
 fn wire_signatures_match_the_versioned_contract() {
-    assert_eq!(SourceKind::SIGNATURE, "u");
-    assert_eq!(InhibitionTargets::SIGNATURE, "(bbbbbbb)");
-    assert_eq!(IdleInhibitorSource::SIGNATURE, "(uussuuu)");
+    assert_eq!(InhibitorWire::SIGNATURE, "a{sv}");
+    assert_eq!(SourceWire::SIGNATURE, "a{sv}");
     assert_eq!(BTreeMap::<u64, u64>::SIGNATURE, "a{tt}");
-    assert_eq!(
-        IdleInhibitorRecord::SIGNATURE,
-        "(tssss(uussuuu)(bbbbbbb)bt)"
-    );
-    assert_eq!(
-        InhibitorsHealth::SIGNATURE,
-        "((us)(us)(us)(us))",
-        "the wayland slot was appended; the OwnedValue derive pops one field per declared \
-             field in order, so an older client drops the extra and only a removal would panic it"
-    );
+    assert_eq!(HealthWire::SIGNATURE, "a{sv}");
 }
 
 #[test]
@@ -259,60 +249,42 @@ fn every_field_populated_record() -> IdleInhibitorRecord {
 }
 
 #[test]
-fn a_record_round_trips_positionally_over_the_wire() {
-    use zbus::zvariant::Endian;
-    use zbus::zvariant::serialized::Context;
-
-    type SourceWire = (u32, u32, String, String, u32, u32, u32);
-    type TargetsWire = (bool, bool, bool, bool, bool, bool, bool);
-    type RecordWire = (
-        u64,
-        String,
-        String,
-        String,
-        String,
-        SourceWire,
-        TargetsWire,
-        bool,
-        u64,
-    );
-
-    let record = every_field_populated_record();
-
-    let ctxt = Context::new_dbus(Endian::Little, 0);
-    let encoded = zbus::zvariant::to_bytes(ctxt, &record).unwrap();
-    let (wire, _): (RecordWire, _) = encoded.deserialize().unwrap();
-
-    assert_eq!(
-        wire,
-        (
-            record.id,
-            record.who.clone(),
-            record.why.clone(),
-            record.bus_name.clone(),
-            record.process_name.clone(),
-            (
-                record.source.kind as u32,
-                record.source.cookie,
-                record.source.app_id.clone(),
-                record.source.request_handle.clone(),
-                record.source.pid,
-                record.source.uid,
-                record.source.mode as u32,
-            ),
-            (
-                record.targets.idle,
-                record.targets.suspend,
-                record.targets.shutdown,
-                record.targets.lid_switch,
-                record.targets.power_key,
-                record.targets.suspend_key,
-                record.targets.hibernate_key,
-            ),
-            record.can_release,
-            record.added_at_unix,
-        ),
-        "a positional decode must land each value in the slot its field name implies, \
-             which a JSON round trip (matched by key, not position) cannot verify"
-    );
+fn each_source_round_trips_only_its_own_fields() {
+    for source in [
+        IdleInhibitorSource::screen_saver(11),
+        IdleInhibitorSource::portal("/request/1", "org.example.App"),
+        IdleInhibitorSource::login1(555, 4242, Login1Mode::BlockWeak),
+    ] {
+        let record = IdleInhibitorRecord {
+            source,
+            ..every_field_populated_record()
+        };
+        let wire = InhibitorWire::from(record.clone());
+        assert_eq!(
+            wire.targets,
+            ["idle", "shutdown", "power-key", "hibernate-key"]
+        );
+        let fields = Properties::try_from(Value::from(wire.clone())).unwrap();
+        assert_eq!(
+            u64::try_from(&fields["AddedAtSec"]).unwrap(),
+            record.added_at_unix
+        );
+        let source = Properties::try_from(fields["Source"].clone()).unwrap();
+        let key = match record.source.kind {
+            SourceKind::ScreenSaver => "Cookie",
+            SourceKind::Portal => "AppId",
+            SourceKind::Login1 => "Mode",
+        };
+        assert!(source.contains_key(key));
+        assert_eq!(
+            source.contains_key("Pid"),
+            record.source.kind == SourceKind::Login1
+        );
+        assert_eq!(IdleInhibitorRecord::try_from(wire.clone()).unwrap(), record);
+        let mut malformed = wire;
+        malformed.source.cookie = None;
+        malformed.source.app_id = None;
+        malformed.source.mode = None;
+        assert!(IdleInhibitorRecord::try_from(malformed).is_err());
+    }
 }

@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use chrono::{Local, NaiveTime, TimeDelta};
 use glimpse_dbus::notifications::{NotificationRecord, NotificationUrgency};
-use glimpse_dbus::notifications::{Notifications1Proxy, NotificationsView, decode_snapshot};
+use glimpse_dbus::notifications::{Notifications1Proxy, NotificationsView};
 use std::collections::HashMap;
 use zbus::Connection;
 
@@ -210,12 +210,9 @@ async fn read(connection: &Connection) -> Result<NotificationsView> {
 }
 
 async fn read_proxy(proxy: &Notifications1Proxy<'_>) -> Result<NotificationsView> {
-    let snapshot = within(proxy.snapshot())
+    within(proxy.snapshot())
         .await
-        .context("cannot read the notification store")?;
-    decode_snapshot(snapshot)
-        .map_err(anyhow::Error::msg)
-        .context("the notification provider sent a snapshot this build cannot read")
+        .context("cannot read the notification store")
 }
 
 fn dnd(view: &NotificationsView) -> String {

@@ -57,7 +57,7 @@ async fn run(cli: Cli) -> Result<()> {
             NightLightCommand::Resume => commands::sunset_resume(bus()?).await,
             NightLightCommand::Schedule { mode } => commands::sunset_mode(bus()?, mode).await,
             NightLightCommand::Temperature { kelvin, .. } => {
-                commands::sunset_temperature(bus()?, kelvin.unwrap_or(0)).await
+                commands::sunset_temperature(bus()?, kelvin).await
             }
         },
         Command::Idle(IdleCommand::Status { watch: false }) => {
@@ -186,6 +186,7 @@ async fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
         Command::Status => commands::status(bus()?, cli.json).await,
+        Command::Tree => commands::tree::tree(bus()?, cli.json).await,
         Command::Panel(args) => {
             commands::panel(bus()?, &cli.panel_app_id, args.command, cli.json).await
         }

@@ -91,6 +91,9 @@ pub enum Command {
     #[command(about = "Show running glimpse components")]
     Status,
 
+    #[command(about = "Show D-Bus service and interface availability")]
+    Tree,
+
     #[command(about = "Inspect and control the panel")]
     Panel(PanelArgs),
 

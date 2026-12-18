@@ -11,7 +11,7 @@ struct Idle {
     events: mpsc::UnboundedSender<String>,
 }
 
-#[zbus::interface(name = "me.aresa.Glimpse.Idle1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Idle1")]
 impl Idle {
     fn hold(&self, seconds: u32) -> u64 {
         self.events.send(format!("hold:{seconds}")).unwrap();
@@ -23,7 +23,7 @@ impl Idle {
     }
 
     #[zbus(property)]
-    fn inhibitors(&self) -> Vec<IdleInhibitorRecord> {
+    fn inhibitors(&self) -> Vec<InhibitorWire> {
         Vec::new()
     }
 
@@ -33,8 +33,8 @@ impl Idle {
     }
 
     #[zbus(property)]
-    fn health(&self) -> InhibitorsHealth {
-        InhibitorsHealth::default()
+    fn health(&self) -> HealthWire {
+        InhibitorsHealth::default().into()
     }
 }
 

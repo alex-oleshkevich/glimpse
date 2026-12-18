@@ -109,6 +109,9 @@ rustPlatform.buildRustPackage {
       install -Dm644 "$service" "$target"
       substituteInPlace "$target" --replace-fail /usr/bin/glimpse "$out/bin/glimpse"
     done
+    for interface in data/dbus-1/interfaces/*.xml; do
+      install -Dm644 "$interface" "$out/share/dbus-1/interfaces/$(basename "$interface")"
+    done
     for portal in data/portals/*.portal; do
       install -Dm644 "$portal" "$out/share/xdg-desktop-portal/portals/$(basename "$portal")"
     done

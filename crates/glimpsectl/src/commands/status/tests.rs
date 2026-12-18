@@ -24,7 +24,7 @@ impl VersionOnly {
 async fn status_keeps_known_absent_versionless_and_weather_components_visible() {
     let bus = PrivateBus::start();
     let server = bus.connection().await;
-    glimpse_dbus::own_name(&server, "me.aresa.Glimpse.Idle")
+    glimpse_dbus::own_name(&server, "me.aresa.Glimpse.Session.Idle")
         .await
         .expect("the name");
     glimpse_dbus::own_name(&server, "me.aresa.GlimpseLock")
@@ -41,15 +41,16 @@ async fn status_keeps_known_absent_versionless_and_weather_components_visible() 
         .expect("the name");
     for name in [
         "me.aresa.GlimpsePanel",
-        "me.aresa.GlimpsePanel.AppletHost",
-        "me.aresa.GlimpseOrphan.AppletHost",
+        "me.aresa.Glimpse.Shell.Panel",
+        "me.aresa.Glimpse.Shell.AppletHost",
+        "me.aresa.Glimpse.Shell.AppletHost.me.aresa.GlimpseOrphan",
     ] {
         glimpse_dbus::own_name(&server, name).await.unwrap();
     }
     let _panel = serve(&server, "/me/aresa/GlimpsePanel", "4.5", Ok(()))
         .await
         .unwrap();
-    let _idle = serve(&server, "/me/aresa/Glimpse/Idle", "1.2", Ok(()))
+    let _idle = serve(&server, "/me/aresa/Glimpse/Session/Idle", "1.2", Ok(()))
         .await
         .unwrap();
     let _lock = serve(&server, "/me/aresa/GlimpseLock", "2.3", Err("bad".into()))
@@ -66,7 +67,7 @@ async fn status_keeps_known_absent_versionless_and_weather_components_visible() 
     let client = bus.connection().await;
     let rows = rows(&client).await.unwrap();
     let find = |name| rows.iter().find(|row| row.name == name).unwrap();
-    let idle = find("me.aresa.Glimpse.Idle");
+    let idle = find("me.aresa.Glimpse.Session.Idle");
     assert_eq!(
         (idle.version.as_deref(), idle.ok, idle.message.as_deref()),
         (Some("1.2"), Some(true), Some(""))
@@ -88,7 +89,11 @@ async fn status_keeps_known_absent_versionless_and_weather_components_visible() 
         find("me.aresa.GlimpsePanel").version.as_deref(),
         Some("4.5")
     );
-    assert!(!rows.iter().any(|row| row.name.ends_with(".AppletHost")));
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row.name.starts_with("me.aresa.Glimpse.Shell."))
+    );
     assert_eq!(
         find(GLIMPSE_WEATHER_BUS_NAME).version.as_deref(),
         Some("9.9")
@@ -137,7 +142,8 @@ async fn custom_panels_share_discovery_and_resolve_actual_pid_unit_and_state() {
     let server = bus.connection().await;
     for name in [
         "org.example.CustomPanel",
-        "org.example.CustomPanel.AppletHost",
+        "me.aresa.Glimpse.Shell.Panel.org.example.CustomPanel",
+        "me.aresa.Glimpse.Shell.AppletHost.org.example.CustomPanel",
         "org.freedesktop.systemd1",
     ] {
         glimpse_dbus::own_name(&server, name).await.unwrap();
@@ -158,6 +164,11 @@ async fn custom_panels_share_discovery_and_resolve_actual_pid_unit_and_state() {
         .iter()
         .find(|row| row.name == "org.example.CustomPanel")
         .unwrap();
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row.name.starts_with("me.aresa.Glimpse.Shell."))
+    );
     assert_eq!(panel.pid, Some(std::process::id()));
     assert_eq!(panel.unit.as_deref(), Some("custom-panel.service"));
     assert_eq!(panel.state.as_deref(), Some("active"));

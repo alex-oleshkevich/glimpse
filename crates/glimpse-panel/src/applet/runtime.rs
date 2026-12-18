@@ -95,33 +95,36 @@ impl IndicatorStatus {
         }
     }
 
-    fn to_variant(&self) -> glib::Variant {
+    fn to_variant(&self, redact: bool) -> glib::Variant {
         let dict = glib::VariantDict::new(None);
         for (key, value) in [
-            ("icon", &self.icon),
-            ("overlay", &self.overlay),
-            ("dot", &self.dot),
-            ("label", &self.label),
-            ("tooltip", &self.tooltip),
-            ("badge", &self.badge),
-            ("class", &self.class),
+            ("Icon", &self.icon),
+            ("Overlay", &self.overlay),
+            ("Dot", &self.dot),
+            ("Label", &self.label),
+            ("Tooltip", &self.tooltip),
+            ("Badge", &self.badge),
+            ("Class", &self.class),
         ] {
-            if let Some(value) = value {
+            if let Some(value) = value
+                && !(redact && matches!(key, "Label" | "Tooltip"))
+            {
                 dict.insert_value(key, &value.to_variant());
             }
         }
-        dict.insert_value("attention", &self.attention.to_variant());
-        dict.insert_value("notice", &self.notice.to_variant());
+        dict.insert_value("Attention", &self.attention.to_variant());
+        dict.insert_value("Notice", &self.notice.to_variant());
         if let Some(severity) = self.severity {
-            dict.insert_value("severity", &severity.to_variant());
+            dict.insert_value("Severity", &severity.to_variant());
         }
         dict.end()
     }
 }
 
 impl AppletStatus {
-    pub fn to_variant(&self) -> glib::Variant {
+    pub fn to_variant(&self, id: &str) -> glib::Variant {
         let dict = glib::VariantDict::new(None);
+        dict.insert("Id", id);
         let position = match self.slot.position {
             Position::Top => "top",
             Position::Bottom => "bottom",
@@ -133,22 +136,24 @@ impl AppletStatus {
             Zone::Center => "center",
             Zone::End => "right",
         };
-        dict.insert_value("connector", &self.slot.connector.to_variant());
-        dict.insert_value("position", &position.to_variant());
-        dict.insert_value("zone", &zone.to_variant());
-        dict.insert_value("index", &self.slot.index.to_variant());
-        dict.insert_value("name", &self.slot.name.to_variant());
+        dict.insert_value("Connector", &self.slot.connector.to_variant());
+        dict.insert_value("Position", &position.to_variant());
+        dict.insert_value("Zone", &zone.to_variant());
+        dict.insert_value("Index", &self.slot.index.to_variant());
+        dict.insert_value("Name", &self.slot.name.to_variant());
         if let Some(kind) = &self.kind {
-            dict.insert_value("kind", &kind.to_variant());
+            dict.insert_value("Kind", &kind.to_variant());
         }
-        dict.insert_value("alive", &self.alive.to_variant());
-        dict.insert_value("own-view", &self.own_view.to_variant());
-        dict.insert_value("popover", &self.popover.to_variant());
+        dict.insert_value("Alive", &self.alive.to_variant());
+        dict.insert_value("OwnView", &self.own_view.to_variant());
+        dict.insert_value("Popover", &self.popover.to_variant());
         dict.insert_value(
-            "indicators",
+            "Indicators",
             &glib::Variant::array_from_iter_with_type(
                 glib::VariantTy::VARDICT,
-                self.indicators.iter().map(IndicatorStatus::to_variant),
+                self.indicators.iter().map(|indicator| {
+                    indicator.to_variant(self.kind.as_deref() == Some("next-event"))
+                }),
             ),
         );
         dict.end()
@@ -180,6 +185,7 @@ pub struct AppletInit {
     pub catcher: Rc<Catcher>,
     pub slot: SlotInfo,
     pub osd_quiet: Arc<AtomicUsize>,
+    pub control_actions: gio::SimpleActionGroup,
 }
 
 #[derive(Debug)]
@@ -215,6 +221,7 @@ pub struct AppletRuntime {
     kind: Option<String>,
     indicators: Vec<IndicatorStatus>,
     action: gio::SimpleAction,
+    control_actions: gio::SimpleActionGroup,
     published: Option<glib::Variant>,
     osd_quiet: Arc<AtomicUsize>,
     quiet: Option<Quiet>,
@@ -309,6 +316,7 @@ impl Component for AppletRuntime {
             kind: None,
             indicators: Vec::new(),
             action,
+            control_actions: init.control_actions,
             published: None,
             osd_quiet: init.osd_quiet,
             quiet: None,
@@ -316,7 +324,7 @@ impl Component for AppletRuntime {
         model.configure(init.config);
         model.deliver(None);
         model.publish();
-        relm4::main_application().add_action(&model.action);
+        model.control_actions.add_action(&model.action);
 
         ComponentParts { model, widgets: () }
     }
@@ -368,7 +376,7 @@ impl Component for AppletRuntime {
         if self.owns() {
             self.catcher.close();
         }
-        relm4::main_application().remove_action(&self.action.name());
+        self.control_actions.remove_action(&self.action.name());
     }
 }
 
@@ -511,7 +519,7 @@ impl AppletRuntime {
             popover: self.up(),
             indicators: self.indicators.clone(),
         }
-        .to_variant();
+        .to_variant(&self.action.name());
         if self.published.as_ref() == Some(&status) {
             return;
         }
@@ -667,6 +675,7 @@ pub struct AppletHandle {
 }
 
 impl AppletHandle {
+    #[allow(clippy::too_many_arguments)]
     pub fn launch(
         name: String,
         output: Option<String>,
@@ -675,6 +684,7 @@ impl AppletHandle {
         catcher: Rc<Catcher>,
         slot: SlotInfo,
         osd_quiet: Arc<AtomicUsize>,
+        control_actions: gio::SimpleActionGroup,
     ) -> Self {
         let controller = AppletRuntime::builder()
             .launch(AppletInit {
@@ -685,6 +695,7 @@ impl AppletHandle {
                 catcher,
                 slot,
                 osd_quiet,
+                control_actions,
             })
             .detach();
 

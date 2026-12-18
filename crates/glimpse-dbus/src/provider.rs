@@ -1,18 +1,62 @@
+use std::collections::HashMap;
 use std::future::Future;
 use std::marker::PhantomData;
 
 use tokio::sync::watch;
 use tokio_util::task::AbortOnDropHandle;
 use zbus::Connection;
-use zbus::object_server::{Interface, SignalEmitter};
+use zbus::object_server::{Interface, InterfaceRef};
+use zbus::zvariant::Value;
 
 use crate::own_name;
 
+#[derive(Default)]
+pub struct Changes {
+    changed: HashMap<&'static str, Value<'static>>,
+    invalidated: Vec<&'static str>,
+}
+
+impl Changes {
+    pub fn set(&mut self, name: &'static str, value: impl Into<Value<'static>>) {
+        self.changed.insert(name, value.into());
+    }
+
+    pub fn compare<T: Clone + PartialEq + Into<Value<'static>>>(
+        &mut self,
+        name: &'static str,
+        current: &T,
+        next: &T,
+    ) {
+        if current != next {
+            self.set(name, next.clone());
+        }
+    }
+
+    pub fn invalidate(&mut self, name: &'static str) {
+        self.invalidated.push(name);
+    }
+
+    pub async fn emit<I: Interface>(self, interface: &InterfaceRef<I>) -> zbus::Result<()> {
+        if self.changed.is_empty() && self.invalidated.is_empty() {
+            return Ok(());
+        }
+        zbus::fdo::Properties::properties_changed(
+            interface.signal_emitter(),
+            I::name(),
+            self.changed,
+            self.invalidated.into(),
+        )
+        .await
+    }
+}
+
 pub trait Snapshot: Interface {
-    fn emit_snapshot_changed(
-        &self,
-        emitter: &SignalEmitter<'_>,
-    ) -> impl Future<Output = zbus::Result<()>> + Send;
+    fn publish(&mut self) -> Changes;
+}
+
+pub async fn publish<I: Snapshot>(interface: &InterfaceRef<I>) -> zbus::Result<()> {
+    let changes = interface.get_mut().await.publish();
+    changes.emit(interface).await
 }
 
 pub struct Exported<I: Interface> {
@@ -47,8 +91,6 @@ impl<I: Interface> Exported<I> {
         })
     }
 
-    /// Re-emit `snapshot` whenever the service's state or health moves, until either sender is
-    /// dropped. The two receivers are opaque here: this crate never interprets a service's state.
     async fn follow<T, H>(
         connection: Connection,
         path: &'static str,
@@ -72,12 +114,7 @@ impl<I: Interface> Exported<I> {
                     return;
                 }
             };
-            if let Err(error) = interface
-                .get()
-                .await
-                .emit_snapshot_changed(interface.signal_emitter())
-                .await
-            {
+            if let Err(error) = publish(&interface).await {
                 tracing::warn!(%error, path, "provider snapshot change signal failed");
             }
         }

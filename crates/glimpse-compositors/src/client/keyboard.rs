@@ -9,7 +9,7 @@ use zbus::message::{Sequence, Type};
 use super::*;
 use crate::contract::OBJECT_PATH;
 
-const INTERFACE: &str = "me.aresa.Glimpse.Compositor1";
+const INTERFACE: &str = "me.aresa.Glimpse.Session.Compositor1";
 
 pub enum KeyboardUpdate {
     State(Box<CompositorState>),

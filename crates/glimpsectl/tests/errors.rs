@@ -78,7 +78,7 @@ fn provider_unavailability_and_standard_refusals_survive_context() {
         "me.aresa.Glimpse.NightLight1.Error.Unavailable",
         "me.aresa.Glimpse.Weather1.Error.Unavailable",
         "me.aresa.Glimpse.Notifications1.Error.Unavailable",
-        "me.aresa.Glimpse.Idle1.Error.Unavailable",
+        "me.aresa.Glimpse.Session.Idle1.Error.Unavailable",
     ] {
         assert_eq!(
             exit(&method_error(name).context("reading status")),

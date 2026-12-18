@@ -1,0 +1,35 @@
+<node>
+  <interface name="me.aresa.Glimpse.Shell.Panel1">
+    <property name="Bars" type="aa{sv}" access="read">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="invalidates"/>
+    </property>
+    <property name="Applets" type="aa{sv}" access="read">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="invalidates"/>
+    </property>
+    <method name="SetVisibility">
+      <arg name="verb" type="s" direction="in"/>
+      <arg name="output" type="s" direction="in"/>
+      <arg name="edge" type="s" direction="in"/>
+      <arg name="duration_ms" type="u" direction="in"/>
+    </method>
+    <method name="ClosePopovers"/>
+    <method name="Click">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="button" type="u" direction="in"/>
+    </method>
+    <method name="Scroll">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="dx" type="d" direction="in"/>
+      <arg name="dy" type="d" direction="in"/>
+    </method>
+    <method name="Open">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <method name="Close">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <method name="Toggle">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+  </interface>
+</node>

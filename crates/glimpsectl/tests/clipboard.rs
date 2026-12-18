@@ -2,13 +2,22 @@ use glimpse_dbus::clipboard::{
     ClipboardItem, GLIMPSE_CLIPBOARD_BUS_NAME, GLIMPSE_CLIPBOARD_OBJECT_PATH,
 };
 use glimpse_dbus::testing::PrivateBus;
+use std::collections::{BTreeSet, HashMap};
 
 struct Clipboard;
 
 #[zbus::interface(name = "me.aresa.Glimpse.Clipboard1")]
 impl Clipboard {
     fn list(&self) -> Vec<ClipboardItem> {
-        Vec::new()
+        vec![ClipboardItem {
+            id: 7,
+            kind: "text".into(),
+            mime: "text/plain".into(),
+            pinned: true,
+            copied_at_secs: 123,
+            size: 5,
+            preview: "hello".into(),
+        }]
     }
 
     fn get(&self, id: u64) -> zbus::fdo::Result<(String, Vec<u8>)> {
@@ -38,6 +47,33 @@ async fn clipboard_json_preserves_list_arrays_and_represents_exact_bytes() {
     glimpse_dbus::own_name(&server, GLIMPSE_CLIPBOARD_BUS_NAME)
         .await
         .unwrap();
+    let client = bus.connection().await;
+    let message = client
+        .call_method(
+            Some(GLIMPSE_CLIPBOARD_BUS_NAME),
+            GLIMPSE_CLIPBOARD_OBJECT_PATH,
+            Some("me.aresa.Glimpse.Clipboard1"),
+            "List",
+            &(),
+        )
+        .await
+        .unwrap();
+    let rows: Vec<HashMap<String, zbus::zvariant::OwnedValue>> =
+        message.body().deserialize().unwrap();
+    assert_eq!(
+        rows[0].keys().map(String::as_str).collect::<BTreeSet<_>>(),
+        [
+            "CopiedAtSec",
+            "Id",
+            "Kind",
+            "Mime",
+            "Pinned",
+            "Preview",
+            "Size"
+        ]
+        .into_iter()
+        .collect()
+    );
     let run = |args: &[&str]| {
         let mut command = tokio::process::Command::new(env!("CARGO_BIN_EXE_glimpsectl"));
         command
@@ -52,7 +88,15 @@ async fn clipboard_json_preserves_list_arrays_and_represents_exact_bytes() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap(),
-        serde_json::json!([])
+        serde_json::json!([{
+            "id": 7,
+            "kind": "text",
+            "mime": "text/plain",
+            "pinned": true,
+            "copied_at_secs": 123,
+            "size": 5,
+            "preview": "hello"
+        }])
     );
     let output = run(&["clipboard", "get", "7"]).output().await.unwrap();
     assert!(output.status.success(), "{output:?}");

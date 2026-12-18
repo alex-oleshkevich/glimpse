@@ -2,10 +2,9 @@
 
 ## Bars and program launches
 
-The read-only GTK `bars` action carries `a(uss)` entries of config index, connector and edge for
-every mapped bar, including empty ones. The `visibility` action takes `(sssu)` of verb, connector,
-edge and milliseconds and carries `a(ussbb)` state of index, connector, edge, pinned and visible per
-bar; it is enabled, and a state change request is ignored.
+`Panel1.Bars` lists every mapped bar, including empty ones, by config index, connector and edge.
+Presence tracking adds `Pinned` and `Visible` once known. `SetVisibility` takes a verb, connector,
+edge and duration in milliseconds. Panel and applet commands use the instance's private action group.
 
 `popover::launch` starts an argv in a transient user service with no shell, from the panel's
 environment or, when asked, from a clean one built with `env -i`. The service is kept until its
@@ -246,7 +245,7 @@ service event reconcile it. **A command that fails wakes its own applet**, becau
 publishes nothing when a rejected command leaves its state byte-identical — the optimistic flip
 would otherwise stand until something unrelated moved.
 
-**The panel reports audio, brightness and layout changes to `me.aresa.Glimpse.Osd`.** It sends no
+**The panel reports audio, brightness and layout changes to `me.aresa.Glimpse.Shell.Osd`.** It sends no
 volume or brightness level while its own audio or display popover is open, and nothing for a
 per-window layout restore.
 

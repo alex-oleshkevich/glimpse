@@ -21,9 +21,9 @@ mod keyboard;
 pub use keyboard::{KeyboardBarrier, KeyboardUpdate};
 
 #[zbus::proxy(
-    interface = "me.aresa.Glimpse.Compositor1",
-    default_service = "me.aresa.Glimpse.Compositor",
-    default_path = "/me/aresa/Glimpse/Compositor"
+    interface = "me.aresa.Glimpse.Session.Compositor1",
+    default_service = "me.aresa.Glimpse.Session.Compositor",
+    default_path = "/me/aresa/Glimpse/Session/Compositor"
 )]
 pub trait Compositor1 {
     #[zbus(property)]
@@ -123,7 +123,7 @@ impl Snapshots for CompositorState {
         assemble(proxy)
     }
 
-    async fn changes(proxy: &Self::Proxy) -> Changes<Self::Snapshot> {
+    async fn changes(proxy: &Self::Proxy) -> zbus::Result<Changes<Self::Snapshot>> {
         let streams: [BoxStream<'static, zbus::Result<()>>; 7] = [
             refreshed(proxy.receive_outputs_changed().await),
             refreshed(proxy.receive_workspaces_changed().await),
@@ -134,7 +134,7 @@ impl Snapshots for CompositorState {
             refreshed(proxy.receive_session_lock_restore_changed().await),
         ];
         let proxy = proxy.clone();
-        stream::select_all(streams)
+        Ok(stream::select_all(streams)
             .map(move |fetched| {
                 let proxy = proxy.clone();
                 async move {
@@ -143,7 +143,7 @@ impl Snapshots for CompositorState {
                 }
                 .boxed()
             })
-            .boxed()
+            .boxed())
     }
 
     fn decode(raw: Self::Snapshot) -> Result<Self, String> {
@@ -291,7 +291,7 @@ impl ProviderError for Error {
     }
 
     fn named(name: &str, reason: String) -> Option<Self> {
-        match name.strip_prefix("me.aresa.Glimpse.Compositor1.Error.")? {
+        match name.strip_prefix("me.aresa.Glimpse.Session.Compositor1.Error.")? {
             "Unsupported" => Some(Self::Unsupported(reason)),
             "Refused" => Some(Self::Refused(reason)),
             "Unavailable" => Some(Self::Unavailable(reason)),

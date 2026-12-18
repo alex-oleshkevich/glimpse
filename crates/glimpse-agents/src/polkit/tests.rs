@@ -867,7 +867,7 @@ async fn a_duplicate_agent_leaves_the_other_two_running() {
     assert_eq!(agent::probe(&fresh, "1").await, Ok("ok".to_owned()));
     assert_eq!(unregisters.load(Ordering::SeqCst), 1);
 
-    glimpse_dbus::own_name(&agents, "me.aresa.Glimpse.Agents")
+    glimpse_dbus::own_name(&agents, "me.aresa.Glimpse.Session.Actions")
         .await
         .expect("agents name");
     assert_eq!(
@@ -1405,7 +1405,7 @@ struct FakeCompositor {
     focuses: Arc<Mutex<Vec<u64>>>,
 }
 
-#[zbus::interface(name = "me.aresa.Glimpse.Compositor1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Compositor1")]
 impl FakeCompositor {
     #[zbus(property)]
     fn focus(&self) -> HashMap<String, OwnedValue> {
@@ -1662,7 +1662,7 @@ async fn a_background_request_waits_behind_a_notification_until_authenticate() {
     assert_eq!(posted.app, "Authentication");
     assert_eq!(
         posted.desktop_entry.as_deref(),
-        Some("me.aresa.Glimpse.Agents")
+        Some("me.aresa.Glimpse.Session.Actions")
     );
     assert_eq!(
         posted.actions,

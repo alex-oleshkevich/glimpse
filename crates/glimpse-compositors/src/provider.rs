@@ -439,7 +439,7 @@ struct Object<B> {
     keyboard: mpsc::Sender<KeyboardCommand>,
 }
 
-#[zbus::interface(name = "me.aresa.Glimpse.Compositor1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Compositor1")]
 impl<B: Backend> Object<B> {
     #[zbus(property(emits_changed_signal = "const"))]
     fn name(&self) -> String {

@@ -1,0 +1,28 @@
+<node>
+  <interface name="me.aresa.Glimpse.Shell.AppletHost1">
+    <method name="Attach">
+      <arg name="desktop_path" type="s" direction="in"/>
+      <arg name="panel" type="u" direction="in"/>
+      <arg name="output" type="s" direction="in"/>
+      <arg name="zone" type="s" direction="in"/>
+      <arg name="options_json" type="s" direction="in"/>
+      <arg name="env" type="a{ss}" direction="in"/>
+      <arg name="stderr" type="h" direction="in"/>
+      <arg type="s" direction="out"/>
+    </method>
+    <method name="Restart">
+      <arg name="handle" type="s" direction="in"/>
+    </method>
+    <method name="Tree">
+      <arg name="handle" type="s" direction="in"/>
+      <arg type="s" direction="out"/>
+    </method>
+    <method name="Detach">
+      <arg name="handle" type="s" direction="in"/>
+    </method>
+    <method name="SetOptions">
+      <arg name="handle" type="s" direction="in"/>
+      <arg name="options_json" type="s" direction="in"/>
+    </method>
+  </interface>
+</node>

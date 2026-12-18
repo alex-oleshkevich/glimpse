@@ -84,18 +84,16 @@ pub async fn sunset_mode(connection: &Connection, mode: Mode) -> Result<()> {
     Ok(())
 }
 
-pub async fn sunset_temperature(connection: &Connection, kelvin: u32) -> Result<()> {
-    within(
-        proxy::<NightLight1Proxy>(connection)
-            .await?
-            .set_temperature(kelvin),
-    )
-    .await
-    .context(match kelvin {
-        0 => "cannot clear the night light temperature".to_owned(),
-        _ => format!("cannot set the night light to {kelvin} K"),
-    })?;
-    Ok(())
+pub async fn sunset_temperature(connection: &Connection, kelvin: Option<u32>) -> Result<()> {
+    let proxy = proxy::<NightLight1Proxy>(connection).await?;
+    match kelvin {
+        Some(kelvin) => within(proxy.set_temperature(kelvin))
+            .await
+            .with_context(|| format!("cannot set the night light to {kelvin} K")),
+        None => within(proxy.clear_temperature_override())
+            .await
+            .context("cannot clear the night light temperature"),
+    }
 }
 
 pub fn mode(snapshot: &NightLightSnapshot) -> String {

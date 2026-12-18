@@ -3,9 +3,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use glimpse_dbus::idle::{
-    BackendHealth, GLIMPSE_IDLE_BUS_NAME, GLIMPSE_IDLE_OBJECT_PATH, HealthKind,
+    BackendHealth, GLIMPSE_IDLE_BUS_NAME, GLIMPSE_IDLE_OBJECT_PATH, HealthKind, HealthWire,
     IdleInhibitorRecord, IdleInhibitorSource, IdleProvider, IdleProviderState, InhibitionTargets,
-    InhibitorsHealth, Login1Mode,
+    InhibitorWire, InhibitorsHealth, Login1Mode,
 };
 use glimpse_dbus::testing::PrivateBus;
 use tokio::sync::watch;
@@ -62,16 +62,27 @@ fn another_record() -> IdleInhibitorRecord {
     }
 }
 
-#[zbus::interface(name = "me.aresa.Glimpse.Idle1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Idle1")]
 impl TestProvider {
     #[zbus(property)]
-    fn inhibitors(&self) -> Vec<IdleInhibitorRecord> {
-        self.inhibitors.lock().unwrap().clone()
+    fn inhibitors(&self) -> Vec<InhibitorWire> {
+        self.inhibitors
+            .lock()
+            .unwrap()
+            .clone()
+            .into_iter()
+            .map(InhibitorWire::from)
+            .collect()
     }
 
     #[zbus(property)]
-    fn health(&self) -> InhibitorsHealth {
-        self.health.lock().unwrap().clone()
+    fn hold_expiries(&self) -> HashMap<u64, u64> {
+        HashMap::new()
+    }
+
+    #[zbus(property)]
+    fn health(&self) -> HealthWire {
+        self.health.lock().unwrap().clone().into()
     }
 
     fn hold(&self, seconds: u32) -> u64 {
@@ -165,16 +176,16 @@ struct ExpiryProvider {
     expiries: Arc<Mutex<BTreeMap<u64, u64>>>,
 }
 
-#[zbus::interface(name = "me.aresa.Glimpse.Idle1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Idle1")]
 impl ExpiryProvider {
     #[zbus(property)]
-    fn inhibitors(&self) -> Vec<IdleInhibitorRecord> {
-        vec![one_record()]
+    fn inhibitors(&self) -> Vec<InhibitorWire> {
+        vec![one_record().into()]
     }
 
     #[zbus(property)]
-    fn health(&self) -> InhibitorsHealth {
-        ready()
+    fn health(&self) -> HealthWire {
+        ready().into()
     }
 
     #[zbus(property)]
@@ -189,7 +200,7 @@ impl ExpiryProvider {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn client_decodes_and_follows_additive_hold_expiries() {
+async fn client_decodes_and_follows_hold_expiries() {
     let bus = PrivateBus::start();
     let server = bus.connection().await;
     let expiries = Arc::new(Mutex::new(BTreeMap::from([(7, 1_789_386_000)])));
@@ -332,7 +343,7 @@ impl TransientProvider {
         &self,
         interface: &str,
     ) -> zbus::fdo::Result<HashMap<String, zbus::zvariant::OwnedValue>> {
-        assert_eq!(interface, "me.aresa.Glimpse.Idle1");
+        assert_eq!(interface, "me.aresa.Glimpse.Session.Idle1");
         if self
             .attempts
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
@@ -343,16 +354,20 @@ impl TransientProvider {
             ));
         }
         Ok(HashMap::from([
+            ("HoldExpiries".into(), HashMap::<u64, u64>::new().into()),
             (
                 "Inhibitors".to_owned(),
                 zbus::zvariant::OwnedValue::try_from(zbus::zvariant::Value::from(vec![
-                    one_record(),
+                    InhibitorWire::from(one_record()),
                 ]))
                 .unwrap(),
             ),
             (
                 "Health".to_owned(),
-                zbus::zvariant::OwnedValue::try_from(ready()).unwrap(),
+                zbus::zvariant::OwnedValue::try_from(zbus::zvariant::Value::from(
+                    HealthWire::from(ready()),
+                ))
+                .unwrap(),
             ),
         ]))
     }

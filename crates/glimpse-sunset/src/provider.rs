@@ -2,6 +2,7 @@ use glimpse_config::Schedule;
 use glimpse_dbus::night_light::{
     GLIMPSE_NIGHT_LIGHT_BUS_NAME, GLIMPSE_NIGHT_LIGHT_OBJECT_PATH, NightLightSnapshot,
 };
+use glimpse_dbus::provider::Changes;
 use glimpse_dbus::{Exported, Snapshot};
 use glimpse_services::{CommandError, NightLightHandle};
 use zbus::{Connection, DBusError};
@@ -29,22 +30,88 @@ impl From<CommandError> for Error {
 
 pub(crate) struct Provider {
     night_light: NightLightHandle,
+    view: NightLightSnapshot,
 }
 
 impl Snapshot for Provider {
-    async fn emit_snapshot_changed(
-        &self,
-        emitter: &zbus::object_server::SignalEmitter<'_>,
-    ) -> zbus::Result<()> {
-        self.snapshot_changed(emitter).await
+    fn publish(&mut self) -> Changes {
+        let next = snapshot(&self.night_light);
+        let mut changes = Changes::default();
+        changes.compare("Schedule", &self.view.schedule, &next.schedule);
+        changes.compare("Overridden", &self.view.overridden, &next.overridden);
+        changes.compare("Temperature", &self.view.temperature, &next.temperature);
+        changes.compare("Target", &self.view.target, &next.target);
+        changes.compare("Active", &self.view.active, &next.active);
+        changes.compare("Serving", &self.view.serving, &next.serving);
+        changes.compare("Reason", &self.view.reason, &next.reason);
+        changes.compare("Configured", &self.view.configured, &next.configured);
+        changes.compare("Manual", &self.view.manual, &next.manual);
+        changes.compare(
+            "PausedUntilSec",
+            &self.view.paused_until,
+            &next.paused_until,
+        );
+        changes.compare("Pausable", &self.view.pausable, &next.pausable);
+        self.view = next;
+        changes
     }
 }
 
 #[zbus::interface(name = "me.aresa.Glimpse.NightLight1")]
 impl Provider {
     #[zbus(property)]
-    fn snapshot(&self) -> NightLightSnapshot {
-        snapshot(&self.night_light)
+    fn schedule(&self) -> &str {
+        &self.view.schedule
+    }
+
+    #[zbus(property)]
+    fn overridden(&self) -> bool {
+        self.view.overridden
+    }
+
+    #[zbus(property)]
+    fn temperature(&self) -> u32 {
+        self.view.temperature
+    }
+
+    #[zbus(property)]
+    fn target(&self) -> u32 {
+        self.view.target
+    }
+
+    #[zbus(property)]
+    fn active(&self) -> bool {
+        self.view.active
+    }
+
+    #[zbus(property)]
+    fn serving(&self) -> bool {
+        self.view.serving
+    }
+
+    #[zbus(property)]
+    fn reason(&self) -> &str {
+        &self.view.reason
+    }
+
+    #[zbus(property)]
+    fn configured(&self) -> &str {
+        &self.view.configured
+    }
+
+    #[zbus(property)]
+    fn manual(&self) -> bool {
+        self.view.manual
+    }
+
+    #[zbus(property)]
+    fn paused_until_sec(&self) -> i64 {
+        self.view.paused_until
+    }
+
+    #[zbus(property)]
+    fn pausable(&self) -> bool {
+        self.view.pausable
     }
 
     async fn pause(&self) -> Result<(), Error> {
@@ -64,7 +131,14 @@ impl Provider {
 
     async fn set_temperature(&self, kelvin: u32) -> Result<(), Error> {
         self.night_light
-            .set_temperature(if kelvin == 0 { None } else { Some(kelvin) })
+            .set_temperature(Some(kelvin))
+            .await
+            .map_err(Error::from)
+    }
+
+    async fn clear_temperature_override(&self) -> Result<(), Error> {
+        self.night_light
+            .set_temperature(None)
             .await
             .map_err(Error::from)
     }
@@ -81,15 +155,18 @@ pub(crate) async fn start(
     connection: Connection,
     night_light: NightLightHandle,
 ) -> zbus::Result<Runtime> {
+    let state = night_light.subscribe();
+    let health = night_light.health();
     Exported::serve(
         connection,
         GLIMPSE_NIGHT_LIGHT_BUS_NAME,
         GLIMPSE_NIGHT_LIGHT_OBJECT_PATH,
         Provider {
-            night_light: night_light.clone(),
+            view: snapshot(&night_light),
+            night_light,
         },
-        night_light.subscribe(),
-        night_light.health(),
+        state,
+        health,
     )
     .await
 }

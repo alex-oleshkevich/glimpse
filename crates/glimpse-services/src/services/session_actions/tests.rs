@@ -159,7 +159,7 @@ fn admission_errors_keep_the_agents_refusal() {
 
 struct Recording(Arc<Mutex<Vec<String>>>);
 
-#[zbus::interface(name = "me.aresa.Glimpse.Session")]
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Actions1")]
 impl Recording {
     async fn request_action(&self, action: &str) {
         self.0.lock().expect("calls").push(action.to_owned());
@@ -168,7 +168,7 @@ impl Recording {
 
 struct Refusing(Arc<Mutex<Vec<String>>>);
 
-#[zbus::interface(name = "me.aresa.Glimpse.Session")]
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Actions1")]
 impl Refusing {
     async fn request_action(&self, action: &str) -> zbus::fdo::Result<()> {
         self.0.lock().expect("calls").push(action.to_owned());
@@ -216,7 +216,7 @@ fn method_error(name: &str, detail: &str) -> zbus::Error {
     zbus::Error::MethodError(
         zbus::names::OwnedErrorName::try_from(name.to_owned()).expect("error name"),
         Some(detail.to_owned()),
-        zbus::message::Message::method_call("/me/aresa/Glimpse/Session", "RequestAction")
+        zbus::message::Message::method_call("/me/aresa/Glimpse/Session/Actions", "RequestAction")
             .expect("call")
             .build(&())
             .expect("message"),

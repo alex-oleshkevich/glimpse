@@ -635,6 +635,56 @@ fn screenshot_binary_desktop_entry_and_service_reach_every_package() {
 }
 
 #[test]
+fn dbus_introspection_interfaces_ship_and_uninstall_everywhere() {
+    let root = workspace_root();
+    let manifest = manifest(&root);
+    for kind in ["deb", "generate-rpm"] {
+        assert!(
+            assets(&manifest, kind).iter().any(|(source, destination)| {
+                source.ends_with("data/dbus-1/interfaces/*.xml")
+                    && destination.ends_with("dbus-1/interfaces/")
+            }),
+            "{kind} omits D-Bus interfaces"
+        );
+    }
+    for script in [
+        "scripts/install.sh",
+        "scripts/package-binary.sh",
+        "nix/package.nix",
+    ] {
+        let body = fs::read_to_string(root.join(script)).expect(script);
+        assert!(body.contains("data/dbus-1/interfaces/*.xml"), "{script}");
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    let interface_dir = dir.path().join("usr/share/dbus-1/interfaces");
+    fs::create_dir_all(&interface_dir).unwrap();
+    let mut installed = Vec::new();
+    for file in fs::read_dir(root.join("data/dbus-1/interfaces")).unwrap() {
+        let file = file.unwrap();
+        let path = interface_dir.join(file.file_name());
+        fs::copy(file.path(), &path).unwrap();
+        installed.push(path);
+    }
+    assert_eq!(installed.len(), 12);
+    let unrelated = interface_dir.join("me.aresa.Glimpse.Other1.xml");
+    fs::write(&unrelated, "fixture").unwrap();
+    let output = std::process::Command::new("bash")
+        .arg(root.join("scripts/uninstall.sh"))
+        .env("DESTDIR", dir.path())
+        .env("PREFIX", "/usr")
+        .env("GLIMPSE_BINARIES", "glimpsectl")
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(unrelated.is_file(), "uninstall preserves other interfaces");
+    for path in installed {
+        assert!(!path.exists(), "uninstall leaves {}", path.display());
+    }
+}
+
+#[test]
 fn native_packages_ship_the_six_config_references() {
     let root = workspace_root();
     let files: Vec<String> = ["config", "panel"]

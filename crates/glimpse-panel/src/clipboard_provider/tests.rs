@@ -13,6 +13,7 @@ fn an_id_the_history_does_not_hold_is_no_such_entry() {
     );
     let provider = Provider { clipboard };
 
+    glimpse_dbus::testing::check_server(&provider);
     assert!(provider.list().is_empty());
     assert!(matches!(provider.get(42), Err(Error::NoSuchEntry(_))));
 }

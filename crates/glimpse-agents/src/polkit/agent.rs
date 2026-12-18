@@ -25,7 +25,7 @@ pub const PATH: &str = "/org/freedesktop/PolicyKit1/AuthenticationAgent";
 
 const AUTHENTICATE: &str = "authenticate";
 const FOCUS: &str = "focus";
-const AGENTS_NAME: &str = "me.aresa.Glimpse.Agents";
+const AGENTS_NAME: &str = "me.aresa.Glimpse.Session.Actions";
 const ALREADY_EXISTS: &str = "org.freedesktop.PolicyKit1.Error.Failed";
 
 #[derive(Debug, zbus::DBusError)]

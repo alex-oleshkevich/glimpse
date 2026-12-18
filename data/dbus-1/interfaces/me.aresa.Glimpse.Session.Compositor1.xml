@@ -1,0 +1,56 @@
+<node>
+  <interface name="me.aresa.Glimpse.Session.Compositor1">
+    <method name="FocusWorkspace">
+      <arg name="id" type="t" direction="in"/>
+    </method>
+    <method name="StepWorkspace">
+      <arg name="forward" type="b" direction="in"/>
+    </method>
+    <method name="RenameWorkspace">
+      <arg name="id" type="t" direction="in"/>
+      <arg name="name" type="s" direction="in"/>
+    </method>
+    <method name="FocusWindow">
+      <arg name="id" type="t" direction="in"/>
+    </method>
+    <method name="StepWindow">
+      <arg name="forward" type="b" direction="in"/>
+    </method>
+    <method name="SwitchKeyboardLayout">
+      <arg name="index" type="u" direction="in"/>
+    </method>
+    <method name="StepKeyboardLayout">
+      <arg name="forward" type="b" direction="in"/>
+      <arg type="u" direction="out"/>
+    </method>
+    <method name="SetOutputEnabled">
+      <arg name="connector" type="s" direction="in"/>
+      <arg name="enabled" type="b" direction="in"/>
+    </method>
+    <method name="PowerOffMonitors">
+    </method>
+    <method name="StopScreencast">
+      <arg name="session" type="t" direction="in"/>
+    </method>
+    <method name="ScreenshotWindow">
+      <arg name="id" type="t" direction="in"/>
+      <arg name="path" type="s" direction="in"/>
+    </method>
+    <method name="WindowGeometries">
+      <arg type="a{ta{sv}}" direction="out"/>
+    </method>
+    <property name="Capabilities" type="as" access="read">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+    </property>
+    <property name="Casts" type="aa{sv}" access="read"/>
+    <property name="Focus" type="a{sv}" access="read"/>
+    <property name="Keyboard" type="a{sv}" access="read"/>
+    <property name="Name" type="s" access="read">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+    </property>
+    <property name="Outputs" type="aa{sv}" access="read"/>
+    <property name="SessionLockRestore" type="b" access="read"/>
+    <property name="Windows" type="aa{sv}" access="read"/>
+    <property name="Workspaces" type="aa{sv}" access="read"/>
+  </interface>
+</node>
