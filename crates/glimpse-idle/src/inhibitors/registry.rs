@@ -21,7 +21,7 @@ pub struct Registry {
 
 impl Registry {
     pub const MAX_INHIBITORS_PER_BUS: usize = 32;
-    pub const MAX_INHIBITORS_TOTAL: usize = 128;
+    pub const MAX_INHIBITORS_TOTAL: usize = glimpse_dbus::idle::MAX_INHIBITORS_TOTAL;
 
     pub fn mint_id(&mut self) -> u64 {
         loop {

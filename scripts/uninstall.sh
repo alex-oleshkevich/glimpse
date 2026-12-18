@@ -9,7 +9,7 @@ done
 
 rm -f "$unitdir"/glimpse*.service
 rm -f "$unitdir"/glimpse*.target
-rm -f "$dbusdir/org.freedesktop.Notifications.service" "$dbusdir/me.aresa.Glimpse.Notifications.service" "$dbusdir/me.aresa.Glimpse.Weather.service" "$dbusdir/me.aresa.Glimpse.Calendar.service" "$dbusdir/me.aresa.Glimpse.Settings.service" "$dbusdir/me.aresa.Glimpse.Session.Idle.service" "$dbusdir/me.aresa.Glimpse.Idle.Portal.service" "$dbusdir/me.aresa.Glimpse.Shot.service" "$dbusdir/me.aresa.Glimpse.Shot.Portal.service" "$dbusdir/me.aresa.Glimpse.Wallpaper.Portal.service" "$dbusdir/org.freedesktop.ScreenSaver.service" "$dbusdir/me.aresa.Glimpse.Session.Actions.service"
+rm -f "$dbusdir/org.freedesktop.Notifications.service" "$dbusdir/me.aresa.Glimpse.Notifications.service" "$dbusdir/me.aresa.Glimpse.Weather.service" "$dbusdir/me.aresa.Glimpse.Calendar.service" "$dbusdir/me.aresa.Glimpse.Settings.service" "$dbusdir/me.aresa.Glimpse.Idle.service" "$dbusdir/me.aresa.Glimpse.Agents.service" "$dbusdir/me.aresa.Glimpse.Session.Idle.service" "$dbusdir/me.aresa.Glimpse.Idle.Portal.service" "$dbusdir/me.aresa.Glimpse.Shot.service" "$dbusdir/me.aresa.Glimpse.Shot.Portal.service" "$dbusdir/me.aresa.Glimpse.Wallpaper.Portal.service" "$dbusdir/org.freedesktop.ScreenSaver.service" "$dbusdir/me.aresa.Glimpse.Session.Actions.service"
 interfacedir="$destdir$prefix/share/dbus-1/interfaces"
 for interface in Calendar1 Clipboard1 NightLight1 Notifications1 Settings1 Weather1 Session.Actions1 Session.Compositor1 Session.Idle1 Shell.Panel1 Shell.AppletHost1 Shell.Osd1; do
     rm -f "$interfacedir/me.aresa.Glimpse.$interface.xml"

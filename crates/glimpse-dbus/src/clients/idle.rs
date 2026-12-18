@@ -13,7 +13,7 @@ use super::follower::{
 pub const GLIMPSE_IDLE_BUS_NAME: &str = "me.aresa.Glimpse.Session.Idle";
 pub const GLIMPSE_IDLE_OBJECT_PATH: &str = "/me/aresa/Glimpse/Session/Idle";
 
-const MOST_INHIBITORS: usize = 64;
+pub const MAX_INHIBITORS_TOTAL: usize = 128;
 const IDENTIFIER: usize = 120;
 const HANDLE: usize = 255;
 
@@ -547,7 +547,7 @@ impl PropertyProvider for IdleProviderState {
         let inhibitors = wire
             .inhibitors
             .into_iter()
-            .take(MOST_INHIBITORS)
+            .take(MAX_INHIBITORS_TOTAL)
             .map(IdleInhibitorRecord::try_from)
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {

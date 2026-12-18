@@ -170,12 +170,27 @@ struct Idle(Arc<AtomicU32>);
 impl Idle {
     #[zbus(property)]
     fn hold_expiries(&self) -> std::collections::HashMap<u64, u64> {
-        std::collections::HashMap::new()
+        HashMap::from([(128, 1_700_000_000)])
     }
 
     #[zbus(property)]
     fn inhibitors(&self) -> Vec<InhibitorWire> {
-        Vec::new()
+        (1..=129)
+            .map(|id| {
+                IdleInhibitorRecord {
+                    id,
+                    who: format!("holder-{id}"),
+                    why: "watching a video".into(),
+                    bus_name: ":1.42".into(),
+                    process_name: "player".into(),
+                    source: IdleInhibitorSource::login1(42, 1000, Login1Mode::Block),
+                    targets: InhibitionTargets::manual_hold(),
+                    can_release: true,
+                    added_at_unix: 1_699_999_900,
+                }
+                .into()
+            })
+            .collect()
     }
 
     #[zbus(property)]
@@ -289,6 +304,26 @@ async fn watches_subscribe_before_initial_read_follow_real_property_signals_and_
             _ => unreachable!(),
         }
         glimpse_dbus::own_name(&server, name).await.unwrap();
+        if command[0] == "idle" {
+            let output = tokio::time::timeout(
+                Duration::from_secs(8),
+                tokio::process::Command::new(env!("CARGO_BIN_EXE_glimpsectl"))
+                    .args(command)
+                    .env("DBUS_SESSION_BUS_ADDRESS", bus.address())
+                    .env("TZ", "UTC")
+                    .kill_on_drop(true)
+                    .output(),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+            assert!(output.status.success());
+            assert!(
+                String::from_utf8_lossy(&output.stdout)
+                    .lines()
+                    .any(|row| row.contains("holder-128") && row.contains("2023-11-14 22:13:20"))
+            );
+        }
         let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_glimpsectl"))
             .args(command)
             .args(["--watch", "--json"])
@@ -306,6 +341,13 @@ async fn watches_subscribe_before_initial_read_follow_real_property_signals_and_
         }
         let changed = line(&mut lines).await;
         assert_ne!(initial, changed, "{command:?} never re-read its property");
+        if command[0] == "idle" {
+            for snapshot in [initial, changed] {
+                let inhibitors = snapshot["inhibitors"].as_array().unwrap();
+                assert_eq!(inhibitors.len(), 128);
+                assert_eq!(inhibitors[127]["id"], 128);
+            }
+        }
         server.release_name(name).await.unwrap();
         assert_eq!(
             tokio::time::timeout(Duration::from_secs(8), child.wait())

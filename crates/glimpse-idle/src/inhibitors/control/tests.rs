@@ -19,6 +19,11 @@ async fn start_server(
     FakeLogin1,
 ) {
     let (login1_conn, fake_login1) = start_fake_login1(bus).await;
+    let (server, registry) = export_server(bus).await;
+    (login1_conn, server, registry, fake_login1)
+}
+
+async fn export_server(bus: &PrivateBus) -> (Exported<Idle1Server>, Arc<SharedRegistry>) {
     let app = bus.connection().await;
     let (registry, _any_idle_target, generation) = SharedRegistry::new();
     let login1 = Login1ManagerProxy::new(&app).await.unwrap();
@@ -33,7 +38,7 @@ async fn start_server(
     )
     .await
     .unwrap();
-    (login1_conn, server, registry, fake_login1)
+    (server, registry)
 }
 
 async fn start_server_with_paused_login1(
@@ -258,6 +263,41 @@ async fn hold_over_capacity_is_refused_without_taking_a_logind_fd() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pending_hold_allows_snapshots_and_releases() {
+    let bus = PrivateBus::start();
+    let (_login1, _fake, started, resume) = start_paused_fake_login1(&bus).await;
+    let (_server, _registry) = export_server(&bus).await;
+    let client = bus.connection().await;
+    let proxy = Idle1Proxy::new(&client).await.unwrap();
+
+    resume.notify_one();
+    let first = proxy.hold(0).await.unwrap();
+    started.notified().await;
+
+    let mut changes = glimpse_dbus::changes(proxy.inner()).await.unwrap();
+    let hold = proxy.hold(60);
+    let check = async {
+        started.notified().await;
+        loop {
+            let state = proxy.snapshot().await.unwrap();
+            if state.inhibitors.len() == 2 {
+                let pending = state.inhibitors.iter().find(|r| r.id != first).unwrap();
+                assert!(state.hold_expiries.contains_key(&pending.id));
+                break;
+            }
+            futures_util::StreamExt::next(&mut changes).await.unwrap();
+        }
+        proxy.release(first).await.unwrap();
+        resume.notify_one();
+    };
+    let (result, ()) =
+        tokio::time::timeout(Duration::from_secs(3), async { tokio::join!(hold, check) })
+            .await
+            .expect("GetAll and Release must complete while logind is paused");
+    assert_ne!(result.unwrap(), first);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn hold_from_a_client_that_exits_mid_call_leaves_nothing() {
     let bus = PrivateBus::start();
     let (_login1_conn, app, registry, fake_login1, started, release) =
@@ -425,7 +465,7 @@ async fn hold_without_login1_returns_not_supported() {
 async fn health_reports_every_backend_from_the_one_shared_value() {
     let (registry, _any_idle_target, _generation) = SharedRegistry::new();
     let health = Health::new().0;
-    let mut server = Idle1Server::new(registry.clone(), None, &health).await;
+    let server = Idle1Server::new(registry.clone(), None, &health).await;
 
     let initial = InhibitorsHealth::try_from(server.health()).unwrap();
     for kind in [
@@ -442,7 +482,7 @@ async fn health_reports_every_backend_from_the_one_shared_value() {
     health.degraded(Backend::Login1, "cannot reach org.freedesktop.login1");
     health.degraded(Backend::Wayland, "no ext-idle-notify-v1");
 
-    server.publish(sample(&registry, &health).await);
+    publish(&server.view, sample(&registry, &health).await);
     let reported = InhibitorsHealth::try_from(server.health()).unwrap();
     assert_eq!(reported.screen_saver.message, "Bus name already owned");
     assert_eq!(reported.portal.message, "Bus name already owned");

@@ -18,6 +18,7 @@ done
 for f in data/dbus-1/services/*.service; do
     [[ -e "$f" ]] && install -Dm644 "$f" "$dbusdir/$(basename "$f")"
 done
+rm -f "$dbusdir/me.aresa.Glimpse.Agents.service" "$dbusdir/me.aresa.Glimpse.Idle.service"
 for f in data/dbus-1/interfaces/*.xml; do
     [[ -e "$f" ]] && install -Dm644 "$f" "$destdir$prefix/share/dbus-1/interfaces/$(basename "$f")"
 done
