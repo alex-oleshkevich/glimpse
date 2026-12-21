@@ -80,6 +80,24 @@ fn test_config() -> Idle {
 async fn settle() {
     tokio::time::sleep(Duration::from_millis(25)).await;
 }
+
+async fn idle_during_hold(handle: &Handle, ids: &[usize]) {
+    handle.send(Event::RegistryChanged(true)).await;
+    settle().await;
+    for &id in ids {
+        handle.send(Event::ListenerIdle { generation: 0, id }).await;
+    }
+    settle().await;
+}
+
+async fn advance(seconds: u64) {
+    tokio::time::advance(Duration::from_secs(seconds)).await;
+    settle().await;
+}
+
+fn recorded(commands: &Recorded) -> Vec<String> {
+    commands.0.lock().unwrap().clone()
+}
 #[tokio::test(start_paused = true)]
 async fn battery_change_reresolves_listeners_from_battery_profile() {
     let (actor, handle) = Actor::new(
@@ -325,7 +343,7 @@ async fn respecting_listener_does_not_fire_while_an_idle_target_inhibitor_exists
     let _ = task.await;
 }
 #[tokio::test(start_paused = true)]
-async fn releasing_the_last_idle_target_fires_a_suppressed_listener_immediately() {
+async fn releasing_the_last_idle_target_restarts_a_suppressed_listener_timeout() {
     let commands = Recorded::default();
     let (actor, handle) = Actor::new(
         test_config(),
@@ -337,8 +355,163 @@ async fn releasing_the_last_idle_target_fires_a_suppressed_listener_immediately(
     let cancel = CancellationToken::new();
     let task = tokio::spawn(actor.run(cancel.clone()));
 
-    handle.send(Event::RegistryChanged(true)).await;
+    idle_during_hold(&handle, &[0]).await;
+    handle.send(Event::RegistryChanged(false)).await;
     settle().await;
+    assert!(
+        recorded(&commands).is_empty(),
+        "release must not fire at once"
+    );
+
+    advance(9).await;
+    assert!(recorded(&commands).is_empty());
+
+    advance(1).await;
+    assert_eq!(recorded(&commands), vec!["ac-idle".to_string()]);
+
+    advance(100).await;
+    assert_eq!(recorded(&commands), vec!["ac-idle".to_string()]);
+
+    cancel.cancel();
+    let _ = task.await;
+}
+#[tokio::test(start_paused = true)]
+async fn activity_after_release_cancels_the_restarted_timeout() {
+    let commands = Recorded::default();
+    let (actor, handle) = Actor::new(
+        test_config(),
+        false,
+        Arc::new(RecordingRunner {
+            commands: commands.clone(),
+        }),
+    );
+    let cancel = CancellationToken::new();
+    let task = tokio::spawn(actor.run(cancel.clone()));
+
+    idle_during_hold(&handle, &[0]).await;
+    handle.send(Event::RegistryChanged(false)).await;
+    settle().await;
+    advance(5).await;
+
+    handle
+        .send(Event::ListenerResume {
+            generation: 0,
+            id: 0,
+        })
+        .await;
+    advance(100).await;
+
+    assert!(
+        recorded(&commands).is_empty(),
+        "neither on_idle nor on_resume runs for a listener that never fired"
+    );
+
+    cancel.cancel();
+    let _ = task.await;
+}
+#[tokio::test(start_paused = true)]
+async fn a_new_hold_stops_a_restarted_timeout_and_the_next_release_starts_it_again() {
+    let commands = Recorded::default();
+    let (actor, handle) = Actor::new(
+        test_config(),
+        false,
+        Arc::new(RecordingRunner {
+            commands: commands.clone(),
+        }),
+    );
+    let cancel = CancellationToken::new();
+    let task = tokio::spawn(actor.run(cancel.clone()));
+
+    idle_during_hold(&handle, &[0]).await;
+    handle.send(Event::RegistryChanged(false)).await;
+    settle().await;
+    advance(5).await;
+
+    handle.send(Event::RegistryChanged(true)).await;
+    advance(100).await;
+    assert!(recorded(&commands).is_empty(), "a hold stops the countdown");
+
+    handle.send(Event::RegistryChanged(false)).await;
+    settle().await;
+    advance(9).await;
+    assert!(
+        recorded(&commands).is_empty(),
+        "the second release starts a full timeout, not the remainder"
+    );
+
+    advance(1).await;
+    assert_eq!(recorded(&commands), vec!["ac-idle".to_string()]);
+
+    cancel.cancel();
+    let _ = task.await;
+}
+#[tokio::test(start_paused = true)]
+async fn releasing_a_hold_between_lock_and_suspend_restarts_both_timeouts() {
+    let commands = Recorded::default();
+    let (actor, handle) = Actor::new(
+        Idle::default(),
+        false,
+        Arc::new(RecordingRunner {
+            commands: commands.clone(),
+        }),
+    );
+    let cancel = CancellationToken::new();
+    let task = tokio::spawn(actor.run(cancel.clone()));
+
+    idle_during_hold(&handle, &[0, 1]).await;
+    handle.send(Event::RegistryChanged(false)).await;
+    settle().await;
+
+    advance(60).await;
+    handle
+        .send(Event::ListenerIdle {
+            generation: 0,
+            id: 2,
+        })
+        .await;
+    settle().await;
+    advance(839).await;
+    assert!(recorded(&commands).is_empty());
+    advance(1).await;
+    assert_eq!(recorded(&commands), ["glimpse-dpms off"]);
+    advance(900).await;
+    assert_eq!(
+        recorded(&commands),
+        ["glimpse-dpms off", "loginctl lock-session"]
+    );
+    advance(1799).await;
+    assert_eq!(recorded(&commands).len(), 2);
+    advance(1).await;
+    assert_eq!(
+        recorded(&commands),
+        [
+            "glimpse-dpms off",
+            "loginctl lock-session",
+            "systemctl suspend"
+        ]
+    );
+
+    cancel.cancel();
+    let _ = task.await;
+}
+#[tokio::test(start_paused = true)]
+async fn release_without_an_idle_event_waits_for_the_compositor() {
+    let commands = Recorded::default();
+    let (actor, handle) = Actor::new(
+        test_config(),
+        false,
+        Arc::new(RecordingRunner {
+            commands: commands.clone(),
+        }),
+    );
+    let cancel = CancellationToken::new();
+    let task = tokio::spawn(actor.run(cancel.clone()));
+
+    idle_during_hold(&handle, &[]).await;
+    handle.send(Event::RegistryChanged(false)).await;
+    settle().await;
+    advance(15).await;
+    assert!(recorded(&commands).is_empty());
     handle
         .send(Event::ListenerIdle {
             generation: 0,
@@ -346,11 +519,62 @@ async fn releasing_the_last_idle_target_fires_a_suppressed_listener_immediately(
         })
         .await;
     settle().await;
+    assert_eq!(recorded(&commands), ["ac-idle"]);
 
+    cancel.cancel();
+    let _ = task.await;
+}
+#[tokio::test(start_paused = true)]
+async fn a_policy_change_drops_restarted_timeouts() {
+    let commands = Recorded::default();
+    let (actor, handle) = Actor::new(
+        test_config(),
+        false,
+        Arc::new(RecordingRunner {
+            commands: commands.clone(),
+        }),
+    );
+    let cancel = CancellationToken::new();
+    let task = tokio::spawn(actor.run(cancel.clone()));
+
+    idle_during_hold(&handle, &[0]).await;
     handle.send(Event::RegistryChanged(false)).await;
     settle().await;
 
-    assert_eq!(*commands.0.lock().unwrap(), vec!["ac-idle".to_string()]);
+    handle.send(Event::OnBattery(true)).await;
+    settle().await;
+    assert_eq!(handle.snapshot().generation, 1);
+    advance(100).await;
+
+    assert!(
+        recorded(&commands).is_empty(),
+        "an old policy's countdown must not fire the new policy's same-index listener"
+    );
+
+    cancel.cancel();
+    let _ = task.await;
+}
+#[tokio::test(start_paused = true)]
+async fn a_backend_reset_drops_restarted_timeouts() {
+    let commands = Recorded::default();
+    let (actor, handle) = Actor::new(
+        test_config(),
+        false,
+        Arc::new(RecordingRunner {
+            commands: commands.clone(),
+        }),
+    );
+    let cancel = CancellationToken::new();
+    let task = tokio::spawn(actor.run(cancel.clone()));
+
+    idle_during_hold(&handle, &[0]).await;
+    handle.send(Event::RegistryChanged(false)).await;
+    settle().await;
+
+    handle.send(Event::BackendReset).await;
+    advance(100).await;
+
+    assert!(recorded(&commands).is_empty());
 
     cancel.cancel();
     let _ = task.await;

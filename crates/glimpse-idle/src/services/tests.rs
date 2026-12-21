@@ -95,11 +95,18 @@ async fn watch_registry_forwards_shared_registry_changes_into_the_actor() {
         .mutate(|registry| registry.release_record(id))
         .await;
     settle().await;
+    assert!(
+        runner.0.lock().unwrap().is_empty(),
+        "releasing the last hold restarts the timeout instead of firing at once"
+    );
+
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    settle().await;
     assert_eq!(
         *runner.0.lock().unwrap(),
         vec!["idle".to_string()],
         "releasing the last idle-targeting record must reach the actor through \
-             watch_registry and fire the suppressed listener"
+             watch_registry and fire the suppressed listener one timeout later"
     );
 
     registry_cancel.cancel();
