@@ -4,10 +4,10 @@ The one process that answers system prompts for the session: the polkit authenti
 NetworkManager secret agent and the BlueZ pairing agent, all drawing into one dialog, and the
 on-screen display.
 
-**The session interface is exported before the bus name is owned.** `me.aresa.Glimpse.Agents` is
+**The session interface is exported before the bus name is owned.** `me.aresa.Glimpse.Session.Actions` is
 requested with `DoNotQueue` before agents register or windows exist. The system-bus agents start
 before GTK; requests wait on the app channel during startup. A second instance cannot take the name.
-`me.aresa.Glimpse.Session.RequestAction` accepts only `reboot`, `power-off` and `log-out` and
+`me.aresa.Glimpse.Session.Actions1.RequestAction` accepts only `reboot`, `power-off` and `log-out` and
 acknowledges admission within 5 s. All three share one confirmation dialog. One independent
 confirmation slot rejects requests while authentication or another power action is active.
 Authentication, lock uncertainty, locking, Cancel and focus loss cancel that slot; it never enters

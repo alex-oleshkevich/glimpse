@@ -149,7 +149,7 @@ fn host_tree() -> String {
     tree.snapshot().to_string()
 }
 
-#[zbus::interface(name = "me.aresa.Glimpse.AppletHost1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Shell.AppletHost1")]
 impl Host {
     #[allow(clippy::too_many_arguments)]
     async fn attach(
@@ -235,7 +235,7 @@ impl Default for Setup<'_> {
 
 struct Harness {
     _bus: Bus,
-    _connection: zbus::Connection,
+    connection: zbus::Connection,
     root: tempfile::TempDir,
     host: Host,
     events: mpsc::UnboundedReceiver<Event>,
@@ -273,6 +273,12 @@ impl Harness {
                 .object_server()
                 .at(APPLET_HOST_PATH, host.clone())
                 .await?;
+            own_name(&connection, "org.example.TestPanel").await?;
+            own_name(
+                &connection,
+                &glimpse_dbus::panel_bus_name("org.example.TestPanel"),
+            )
+            .await?;
             own_name(&connection, &applet_host_name("org.example.TestPanel")).await?;
         }
         let root = tempfile::tempdir()?;
@@ -311,7 +317,7 @@ impl Harness {
         let child = command.spawn()?;
         Ok(Self {
             _bus: bus,
-            _connection: connection,
+            connection,
             root,
             host,
             events,
@@ -438,6 +444,12 @@ async fn terminal_tree_command_reads_the_current_host_tree() -> Result<()> {
         .object_server()
         .at(APPLET_HOST_PATH, host)
         .await?;
+    own_name(&connection, "org.example.TreePanel").await?;
+    own_name(
+        &connection,
+        &glimpse_dbus::panel_bus_name("org.example.TreePanel"),
+    )
+    .await?;
     own_name(&connection, &applet_host_name("org.example.TreePanel")).await?;
     let root = tempfile::tempdir()?;
     fs::write(
@@ -544,8 +556,10 @@ async fn attach_carries_the_selection_options_env_and_stderr() -> Result<()> {
     }
     assert!(!h.root.path().join("data/applications").exists());
     h.stderr_contains("host-wrote-stderr").await?;
-    h.stderr_contains("attached to org.example.TestPanel.AppletHost as dev-0")
-        .await?;
+    h.stderr_contains(
+        "attached to me.aresa.Glimpse.Shell.AppletHost.org.example.TestPanel as dev-0",
+    )
+    .await?;
     h.stderr_contains("not watching files; pass --dev to restart on change")
         .await?;
     h.stop("dev-0").await
@@ -895,8 +909,19 @@ async fn absent_panel_fails_with_a_clear_error() -> Result<()> {
     let output = h.output_after_exit().await?;
     assert_eq!(output.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&output.stderr).contains(
-        "no panel is running: org.example.TestPanel.AppletHost is not on the session bus"
+        "no panel is running: me.aresa.Glimpse.Shell.AppletHost.org.example.TestPanel is not on the session bus"
     ));
+    Ok(())
+}
+
+#[tokio::test]
+async fn losing_the_applet_host_ends_the_attached_session() -> Result<()> {
+    let mut h = Harness::start(Setup::default()).await?;
+    h.attach().await?;
+    let name = applet_host_name("org.example.TestPanel");
+    h.connection.release_name(name.as_str()).await?;
+    assert_eq!(h.output_after_exit().await?.status.code(), Some(3));
+    assert!(h.events.try_recv().is_err());
     Ok(())
 }
 

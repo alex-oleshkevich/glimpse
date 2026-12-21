@@ -26,7 +26,7 @@ fn setup(root: &Path, mode: &str) -> Result<std::path::PathBuf> {
     fs::write(
         &panel,
         format!(
-            "#!/usr/bin/python3\nimport dbus, json, os, sys, time\nfrom gi.repository import GLib\nroot = os.path.dirname(__file__)\nopen(os.path.join(root, 'panel.pid'), 'w').write(str(os.getpid()))\nopen(os.path.join(root, 'panel.config'), 'w').write(sys.argv[2])\nassert sys.argv[1] == '--config-dir'\nopen(os.path.join(root, 'split.json'), 'w').write(json.dumps([open(os.path.join(sys.argv[2], 'config.toml')).read(), open(os.path.join(sys.argv[2], 'panel.toml')).read(), os.environ['XDG_CONFIG_HOME'], sys.argv[2]]))\nif {mode:?} == 'fail': sys.exit(7)\nif {mode:?} == 'pending': time.sleep(30)\nbus = dbus.SessionBus()\nbus.request_name(os.environ['GLIMPSE_PANEL_APP_ID'] + '.AppletHost', 4)\nGLib.MainLoop().run()\n"
+            "#!/usr/bin/python3\nimport dbus, json, os, sys, time\nfrom gi.repository import GLib\nroot = os.path.dirname(__file__)\nopen(os.path.join(root, 'panel.pid'), 'w').write(str(os.getpid()))\nopen(os.path.join(root, 'panel.config'), 'w').write(sys.argv[2])\nassert sys.argv[1] == '--config-dir'\nopen(os.path.join(root, 'split.json'), 'w').write(json.dumps([open(os.path.join(sys.argv[2], 'config.toml')).read(), open(os.path.join(sys.argv[2], 'panel.toml')).read(), os.environ['XDG_CONFIG_HOME'], sys.argv[2]]))\nif {mode:?} == 'fail': sys.exit(7)\nif {mode:?} == 'pending': time.sleep(30)\nbus = dbus.SessionBus()\nbus.request_name('me.aresa.Glimpse.Shell.AppletHost.' + os.environ['GLIMPSE_PANEL_APP_ID'].replace('_', '_5f').replace('-', '_2d'), 4)\nGLib.MainLoop().run()\n"
         ),
     )?;
     fs::set_permissions(&panel, fs::Permissions::from_mode(0o755))?;
@@ -168,15 +168,19 @@ record('panel.pid', os.getpid())
 record('panel.config', sys.argv[2])
 bus = dbus.SessionBus()
 class Host(dbus.service.Object):
-    @dbus.service.method('me.aresa.Glimpse.AppletHost1', in_signature='susssa{ss}h', out_signature='s')
+    @dbus.service.method('me.aresa.Glimpse.Shell.AppletHost1', in_signature='susssa{ss}h', out_signature='s')
     def Attach(self, desktop, panel, output, zone, options, env, stderr):
         record('panel.attached', 'dev-test')
         return 'dev-test'
-    @dbus.service.method('me.aresa.Glimpse.AppletHost1', in_signature='s', out_signature='')
+    @dbus.service.method('me.aresa.Glimpse.Shell.AppletHost1', in_signature='s', out_signature='')
     def Detach(self, handle):
         record('panel.detached', handle)
-host = Host(bus, '/me/aresa/Glimpse/AppletHost')
-name = dbus.service.BusName(os.environ['GLIMPSE_PANEL_APP_ID'] + '.AppletHost', bus=bus, do_not_queue=True)
+host = Host(bus, '/me/aresa/Glimpse/Shell/AppletHost')
+app_id = os.environ['GLIMPSE_PANEL_APP_ID']
+suffix = app_id.replace('_', '_5f').replace('-', '_2d')
+bus.request_name(app_id, 4)
+bus.request_name('me.aresa.Glimpse.Shell.Panel.' + suffix, 4)
+name = dbus.service.BusName('me.aresa.Glimpse.Shell.AppletHost.' + suffix, bus=bus, do_not_queue=True)
 GLib.MainLoop().run()
 "#,
     )?;

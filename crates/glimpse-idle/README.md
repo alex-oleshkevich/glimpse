@@ -21,7 +21,7 @@ session state. `CreateMonitor` emits one `StateChanged` with `session-state: 1`.
 **`screensaver-active` is deliberately absent** — the key is optional and the lock screen owns that
 state, so answering here would be a guess.
 
-**The D-Bus name `me.aresa.Glimpse.Idle` is taken before any other task starts, and failing to
+**The D-Bus name `me.aresa.Glimpse.Session.Idle` is taken before any other task starts, and failing to
 take it is fatal.** A duplicate `glimpse-idle` must never touch the Wayland, UPower or registry
 resources the running one already holds. The system bus (and so `login1`) is independently
 optional: only `Hold` needs it, so its absence degrades that one method rather than the whole

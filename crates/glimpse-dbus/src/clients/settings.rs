@@ -1,5 +1,3 @@
-use std::future::Future;
-
 use chrono::{DateTime, Utc};
 use futures_util::StreamExt as _;
 use serde::{Deserialize, Serialize};
@@ -7,14 +5,19 @@ use tokio::sync::watch;
 use tokio_util::task::AbortOnDropHandle;
 use zbus::proxy::CacheProperties;
 
+use super::follower::{bounded, owner_lost};
 use super::weather::GeoCoordinates;
+use super::{Properties, changes, get_all, required};
 
 pub const GLIMPSE_SETTINGS_BUS_NAME: &str = "me.aresa.Glimpse.Settings";
 pub const GLIMPSE_SETTINGS_OBJECT_PATH: &str = "/me/aresa/Glimpse/Settings";
 
-pub type SolarSnapshot = (bool, u32, i64, String);
-pub type GeolocationSnapshot = (bool, f64, f64, String);
-pub type ModeSnapshot = (bool, String, u32, u32, u32, String);
+#[derive(Debug, PartialEq)]
+pub struct Status<T> {
+    pub available: bool,
+    pub value: T,
+    pub reason: String,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -79,16 +82,21 @@ impl ModePolicy {
     }
 }
 
-pub fn decode_mode(snapshot: ModeSnapshot) -> Result<ModeStatus, String> {
-    let (available, policy, requested, observed, temporary, reason) = snapshot;
+pub fn decode_mode(properties: &Properties) -> Result<Status<ModeStatus>, String> {
+    let available = required(properties, "ModeAvailable")?;
+    let reason = glimpse_utils::clean(required(properties, "ModeReason")?, 240);
     if available && !reason.is_empty() {
         return Err("an available desktop mode carries an error".to_owned());
     }
-    Ok(ModeStatus {
-        policy: ModePolicy::decode(&policy)?,
-        requested: Mode::decode(requested)?,
-        observed: Mode::decode(observed)?,
-        temporary: Mode::decode(temporary)?,
+    Ok(Status {
+        available,
+        value: ModeStatus {
+            policy: ModePolicy::decode(required(properties, "Policy")?)?,
+            requested: Mode::decode(required(properties, "Requested")?)?,
+            observed: Mode::decode(required(properties, "Observed")?)?,
+            temporary: Mode::decode(required(properties, "Temporary")?)?,
+        },
+        reason,
     })
 }
 
@@ -111,15 +119,6 @@ pub struct SolarStatus {
     default_path = "/me/aresa/Glimpse/Settings"
 )]
 pub trait Settings1 {
-    #[zbus(property)]
-    fn solar(&self) -> zbus::Result<SolarSnapshot>;
-
-    #[zbus(property)]
-    fn geolocation(&self) -> zbus::Result<GeolocationSnapshot>;
-
-    #[zbus(property)]
-    fn mode(&self) -> zbus::Result<ModeSnapshot>;
-
     fn set_temporary_mode(&self, mode: u32) -> zbus::Result<()>;
 
     fn resume(&self) -> zbus::Result<()>;
@@ -157,44 +156,56 @@ impl SettingsProvider {
     }
 }
 
-pub fn decode_geolocation(snapshot: GeolocationSnapshot) -> Result<Option<GeoCoordinates>, String> {
-    let (has_fix, latitude, longitude, _) = snapshot;
-    if !has_fix {
-        return Ok(None);
-    }
+pub fn decode_geolocation(
+    properties: &Properties,
+) -> Result<Status<Option<GeoCoordinates>>, String> {
+    let available: bool = required(properties, "HasFix")?;
+    let latitude = required(properties, "Latitude")?;
+    let longitude = required(properties, "Longitude")?;
+    let reason = glimpse_utils::clean(required(properties, "LocationReason")?, 240);
     if !(-90.0..=90.0).contains(&latitude) || !(-180.0..=180.0).contains(&longitude) {
         return Err("geolocation coordinates are out of range".to_owned());
     }
-    Ok(Some(GeoCoordinates {
-        latitude,
-        longitude,
-    }))
+    Ok(Status {
+        available,
+        value: available.then_some(GeoCoordinates {
+            latitude,
+            longitude,
+        }),
+        reason,
+    })
 }
 
-pub fn decode_solar(snapshot: SolarSnapshot) -> Result<Option<SolarStatus>, String> {
-    let (available, phase, next_change, reason) = snapshot;
-    if !available {
-        return Ok(None);
-    }
-    let phase = match phase {
-        1 => SolarPhase::Day,
-        2 => SolarPhase::Night,
+pub fn decode_solar(properties: &Properties) -> Result<Status<Option<SolarStatus>>, String> {
+    let available = required(properties, "SolarAvailable")?;
+    let phase: u32 = required(properties, "Phase")?;
+    let next_change: i64 = required(properties, "NextChangeUsec")?;
+    let reason = glimpse_utils::clean(required(properties, "SolarReason")?, 240);
+    let value = match (available, phase) {
+        (false, 0) => None,
+        (true, 1 | 2) => {
+            if !reason.is_empty() {
+                return Err("an available solar phase carries an error".to_owned());
+            }
+            Some(SolarStatus {
+                phase: if phase == 1 {
+                    SolarPhase::Day
+                } else {
+                    SolarPhase::Night
+                },
+                next_change: match next_change {
+                    0 => None,
+                    timestamp => Some(super::epoch(timestamp)?),
+                },
+            })
+        }
         _ => return Err(format!("invalid solar phase {phase}")),
     };
-    if !reason.is_empty() {
-        return Err("an available solar phase carries an error".to_owned());
-    }
-    let next_change = match next_change {
-        0 => None,
-        timestamp => Some(super::epoch(timestamp)?),
-    };
-    Ok(Some(SolarStatus { phase, next_change }))
-}
-
-async fn bounded<T>(request: impl Future<Output = zbus::Result<T>>) -> zbus::Result<T> {
-    tokio::time::timeout(super::DEADLINE, request)
-        .await
-        .map_err(|_| zbus::Error::Failure("settings request timed out".to_owned()))?
+    Ok(Status {
+        available,
+        value,
+        reason,
+    })
 }
 
 fn publish<T: PartialEq>(updates: &watch::Sender<Option<T>>, snapshot: Result<Option<T>, String>) {
@@ -238,85 +249,57 @@ async fn follow(
     let mut initial = true;
 
     loop {
-        let proxy = match super::provider_owner(
+        let owner = super::provider_owner(
             &dbus,
             &mut owners,
             GLIMPSE_SETTINGS_BUS_NAME,
             initial,
             &mut retry_delay,
         )
-        .await
-        {
-            Ok(Some(owner)) => {
-                bounded(async {
-                    Settings1Proxy::builder(&connection)
-                        .destination(owner)?
-                        .cache_properties(CacheProperties::Yes)
-                        .build()
-                        .await
-                })
-                .await
-            }
-            Ok(None) => return,
-            Err(error) => Err(error),
-        };
+        .await;
         initial = false;
-        let proxy = match proxy {
-            Ok(proxy) => {
-                retry_delay.reset();
-                proxy
-            }
+        let Some(owner) = (match owner {
+            Ok(owner) => owner,
             Err(error) => {
-                publish(&updates, Err(error.to_string()));
-                publish(&locations, Ok(None));
+                tracing::debug!(%error, "settings unavailable");
                 continue;
             }
+        }) else {
+            return;
         };
-        let mut changes = proxy.receive_solar_changed().await;
-        let mut location_changes = proxy.receive_geolocation_changed().await;
-        publish(
-            &updates,
-            bounded(proxy.solar())
-                .await
-                .map_err(|e| e.to_string())
-                .and_then(decode_solar),
-        );
-        publish(
-            &locations,
-            bounded(proxy.geolocation())
-                .await
-                .map_err(|e| e.to_string())
-                .and_then(decode_geolocation),
-        );
-        loop {
-            tokio::select! {
-                changed = changes.next() => {
-                    let Some(changed) = changed else { break };
-                    publish(&updates, bounded(changed.get()).await.map_err(|e| e.to_string()).and_then(decode_solar));
-                }
-                changed = location_changes.next() => {
-                    let Some(changed) = changed else { break };
-                    publish(&locations, bounded(changed.get()).await.map_err(|e| e.to_string()).and_then(decode_geolocation));
-                }
-                owner = owners.next() => {
-                    let Some(owner) = owner else {
-                        publish(&updates, Err("settings owner stream ended".to_owned()));
-                        publish(&locations, Ok(None));
-                        return;
-                    };
-                    match owner {
-                        crate::Delivery::Missed => break,
-                        crate::Delivery::Item((old_owner, new_owner))
-                            if old_owner || (new_owner && updates.borrow().is_none()) =>
-                        {
-                            break;
-                        }
-                        crate::Delivery::Item(_) => {}
-                    }
+        let follow = async {
+            let proxy = bounded(
+                Settings1Proxy::builder(&connection)
+                    .destination(owner)?
+                    .cache_properties(CacheProperties::No)
+                    .build(),
+            )
+            .await?;
+            let mut changes = bounded(changes(proxy.inner())).await?;
+            loop {
+                let properties = bounded(get_all(proxy.inner())).await?;
+                retry_delay.reset();
+                publish(
+                    &updates,
+                    decode_solar(&properties).map(|status| status.value),
+                );
+                publish(
+                    &locations,
+                    decode_geolocation(&properties).map(|status| status.value),
+                );
+                if changes.next().await.is_none() {
+                    return Err::<(), _>(zbus::Error::Failure("settings stream ended".into()));
                 }
             }
+        };
+        tokio::select! {
+            biased;
+            _ = owner_lost(&mut owners) => {}
+            result = follow => if let Err(error) = result {
+                tracing::debug!(%error, "settings unavailable");
+            }
         }
-        publish(&updates, Err("settings owner changed".to_owned()));
+        publish(&updates, Ok(None));
         publish(&locations, Ok(None));
     }
 }

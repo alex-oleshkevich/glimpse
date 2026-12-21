@@ -33,3 +33,4 @@ flowchart LR
 
 [How an applet runs](/developers/exec-applets) follows one applet from config to screen.
 [systemd and D-Bus](/developers/systemd) lists the units, bus names and the applet host interface.
+[Glimpse on D-Bus](/developers/dbus) shows how to discover services and follow their properties.

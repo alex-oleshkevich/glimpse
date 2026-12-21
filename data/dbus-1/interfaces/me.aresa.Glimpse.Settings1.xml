@@ -1,0 +1,27 @@
+<node>
+  <interface name="me.aresa.Glimpse.Settings1">
+    <method name="SetTemporaryMode">
+      <arg name="mode" type="u" direction="in"/>
+    </method>
+    <method name="Resume">
+    </method>
+    <property name="HasFix" type="b" access="read"/>
+    <property name="Latitude" type="d" access="read">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="invalidates"/>
+    </property>
+    <property name="LocationReason" type="s" access="read"/>
+    <property name="Longitude" type="d" access="read">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="invalidates"/>
+    </property>
+    <property name="ModeAvailable" type="b" access="read"/>
+    <property name="ModeReason" type="s" access="read"/>
+    <property name="NextChangeUsec" type="x" access="read"/>
+    <property name="Observed" type="u" access="read"/>
+    <property name="Phase" type="u" access="read"/>
+    <property name="Policy" type="s" access="read"/>
+    <property name="Requested" type="u" access="read"/>
+    <property name="SolarAvailable" type="b" access="read"/>
+    <property name="SolarReason" type="s" access="read"/>
+    <property name="Temporary" type="u" access="read"/>
+  </interface>
+</node>

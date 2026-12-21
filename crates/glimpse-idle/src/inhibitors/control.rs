@@ -1,11 +1,15 @@
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
+use glimpse_dbus::Exported;
 use glimpse_dbus::idle::{
-    IdleInhibitorRecord, IdleInhibitorSource, InhibitionTargets, InhibitorsHealth, Login1Mode,
+    GLIMPSE_IDLE_BUS_NAME, GLIMPSE_IDLE_OBJECT_PATH, HealthWire, IdleInhibitorRecord,
+    IdleInhibitorSource, IdleSnapshot, InhibitionTargets, InhibitorWire, Login1Mode,
 };
 use glimpse_dbus::login1::{Login1ManagerProxy, current_uid};
+use glimpse_dbus::provider::Changes;
+use tokio::sync::watch;
 use zbus::message::Header;
 
 use super::{Health, SharedRegistry, WHY_CAP, unix_now};
@@ -15,44 +19,122 @@ const MAX_SLEEP_SECS: u64 = 30;
 pub struct Idle1Server {
     registry: Arc<SharedRegistry>,
     login1: Option<Login1ManagerProxy<'static>>,
-    health: Health,
+    view: Mutex<IdleSnapshot>,
 }
 
 impl Idle1Server {
-    pub fn new(
+    pub async fn new(
+        registry: Arc<SharedRegistry>,
+        login1: Option<Login1ManagerProxy<'static>>,
+        health: &Health,
+    ) -> Self {
+        Self {
+            view: Mutex::new(sample(&registry, health).await),
+            registry,
+            login1,
+        }
+    }
+
+    pub async fn start(
+        connection: zbus::Connection,
         registry: Arc<SharedRegistry>,
         login1: Option<Login1ManagerProxy<'static>>,
         health: Health,
-    ) -> Self {
-        Self {
-            registry,
-            login1,
-            health,
+        mut generation: watch::Receiver<u64>,
+        mut health_changes: watch::Receiver<u64>,
+    ) -> zbus::Result<Exported<Self>> {
+        let server = Self::new(registry.clone(), login1, &health).await;
+        let source = connection.clone();
+        let follow = async move {
+            let Ok(interface) = source
+                .object_server()
+                .interface::<_, Self>(GLIMPSE_IDLE_OBJECT_PATH)
+                .await
+            else {
+                return;
+            };
+            let Ok(properties) = source
+                .object_server()
+                .interface::<_, zbus::fdo::Properties>(GLIMPSE_IDLE_OBJECT_PATH)
+                .await
+            else {
+                return;
+            };
+            loop {
+                tokio::select! {
+                    changed = generation.changed() => if changed.is_err() { return },
+                    changed = health_changes.changed() => if changed.is_err() { return },
+                }
+                let next = sample(&registry, &health).await;
+                let changes = {
+                    let _get_all = properties.get_mut().await;
+                    interface.get().await.publish(next)
+                };
+                if let Err(error) = changes.emit(&interface).await {
+                    tracing::warn!(%error, "cannot publish idle changes");
+                }
+            }
+        };
+        Exported::start(
+            connection,
+            GLIMPSE_IDLE_BUS_NAME,
+            GLIMPSE_IDLE_OBJECT_PATH,
+            server,
+            follow,
+        )
+        .await
+    }
+
+    fn view(&self) -> MutexGuard<'_, IdleSnapshot> {
+        self.view
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn publish(&self, next: IdleSnapshot) -> Changes {
+        let mut previous = self.view();
+        let mut changes = Changes::default();
+        if previous.inhibitors != next.inhibitors {
+            changes.invalidate("Inhibitors");
         }
+        if previous.hold_expiries != next.hold_expiries {
+            changes.invalidate("HoldExpiries");
+        }
+        changes.compare("Health", &previous.health, &next.health);
+        *previous = next;
+        changes
     }
 }
 
-#[zbus::interface(name = "me.aresa.Glimpse.Idle1")]
+async fn sample(registry: &SharedRegistry, health: &Health) -> IdleSnapshot {
+    let (records, expiries) = registry
+        .read(|registry| (registry.snapshot(), registry.hold_expiries()))
+        .await;
+    IdleSnapshot {
+        inhibitors: records.into_iter().map(InhibitorWire::from).collect(),
+        hold_expiries: expiries.into_iter().collect(),
+        health: health.snapshot().into(),
+    }
+}
+
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Idle1")]
 impl Idle1Server {
-    #[zbus(property)]
-    async fn inhibitors(&self) -> Vec<IdleInhibitorRecord> {
-        self.registry.read(|registry| registry.snapshot()).await
+    #[zbus(property(emits_changed_signal = "invalidates"))]
+    fn inhibitors(&self) -> Vec<InhibitorWire> {
+        self.view().inhibitors.clone()
+    }
+
+    #[zbus(property(emits_changed_signal = "invalidates"))]
+    fn hold_expiries(&self) -> HashMap<u64, u64> {
+        self.view().hold_expiries.clone()
     }
 
     #[zbus(property)]
-    async fn hold_expiries(&self) -> HashMap<u64, u64> {
-        self.registry
-            .read(|registry| registry.hold_expiries())
-            .await
-            .into_iter()
-            .collect()
+    fn health(&self) -> HealthWire {
+        self.view().health.clone()
     }
 
-    #[zbus(property)]
-    async fn health(&self) -> InhibitorsHealth {
-        self.health.snapshot()
-    }
-
+    #[zbus(out_args("id"))]
     async fn hold(
         &self,
         seconds: u32,

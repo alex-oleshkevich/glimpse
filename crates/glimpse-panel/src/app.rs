@@ -2,7 +2,7 @@ use adw::gdk::{self, prelude::*};
 use adw::prelude::{AdwDialogExt, AlertDialogExt};
 use futures_util::StreamExt;
 use gettextrs::gettext;
-use glib::prelude::{StaticVariantType, ToVariant};
+use glib::prelude::StaticVariantType;
 use gtk4::gio;
 use gtk4::prelude::{ActionMapExt, GtkWindowExt, WidgetExt};
 use std::collections::HashMap;
@@ -74,7 +74,7 @@ pub enum Verb {
 }
 
 impl Verb {
-    fn parse(verb: &str) -> Option<Self> {
+    pub(crate) fn parse(verb: &str) -> Option<Self> {
         match verb {
             "show" => Some(Self::Show),
             "hide" => Some(Self::Hide),
@@ -135,7 +135,8 @@ pub struct App {
     attached: SharedRegistry,
     problems: Problems,
     actions: ComponentActions,
-    bars: gio::SimpleAction,
+    control_actions: gio::SimpleActionGroup,
+    _control: Option<crate::control::Control>,
     visibility: gio::SimpleAction,
     overrides: Overrides,
     alert: Option<watch::Sender<Option<String>>>,
@@ -184,24 +185,17 @@ impl SimpleComponent for App {
             crate::cli::build::PKG_VERSION,
             problems.verdict(),
         );
+        let control_actions = gio::SimpleActionGroup::new();
         let action = gio::SimpleAction::new("close-popovers", None);
         let input = sender.input_sender().clone();
         action.connect_activate(move |_, _| {
             let _ = input.send(AppInput::ClosePopovers);
         });
-        relm4::main_application().add_action(&action);
-        let bars = gio::SimpleAction::new_stateful(
-            "bars",
-            None,
-            &Vec::<(u32, String, String)>::new().to_variant(),
-        );
-        bars.set_enabled(false);
-        bars.connect_change_state(|_, _| {});
-        relm4::main_application().add_action(&bars);
+        control_actions.add_action(&action);
         let visibility = gio::SimpleAction::new_stateful(
             "visibility",
             Some(&<(String, String, String, u32)>::static_variant_type()),
-            &Vec::<(u32, String, String, bool, bool)>::new().to_variant(),
+            &bars_state(&init.config, std::iter::empty()),
         );
         visibility.connect_change_state(|_, _| {});
         let input = sender.input_sender().clone();
@@ -222,7 +216,11 @@ impl SimpleComponent for App {
                 duration_ms,
             }));
         });
-        relm4::main_application().add_action(&visibility);
+        control_actions.add_action(&visibility);
+        let control =
+            crate::control::install(relm4::main_application().upcast_ref(), &control_actions)
+                .map_err(|error| tracing::warn!(%error, "cannot export panel controls"))
+                .ok();
 
         let styles = Styles::install(color_scheme(init.config.appearance.color_scheme));
         let attached = SharedRegistry::default();
@@ -239,7 +237,8 @@ impl SimpleComponent for App {
             attached,
             problems,
             actions,
-            bars,
+            control_actions,
+            _control: control,
             visibility,
             overrides: Overrides::default(),
             alert: None,
@@ -355,12 +354,9 @@ impl SimpleComponent for App {
             self.services.as_ref(),
             &self.attached,
             &self.overrides,
+            &self.control_actions,
             sender.input_sender().clone(),
         );
-        self.bars.set_state(&bars_state(
-            &self.config,
-            self.panels.iter().map(|panel| &panel.key),
-        ));
         self.publish_visibility();
         if export
             && let Some(connection) = self
@@ -453,22 +449,15 @@ impl App {
     }
 
     fn publish_visibility(&self) {
-        let state: Vec<(u32, String, String, bool, bool)> = self
-            .panels
-            .iter()
-            .filter_map(|panel| {
-                let shown = panel.presence.as_ref()?;
-                let config = self.config.panels.get(panel.key.index)?;
-                Some((
-                    u32::try_from(panel.key.index).ok()?,
-                    panel.key.monitor.clone(),
-                    edge_name(config.position).to_owned(),
-                    shown.pinned,
-                    shown.visible,
-                ))
-            })
-            .collect();
-        self.visibility.set_state(&state.to_variant());
+        let state = bars_state(
+            &self.config,
+            self.panels
+                .iter()
+                .map(|panel| (&panel.key, panel.presence.as_ref())),
+        );
+        if self.visibility.state().as_ref() != Some(&state) {
+            self.visibility.set_state(&state);
+        }
     }
 
     fn publish_problems(&self) {
@@ -677,17 +666,25 @@ fn pinned(config: &Config, overrides: &Overrides, key: &Key) -> bool {
     })
 }
 
-fn bars_state<'a>(config: &Config, keys: impl Iterator<Item = &'a Key>) -> glib::Variant {
-    keys.filter_map(|key| {
-        let panel = config.panels.get(key.index)?;
-        Some((
-            u32::try_from(key.index).ok()?,
-            key.monitor.clone(),
-            edge_name(panel.position).to_owned(),
-        ))
-    })
-    .collect::<Vec<_>>()
-    .to_variant()
+fn bars_state<'a>(
+    config: &Config,
+    bars: impl Iterator<Item = (&'a Key, Option<&'a panel::Output>)>,
+) -> glib::Variant {
+    glib::Variant::array_from_iter_with_type(
+        glib::VariantTy::VARDICT,
+        bars.filter_map(|(key, shown)| {
+            let panel = config.panels.get(key.index)?;
+            let row = glib::VariantDict::new(None);
+            row.insert("Index", u32::try_from(key.index).ok()?);
+            row.insert("Connector", key.monitor.as_str());
+            row.insert("Edge", edge_name(panel.position));
+            if let Some(shown) = shown {
+                row.insert("Pinned", shown.pinned);
+                row.insert("Visible", shown.visible);
+            }
+            Some(row.end())
+        }),
+    )
 }
 
 fn reconcile_panels(
@@ -696,6 +693,7 @@ fn reconcile_panels(
     services: Option<&PanelServices>,
     attached: &SharedRegistry,
     overrides: &Overrides,
+    control_actions: &gio::SimpleActionGroup,
     dialog: relm4::Sender<AppInput>,
 ) {
     let Some(services) = services else {
@@ -796,6 +794,7 @@ fn reconcile_panels(
                 edge_reveal: cfg.edge_reveal,
                 hide_delay: Duration::from_millis(u64::from(cfg.hide_delay_ms)),
                 handles: services.handles.clone(),
+                control_actions: control_actions.clone(),
                 dialog: dialog.clone(),
             };
             let state = match existing.remove(&key) {

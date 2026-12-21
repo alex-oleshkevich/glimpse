@@ -145,6 +145,8 @@ case " $id $id_like " in
         done < "$tmpdir/preserved"
         for obsolete in usr/bin/glimpse-shell \
             usr/lib/systemd/user/glimpse-shell.service \
+            usr/share/dbus-1/services/me.aresa.Glimpse.Agents.service \
+            usr/share/dbus-1/services/me.aresa.Glimpse.Idle.service \
             usr/share/dbus-1/services/me.aresa.GlimpseIdle.Portal.service \
             usr/share/glimpse/scripts/monitors; do
             if ! grep -Fxq -e "$obsolete" -e "./$obsolete" "$tmpdir/members"; then

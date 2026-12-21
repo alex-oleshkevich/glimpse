@@ -15,6 +15,7 @@ pub mod session;
 pub mod settings;
 pub mod status;
 pub mod sunset;
+pub mod tree;
 mod watch;
 pub mod weather;
 
@@ -36,6 +37,7 @@ pub use session::{session_action, session_declare, session_suspend};
 pub use settings::{settings_mode, settings_resume, settings_status};
 pub use status::status;
 pub use sunset::{sunset_mode, sunset_pause, sunset_resume, sunset_status, sunset_temperature};
+pub use tree::tree;
 pub use weather::{weather_refresh, weather_status};
 
 use anyhow::Result;
@@ -47,14 +49,33 @@ use crate::render;
 
 pub const ABSENT: &str = "-";
 
-pub(super) async fn proxy<'a, P>(connection: &'a Connection) -> zbus::Result<P>
+pub(super) async fn proxy<'a, P>(connection: &'a Connection) -> Result<P>
 where
     P: From<zbus::Proxy<'a>> + zbus::proxy::Defaults,
 {
-    zbus::proxy::Builder::<P>::new(connection)
-        .cache_properties(CacheProperties::No)
-        .build()
-        .await
+    let name = P::DESTINATION
+        .as_ref()
+        .ok_or_else(|| anyhow::anyhow!("missing provider destination"))?;
+    let dbus = within(zbus::fdo::DBusProxy::new(connection)).await?;
+    let owner = within(async {
+        match dbus.get_name_owner(name.clone()).await {
+            Err(zbus::fdo::Error::NameHasNoOwner(_)) => {
+                let service = zbus::names::WellKnownName::try_from(name.as_str())
+                    .map_err(zbus::Error::from)?;
+                dbus.start_service_by_name(service, 0).await?;
+                dbus.get_name_owner(name.clone()).await
+            }
+            result => result,
+        }
+    })
+    .await?;
+    within(
+        zbus::proxy::Builder::<P>::new(connection)
+            .destination(owner)?
+            .cache_properties(CacheProperties::No)
+            .build(),
+    )
+    .await
 }
 
 pub async fn within<T, E>(request: impl Future<Output = Result<T, E>>) -> Result<T>

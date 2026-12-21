@@ -1,0 +1,20 @@
+<node>
+  <interface name="me.aresa.Glimpse.Calendar1">
+    <method name="Events">
+      <arg name="from_us" type="x" direction="in"/>
+      <arg name="to_us" type="x" direction="in"/>
+      <arg name="truncated" type="b" direction="out"/>
+      <arg name="truncated_from_us" type="x" direction="out"/>
+      <arg name="entries" type="aa{sv}" direction="out"/>
+    </method>
+    <method name="Refresh">
+    </method>
+    <property name="Entries" type="aa{sv}" access="read">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="invalidates"/>
+    </property>
+    <property name="Reason" type="s" access="read"/>
+    <property name="Revision" type="t" access="read"/>
+    <property name="Truncated" type="b" access="read"/>
+    <property name="TruncatedFromUsec" type="x" access="read"/>
+  </interface>
+</node>

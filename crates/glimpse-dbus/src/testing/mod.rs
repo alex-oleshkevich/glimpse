@@ -8,6 +8,35 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use zbus::Connection;
 
+pub fn check_interface(name: &str, xml: &str) {
+    let start = xml
+        .find(&format!("<interface name=\"{name}\">"))
+        .expect("custom interface");
+    let (body, _) = xml[start..]
+        .split_once("</interface>")
+        .expect("interface end");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data/dbus-1/interfaces")
+        .join(format!("{name}.xml"));
+    let expected = std::fs::read_to_string(path).expect("installed interface XML");
+    let actual = format!("<node>\n{body}</interface>\n</node>");
+    let lines = |xml: &str| xml.lines().map(str::trim).collect::<Vec<_>>().join("\n");
+    assert_eq!(lines(&actual), lines(&expected), "{name}");
+}
+
+pub fn check_server<I: zbus::object_server::Interface>(server: &I) {
+    let mut xml = String::new();
+    server.introspect_to_writer(&mut xml, 0);
+    check_interface(I::name().as_str(), &xml);
+}
+
+pub async fn check_proxy(proxy: &zbus::Proxy<'_>) {
+    check_interface(
+        proxy.interface().as_str(),
+        &proxy.introspect().await.unwrap(),
+    );
+}
+
 /// A `dbus-daemon` of this test's own, killed when the value is dropped.
 pub struct PrivateBus {
     child: Child,

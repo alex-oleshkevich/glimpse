@@ -52,7 +52,7 @@ async fn a_stalled_feed_does_not_block_the_snapshot_or_refresh() {
         .await
         .unwrap()
         .unwrap();
-    assert!(snapshot.2.is_empty());
+    assert!(snapshot.events.is_empty());
     timeout(Duration::from_secs(1), proxy.refresh())
         .await
         .unwrap()
@@ -238,11 +238,7 @@ async fn range_queries_return_far_events_without_changing_the_snapshot() {
         .await
         .unwrap();
     let mut changes = glimpse_dbus::events(properties.receive_properties_changed().await.unwrap());
-    let before = decode_range({
-        let (_, mark, events, _) = proxy.snapshot().await.unwrap();
-        (mark, events)
-    })
-    .unwrap();
+    let before = proxy.snapshot().await.unwrap();
     assert_eq!(
         before
             .events
@@ -268,8 +264,7 @@ async fn range_queries_return_far_events_without_changing_the_snapshot() {
             .await
             .is_err()
     );
-    let (_, mark, events, _) = proxy.snapshot().await.unwrap();
-    assert_eq!(decode_range((mark, events)).unwrap(), before);
+    assert_eq!(proxy.snapshot().await.unwrap(), before);
     provider.shutdown().await;
     service.stop().await;
 }
@@ -290,7 +285,7 @@ async fn typed_errors_and_introspection_match_the_calendar_interface() {
         ));
     }
     proxy.refresh().await.unwrap();
-    assert!(proxy.events(0, 1).await.unwrap().1.is_empty());
+    assert!(proxy.events(0, 1).await.unwrap().2.is_empty());
     let mut follower = CalendarProvider::start(bus.connection().await);
     let handle = follower.handle();
     let mut updates = handle.subscribe();
@@ -321,23 +316,7 @@ async fn typed_errors_and_introspection_match_the_calendar_interface() {
         .await
         .unwrap();
     let xml: String = reply.body().deserialize().unwrap();
-    let beginning = xml
-        .find("<interface name=\"me.aresa.Glimpse.Calendar1\">")
-        .unwrap();
-    let end = beginning + xml[beginning..].find("</interface>").unwrap() + "</interface>".len();
-    assert_eq!(
-        &xml[beginning..end],
-        r#"<interface name="me.aresa.Glimpse.Calendar1">
-    <method name="Events">
-      <arg name="from_us" type="x" direction="in"/>
-      <arg name="to_us" type="x" direction="in"/>
-      <arg type="((bx)a(ssssssss(buu)bxxbs))" direction="out"/>
-    </method>
-    <method name="Refresh">
-    </method>
-    <property name="Snapshot" type="(s(bx)a(ssssssss(buu)bxxbs)t)" access="read"/>
-  </interface>"#
-    );
+    glimpse_dbus::testing::check_interface("me.aresa.Glimpse.Calendar1", &xml);
     follower.shutdown().await;
     service.stop().await;
     assert!(matches!(
@@ -358,7 +337,7 @@ async fn snapshots_read_current_health_and_emit_its_changes() {
         .unwrap();
     let client = bus.connection().await;
     let proxy = Calendar1Proxy::new(&client).await.unwrap();
-    let mut changes = proxy.receive_snapshot_changed().await;
+    let mut changes = glimpse_dbus::changes(proxy.inner()).await.unwrap();
     let scratch = tempfile::tempdir().unwrap();
     service.reconfigure(&config(
         scratch
@@ -369,7 +348,14 @@ async fn snapshots_read_current_health_and_emit_its_changes() {
     ));
     timeout(Duration::from_secs(5), async {
         loop {
-            if proxy.snapshot().await.unwrap().0.contains("cannot be read") {
+            if proxy
+                .snapshot()
+                .await
+                .unwrap()
+                .reason
+                .unwrap_or_default()
+                .contains("cannot be read")
+            {
                 break;
             }
             changes.next().await.unwrap();
@@ -377,7 +363,15 @@ async fn snapshots_read_current_health_and_emit_its_changes() {
     })
     .await
     .unwrap();
-    assert!(proxy.snapshot().await.unwrap().0.contains("work"));
+    assert!(
+        proxy
+            .snapshot()
+            .await
+            .unwrap()
+            .reason
+            .unwrap_or_default()
+            .contains("work")
+    );
     provider.shutdown().await;
     service.stop().await;
 }

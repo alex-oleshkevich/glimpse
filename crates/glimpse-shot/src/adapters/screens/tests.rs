@@ -28,7 +28,7 @@ struct Squatter {
     focused_output: String,
 }
 
-#[zbus::interface(name = "me.aresa.Glimpse.Compositor1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Session.Compositor1")]
 impl Squatter {
     #[zbus(property)]
     fn name(&self) -> String {

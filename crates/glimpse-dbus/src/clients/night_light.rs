@@ -1,17 +1,13 @@
+use super::{Properties, required};
 use serde::{Deserialize, Serialize};
 use zbus::proxy::CacheProperties;
-use zbus::zvariant::{OwnedValue, Type, Value};
 
-use super::follower::{
-    Changes, Follow, Provider, ProviderError, ProviderHandle, Snapshots, call, changes,
-};
+use super::follower::{Follow, PropertyProvider, Provider, ProviderError, ProviderHandle, call};
 
 pub const GLIMPSE_NIGHT_LIGHT_BUS_NAME: &str = "me.aresa.Glimpse.NightLight";
 pub const GLIMPSE_NIGHT_LIGHT_OBJECT_PATH: &str = "/me/aresa/Glimpse/NightLight";
 
-/// A struct rather than a positional tuple, so the field names survive onto the wire description
-/// and a reader needs no comment to know which `u` is which. The signature is the same either way.
-#[derive(Debug, Clone, PartialEq, Eq, Type, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NightLightSnapshot {
     /// `off`, `automatic` or `schedule`, spelled as `[night-light] schedule` spells it. This is
     /// the mode in force, which is the document's only while `overridden` is false.
@@ -35,97 +31,23 @@ pub struct NightLightSnapshot {
     pub pausable: bool,
 }
 
-impl TryFrom<Value<'_>> for NightLightSnapshot {
-    type Error = zbus::zvariant::Error;
+impl TryFrom<&Properties> for NightLightSnapshot {
+    type Error = String;
 
-    fn try_from(value: Value<'_>) -> Result<Self, Self::Error> {
-        let mut fields = zbus::zvariant::Structure::try_from(value)?
-            .into_fields()
-            .into_iter();
+    fn try_from(properties: &Properties) -> Result<Self, String> {
         Ok(Self {
-            schedule: fields
-                .next()
-                .ok_or(Self::Error::IncorrectType)?
-                .try_into()?,
-            overridden: fields
-                .next()
-                .ok_or(Self::Error::IncorrectType)?
-                .try_into()?,
-            temperature: fields
-                .next()
-                .ok_or(Self::Error::IncorrectType)?
-                .try_into()?,
-            target: fields
-                .next()
-                .ok_or(Self::Error::IncorrectType)?
-                .try_into()?,
-            active: fields
-                .next()
-                .ok_or(Self::Error::IncorrectType)?
-                .try_into()?,
-            serving: fields
-                .next()
-                .ok_or(Self::Error::IncorrectType)?
-                .try_into()?,
-            reason: fields
-                .next()
-                .ok_or(Self::Error::IncorrectType)?
-                .try_into()?,
-            configured: fields
-                .next()
-                .map(String::try_from)
-                .transpose()?
-                .unwrap_or_default(),
-            manual: fields
-                .next()
-                .map(bool::try_from)
-                .transpose()?
-                .unwrap_or_default(),
-            paused_until: fields
-                .next()
-                .map(i64::try_from)
-                .transpose()?
-                .unwrap_or_default(),
-            pausable: fields
-                .next()
-                .map(bool::try_from)
-                .transpose()?
-                .unwrap_or_default(),
+            schedule: glimpse_utils::clean(required(properties, "Schedule")?, 32),
+            overridden: required(properties, "Overridden")?,
+            temperature: required(properties, "Temperature")?,
+            target: required(properties, "Target")?,
+            active: required(properties, "Active")?,
+            serving: required(properties, "Serving")?,
+            reason: glimpse_utils::clean(required(properties, "Reason")?, 240),
+            configured: glimpse_utils::clean(required(properties, "Configured")?, 32),
+            manual: required(properties, "Manual")?,
+            paused_until: required(properties, "PausedUntilSec")?,
+            pausable: required(properties, "Pausable")?,
         })
-    }
-}
-
-impl TryFrom<OwnedValue> for NightLightSnapshot {
-    type Error = zbus::zvariant::Error;
-
-    fn try_from(value: OwnedValue) -> Result<Self, Self::Error> {
-        Self::try_from(Value::from(value))
-    }
-}
-
-impl From<NightLightSnapshot> for Value<'_> {
-    fn from(snapshot: NightLightSnapshot) -> Self {
-        Self::from((
-            snapshot.schedule,
-            snapshot.overridden,
-            snapshot.temperature,
-            snapshot.target,
-            snapshot.active,
-            snapshot.serving,
-            snapshot.reason,
-            snapshot.configured,
-            snapshot.manual,
-            snapshot.paused_until,
-            snapshot.pausable,
-        ))
-    }
-}
-
-impl TryFrom<NightLightSnapshot> for OwnedValue {
-    type Error = zbus::zvariant::Error;
-
-    fn try_from(snapshot: NightLightSnapshot) -> Result<Self, Self::Error> {
-        Self::try_from(Value::from(snapshot))
     }
 }
 
@@ -135,18 +57,24 @@ impl TryFrom<NightLightSnapshot> for OwnedValue {
     default_path = "/me/aresa/Glimpse/NightLight"
 )]
 pub trait NightLight1 {
-    #[zbus(property)]
-    fn snapshot(&self) -> zbus::Result<NightLightSnapshot>;
-
     /// `off`, `automatic` or `schedule`. Runtime only: the document is untouched, and the next
     /// edit to `[night-light]` takes the mode back.
     fn set_schedule(&self, schedule: &str) -> zbus::Result<()>;
 
     fn set_temperature(&self, kelvin: u32) -> zbus::Result<()>;
 
+    fn clear_temperature_override(&self) -> zbus::Result<()>;
+
     fn pause(&self) -> zbus::Result<()>;
 
     fn resume(&self) -> zbus::Result<()>;
+}
+
+impl NightLight1Proxy<'_> {
+    pub async fn snapshot(&self) -> zbus::Result<NightLightSnapshot> {
+        NightLightSnapshot::try_from(&super::get_all(self.inner()).await?)
+            .map_err(zbus::Error::Failure)
+    }
 }
 
 pub type NightLightProvider = Provider<NightLightProviderState>;
@@ -189,9 +117,7 @@ impl Follow for NightLightProviderState {
     }
 }
 
-impl Snapshots for NightLightProviderState {
-    type Snapshot = NightLightSnapshot;
-
+impl PropertyProvider for NightLightProviderState {
     const BUS_NAME: &'static str = GLIMPSE_NIGHT_LIGHT_BUS_NAME;
 
     async fn build(
@@ -200,24 +126,13 @@ impl Snapshots for NightLightProviderState {
     ) -> zbus::Result<Self::Proxy> {
         NightLight1Proxy::builder(connection)
             .destination(owner)?
-            .cache_properties(CacheProperties::Yes)
+            .cache_properties(CacheProperties::No)
             .build()
             .await
     }
 
-    async fn read(proxy: &Self::Proxy) -> zbus::Result<Self::Snapshot> {
-        match proxy.cached_snapshot()? {
-            Some(snapshot) => Ok(snapshot),
-            None => proxy.snapshot().await,
-        }
-    }
-
-    async fn changes(proxy: &Self::Proxy) -> Changes<Self::Snapshot> {
-        changes(proxy.receive_snapshot_changed().await)
-    }
-
-    fn decode(snapshot: Self::Snapshot) -> Result<Self, String> {
-        Ok(Self::decoded(snapshot))
+    fn decode(snapshot: Properties) -> Result<Self, String> {
+        NightLightSnapshot::try_from(&snapshot).map(Self::decoded)
     }
 }
 

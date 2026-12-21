@@ -4,7 +4,7 @@ The compositor contract crate: the shared model, the D-Bus contract, the provide
 and the client mirror.
 
 A compositor-specific provider binary (`glimpse-compositor-niri`, `glimpse-compositor-hyprland`)
-implements `Backend` and `serve()`s it on the session bus as `me.aresa.Glimpse.Compositor`;
+implements `Backend` and `serve()`s it on the session bus as `me.aresa.Glimpse.Session.Compositor`;
 consumers read `CompositorState` through the `CompositorProvider`/`Handle` mirror; keyboard memory
 uses `Handle::keyboard_updates()` to preserve event order. Consumers never see a compositor socket.
 

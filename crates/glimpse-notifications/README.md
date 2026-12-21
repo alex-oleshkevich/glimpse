@@ -10,13 +10,9 @@ missing session bus. The unit bounds the resulting restarts through `StartLimitB
 duplicate stops rather than loops. With the default application id GTK's single-instance handoff
 already exits the second process first; this only surfaces when the ids differ.
 
-**`Post` is how glimpse raises its own notification**, and it is the only way in besides
-`org.freedesktop.Notifications.Notify`. A posted record takes its id from the **same counter** the
-fdo server allocates from, shared with the server as one clone, never a second counter, or two
-id spaces would eventually hand out the same number for different records; with no server exported
-there is no id to give and the command is refused rather than inventing one. Everything after that
-is shared — the same capping, suppression and do-not-disturb gate a notification arriving over fdo
-meets.
+**All submissions use `org.freedesktop.Notifications.Notify`.** The panel sends its own alerts
+only when the standard and Glimpse names share an owner. The server allocates IDs and applies
+the same grouping, limits and Do Not Disturb rules to every submission.
 
 **Grouping keys on the strongest identity a sender has**: its `desktop-entry` hint, else a desktop
 file matching its executable, else **the name it calls itself**, else its bus name. The last two are

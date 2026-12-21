@@ -1,4 +1,4 @@
 [D-BUS Service]
-Name=me.aresa.Glimpse.Agents
+Name=me.aresa.Glimpse.Session.Actions
 Exec=/usr/bin/glimpse-agents
 SystemdService=glimpse-agents.service

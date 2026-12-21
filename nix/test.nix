@@ -28,9 +28,11 @@ let
     def system_checks():
         machine.succeed("test -e /etc/pam.d/glimpse-lock")
         machine.succeed("test -e /etc/systemd/user/glimpse-session.target")
-        machine.succeed("test -e /run/current-system/sw/share/dbus-1/services/me.aresa.Glimpse.Idle.service")
+        machine.succeed("test -e /run/current-system/sw/share/dbus-1/services/me.aresa.Glimpse.Session.Idle.service")
         machine.succeed("test -e /run/current-system/sw/share/dbus-1/services/me.aresa.Glimpse.Shot.service")
         machine.succeed("test -e /run/current-system/sw/share/dbus-1/services/me.aresa.Glimpse.Settings.service")
+        for suffix in ["Calendar1", "Clipboard1", "NightLight1", "Notifications1", "Settings1", "Weather1", "Session.Actions1", "Session.Compositor1", "Session.Idle1", "Shell.Panel1", "Shell.AppletHost1", "Shell.Osd1"]:
+            machine.succeed(f"test -e /run/current-system/sw/share/dbus-1/interfaces/me.aresa.Glimpse.{suffix}.xml")
         machine.succeed("grep -q 'Screenshot=glimpse-shot' /etc/xdg/xdg-desktop-portal/niri-portals.conf")
         machine.succeed("grep -q 'Inhibit=glimpse' /etc/xdg/xdg-desktop-portal/glimpse-portals.conf")
         machine.succeed("grep -q 'Inhibit=glimpse' /etc/xdg/xdg-desktop-portal/hyprland-portals.conf")
@@ -85,7 +87,7 @@ let
         machine.fail("test -e /etc/pam.d/glimpse-lock")
         machine.succeed("/run/booted-system/bin/switch-to-configuration test")
         machine.succeed("test -e /etc/systemd/user/glimpse-session.target")
-        machine.succeed("grep -q 'Exec=${package}/bin/glimpse-idle' /run/current-system/sw/share/dbus-1/services/me.aresa.Glimpse.Idle.service")
+        machine.succeed("grep -q 'Exec=${package}/bin/glimpse-idle' /run/current-system/sw/share/dbus-1/services/me.aresa.Glimpse.Session.Idle.service")
         machine.succeed(f"{user} systemctl --user daemon-reload")
         machine.succeed(f"{user} systemctl --user restart glimpse-session.target")
         machine.wait_until_succeeds(f"{user} systemctl --user is-active glimpse-panel.service", timeout=60)

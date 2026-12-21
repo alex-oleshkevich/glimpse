@@ -1,0 +1,27 @@
+<node>
+  <interface name="me.aresa.Glimpse.NightLight1">
+    <method name="Pause">
+    </method>
+    <method name="Resume">
+    </method>
+    <method name="SetSchedule">
+      <arg name="schedule" type="s" direction="in"/>
+    </method>
+    <method name="SetTemperature">
+      <arg name="kelvin" type="u" direction="in"/>
+    </method>
+    <method name="ClearTemperatureOverride">
+    </method>
+    <property name="Active" type="b" access="read"/>
+    <property name="Configured" type="s" access="read"/>
+    <property name="Manual" type="b" access="read"/>
+    <property name="Overridden" type="b" access="read"/>
+    <property name="Pausable" type="b" access="read"/>
+    <property name="PausedUntilSec" type="x" access="read"/>
+    <property name="Reason" type="s" access="read"/>
+    <property name="Schedule" type="s" access="read"/>
+    <property name="Serving" type="b" access="read"/>
+    <property name="Target" type="u" access="read"/>
+    <property name="Temperature" type="u" access="read"/>
+  </interface>
+</node>

@@ -136,15 +136,34 @@ async fn no_location_exposes_unknown_instead_of_day_or_night() {
         (true, String::new())
     );
     let proxy = Settings1Proxy::new(&connection).await.unwrap();
-    let (available, phase, next_change, reason) = proxy.solar().await.unwrap();
-    assert!(!available);
-    assert_eq!(phase, 0);
-    assert_eq!(next_change, 0);
-    assert!(!reason.is_empty());
-    let (has_fix, latitude, longitude, reason) = proxy.geolocation().await.unwrap();
-    assert!(!has_fix);
-    assert_eq!((latitude, longitude), (0.0, 0.0));
-    assert!(!reason.is_empty());
+    let xml: String = connection
+        .call_method(
+            Some(glimpse_dbus::settings::GLIMPSE_SETTINGS_BUS_NAME),
+            GLIMPSE_SETTINGS_OBJECT_PATH,
+            Some("org.freedesktop.DBus.Introspectable"),
+            "Introspect",
+            &(),
+        )
+        .await
+        .unwrap()
+        .body()
+        .deserialize()
+        .unwrap();
+    glimpse_dbus::testing::check_interface("me.aresa.Glimpse.Settings1", &xml);
+    let properties = glimpse_dbus::get_all(proxy.inner()).await.unwrap();
+    let solar = glimpse_dbus::settings::decode_solar(&properties).unwrap();
+    assert!(!solar.available);
+    assert_eq!(u32::try_from(&properties["Phase"]).unwrap(), 0);
+    assert_eq!(i64::try_from(&properties["NextChangeUsec"]).unwrap(), 0);
+    assert!(!solar.reason.is_empty());
+    let location = glimpse_dbus::settings::decode_geolocation(&properties).unwrap();
+    assert!(!location.available);
+    assert_eq!(f64::try_from(&properties["Latitude"]).unwrap(), 0.0);
+    assert_eq!(f64::try_from(&properties["Longitude"]).unwrap(), 0.0);
+    assert!(!location.reason.is_empty());
+    assert!(
+        matches!(proxy.set_temporary_mode(0).await, Err(zbus::Error::MethodError(name, _, _)) if name.as_str() == "org.freedesktop.DBus.Error.InvalidArgs")
+    );
     services.shutdown().await;
 }
 

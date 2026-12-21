@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::sync::{Notify, watch};
-use weather::{Weather1Proxy, WeatherProviderError, WeatherProviderState, WeatherSnapshot};
+use weather::{PlaceWeatherWire, Weather1Proxy, WeatherProviderError, WeatherProviderState};
 
 #[tokio::test(start_paused = true)]
 async fn retries_double_cap_reset_and_wake_on_owner_changes() {
@@ -120,8 +120,33 @@ struct ActivationWeather;
 #[zbus::interface(name = "me.aresa.Glimpse.Weather1")]
 impl ActivationWeather {
     #[zbus(property)]
-    fn snapshot(&self) -> WeatherSnapshot {
-        (true, false, String::new(), 0, 0, Vec::new())
+    fn available(&self) -> bool {
+        true
+    }
+
+    #[zbus(property)]
+    fn stale(&self) -> bool {
+        false
+    }
+
+    #[zbus(property)]
+    fn reason(&self) -> &str {
+        ""
+    }
+
+    #[zbus(property)]
+    fn updated_at_usec(&self) -> i64 {
+        0
+    }
+
+    #[zbus(property)]
+    fn units(&self) -> u8 {
+        0
+    }
+
+    #[zbus(property)]
+    fn places(&self) -> Vec<PlaceWeatherWire> {
+        Vec::new()
     }
 
     fn refresh(&self) {}
@@ -272,9 +297,7 @@ impl Follow for GatedWeather {
     }
 }
 
-impl Snapshots for GatedWeather {
-    type Snapshot = WeatherSnapshot;
-
+impl PropertyProvider for GatedWeather {
     const BUS_NAME: &'static str = weather::GLIMPSE_WEATHER_BUS_NAME;
 
     async fn build(
@@ -287,7 +310,7 @@ impl Snapshots for GatedWeather {
             gate.arrived.notify_one();
             gate.released.notified().await;
         }
-        let proxy = WeatherProviderState::build(connection, owner).await;
+        let proxy = <WeatherProviderState as PropertyProvider>::build(connection, owner).await;
         if delayed {
             if let Ok(proxy) = &proxy {
                 let _ = WeatherProviderState::read(proxy).await;
@@ -297,16 +320,8 @@ impl Snapshots for GatedWeather {
         proxy
     }
 
-    async fn read(proxy: &Self::Proxy) -> zbus::Result<Self::Snapshot> {
-        WeatherProviderState::read(proxy).await
-    }
-
-    async fn changes(proxy: &Self::Proxy) -> follower::Changes<Self::Snapshot> {
-        WeatherProviderState::changes(proxy).await
-    }
-
-    fn decode(snapshot: Self::Snapshot) -> Result<Self, String> {
-        WeatherProviderState::decode(snapshot).map(Self)
+    fn decode(snapshot: Properties) -> Result<Self, String> {
+        <WeatherProviderState as PropertyProvider>::decode(snapshot).map(Self)
     }
 }
 

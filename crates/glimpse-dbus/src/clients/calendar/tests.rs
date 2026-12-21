@@ -43,19 +43,26 @@ fn snapshot_and_range_preserve_the_calendar_types() {
 #[test]
 fn both_decoders_cap_the_first_512_events_and_every_string() {
     let mut wire = encode_event(&event());
-    wire.0 = "s".repeat(DETAIL + 20);
-    wire.1 = "c".repeat(DETAIL + 20);
-    wire.2 = "é".repeat(10_000);
-    wire.3 = "l".repeat(DETAIL + 20);
-    wire.4 = "d".repeat(DETAIL + 20);
-    wire.5 = "m".repeat(MEETING_URL + 20);
-    wire.6 = "e".repeat(MEETING_URL + 20);
-    wire.7 = "o".repeat(ORGANIZER + 20);
-    wire.13 = "p".repeat(DETAIL + 20);
+    wire.source = "s".repeat(DETAIL + 20);
+    wire.calendar = "c".repeat(DETAIL + 20);
+    wire.summary = "é".repeat(10_000);
+    wire.location = "l".repeat(DETAIL + 20);
+    wire.description = "d".repeat(DETAIL + 20);
+    wire.meeting_url = Some("m".repeat(MEETING_URL + 20));
+    wire.event_url = Some("e".repeat(MEETING_URL + 20));
+    wire.organizer = Some("o".repeat(ORGANIZER + 20));
+    wire.color = Some("p".repeat(DETAIL + 20));
     let mut wires = vec![wire; 600];
-    wires[EVENT_CAP].10 = i64::MIN;
-    let range = decode_range(((false, 0), wires.clone())).unwrap();
-    let snapshot = decode_snapshot(("r".repeat(REASON + 20), (false, 0), wires, 0)).unwrap();
+    wires[EVENT_CAP].start_usec = i64::MIN;
+    let range = decode_range((false, 0, wires.clone())).unwrap();
+    let snapshot = decode_snapshot(CalendarSnapshot {
+        reason: "r".repeat(REASON + 20),
+        truncated: false,
+        truncated_from_usec: 0,
+        entries: wires,
+        revision: 0,
+    })
+    .unwrap();
     assert_eq!(range.events, snapshot.events);
     assert_eq!(range.events.len(), EVENT_CAP);
     let reason = snapshot.reason.unwrap();
@@ -83,15 +90,33 @@ fn invalid_event_and_truncation_timestamps_are_rejected_by_both_decoders() {
     for field in [10, 11] {
         let mut wire = encode_event(&event());
         if field == 10 {
-            wire.10 = i64::MIN;
+            wire.start_usec = i64::MIN;
         } else {
-            wire.11 = i64::MAX;
+            wire.end_usec = i64::MAX;
         }
-        assert!(decode_range(((false, 0), vec![wire.clone()])).is_err());
-        assert!(decode_snapshot((String::new(), (false, 0), vec![wire], 0)).is_err());
+        assert!(decode_range((false, 0, vec![wire.clone()])).is_err());
+        assert!(
+            decode_snapshot(CalendarSnapshot {
+                reason: String::new(),
+                truncated: false,
+                truncated_from_usec: 0,
+                entries: vec![wire],
+                revision: 0
+            })
+            .is_err()
+        );
     }
-    assert!(decode_range(((true, i64::MIN), Vec::new())).is_err());
-    assert!(decode_snapshot((String::new(), (true, i64::MAX), Vec::new(), 0)).is_err());
+    assert!(decode_range((true, i64::MIN, Vec::new())).is_err());
+    assert!(
+        decode_snapshot(CalendarSnapshot {
+            reason: String::new(),
+            truncated: true,
+            truncated_from_usec: i64::MAX,
+            entries: Vec::new(),
+            revision: 0
+        })
+        .is_err()
+    );
 }
 
 #[test]
@@ -134,32 +159,46 @@ fn an_event_that_runs_backwards_or_past_the_span_is_bounded() {
     let unbounded = ending(start + TimeDelta::days(SPAN + 3_000));
     let exact = ending(start + TimeDelta::days(SPAN));
 
-    let reversed_events = decode_range(((false, 0), vec![reversed.clone()]))
+    let reversed_events = decode_range((false, 0, vec![reversed.clone()]))
         .unwrap()
         .events;
     assert_eq!(reversed_events[0].end, reversed_events[0].start);
-    let unbounded_events = decode_range(((false, 0), vec![unbounded.clone()]))
+    let unbounded_events = decode_range((false, 0, vec![unbounded.clone()]))
         .unwrap()
         .events;
     assert_eq!(
         unbounded_events[0].end - unbounded_events[0].start,
         TimeDelta::days(SPAN)
     );
-    let exact = decode_range(((false, 0), vec![exact])).unwrap().events;
+    let exact = decode_range((false, 0, vec![exact])).unwrap().events;
     assert_eq!(exact[0].end - exact[0].start, TimeDelta::days(SPAN));
 
-    let snapshot = decode_snapshot((String::new(), (false, 0), vec![unbounded], 0)).unwrap();
+    let snapshot = decode_snapshot(CalendarSnapshot {
+        reason: String::new(),
+        truncated: false,
+        truncated_from_usec: 0,
+        entries: vec![unbounded],
+        revision: 0,
+    })
+    .unwrap();
     assert_eq!(
         snapshot.events[0].end - snapshot.events[0].start,
         TimeDelta::days(SPAN)
     );
-    let snapshot = decode_snapshot((String::new(), (false, 0), vec![reversed], 0)).unwrap();
+    let snapshot = decode_snapshot(CalendarSnapshot {
+        reason: String::new(),
+        truncated: false,
+        truncated_from_usec: 0,
+        entries: vec![reversed],
+        revision: 0,
+    })
+    .unwrap();
     assert_eq!(snapshot.events[0].end, snapshot.events[0].start);
 }
 
 fn ending(end: chrono::DateTime<chrono::Utc>) -> CalendarEventWire {
     let mut wire = encode_event(&event());
-    wire.11 = end.timestamp_micros();
+    wire.end_usec = end.timestamp_micros();
     wire
 }
 
@@ -177,22 +216,29 @@ fn a_feed_revision_survives_the_snapshot_when_the_events_do_not_change() {
 
     let left = encode_snapshot(&events, None);
     let right = encode_snapshot(&same, None);
-    assert_eq!(left.3, 3);
-    assert_eq!(right.3, 4);
+    assert_eq!(left.revision, 3);
+    assert_eq!(right.revision, 4);
     let state = decode_snapshot(right).unwrap();
     assert_eq!(state.revision, 4);
     assert_eq!(state.events, events.events);
 }
 
 #[test]
-fn the_wire_signatures_are_frozen() {
-    use zbus::zvariant::Type;
-    assert_eq!(
-        CalendarSnapshot::SIGNATURE.to_string(),
-        "(s(bx)a(ssssssss(buu)bxxbs)t)"
-    );
-    assert_eq!(
-        CalendarRange::SIGNATURE.to_string(),
-        "((bx)a(ssssssss(buu)bxxbs))"
-    );
+fn named_event_records_preserve_epoch_zero_and_reject_missing_fields() {
+    let events = CalendarEvents {
+        events: vec![event()],
+        truncated_from: Some(epoch(0).unwrap()),
+        revision: 9,
+    };
+    let wire = encode_snapshot(&events, None);
+    let mut fields = Properties::try_from(Value::from(wire)).unwrap();
+    let decoded = CalendarProviderState::decode(fields.clone()).unwrap();
+    assert_eq!(decoded.events, events.events);
+    assert_eq!(decoded.truncated_from, events.truncated_from);
+    fields.remove("Revision");
+    assert!(CalendarProviderState::decode(fields).is_err());
+    let mut entry = Properties::try_from(Value::from(encode_event(&event()))).unwrap();
+    assert!(entry.contains_key("Guests"));
+    entry.remove("StartUsec");
+    assert!(CalendarEventWire::try_from(Value::from(entry)).is_err());
 }

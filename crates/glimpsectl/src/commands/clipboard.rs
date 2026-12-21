@@ -15,6 +15,20 @@ pub async fn clipboard_list(connection: &Connection, json: bool) -> Result<()> {
         .context("cannot read the clipboard history")?;
 
     if json {
+        let items: Vec<_> = items
+            .iter()
+            .map(|item| {
+                serde_json::json!({
+                    "id": item.id,
+                    "kind": item.kind,
+                    "mime": item.mime,
+                    "pinned": item.pinned,
+                    "copied_at_secs": item.copied_at_secs,
+                    "size": item.size,
+                    "preview": item.preview,
+                })
+            })
+            .collect();
         return emit(&items);
     }
 

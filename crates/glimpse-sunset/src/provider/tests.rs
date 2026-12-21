@@ -9,6 +9,26 @@ use glimpse_dbus::testing::PrivateBus;
 
 use super::*;
 
+async fn wait_for(
+    proxy: &NightLight1Proxy<'_>,
+    matches: impl Fn(&NightLightSnapshot) -> bool,
+) -> NightLightSnapshot {
+    tokio::time::timeout(std::time::Duration::from_secs(15), async {
+        let mut changes = glimpse_dbus::changes(proxy.inner()).await.unwrap();
+        loop {
+            let view = proxy.snapshot().await.unwrap();
+            if matches(&view) {
+                return view;
+            }
+            std::future::poll_fn(|cx| changes.as_mut().poll_next(cx))
+                .await
+                .unwrap();
+        }
+    })
+    .await
+    .unwrap()
+}
+
 #[test]
 fn every_spelling_the_snapshot_prints_is_one_set_schedule_accepts() {
     for mode in [Schedule::Off, Schedule::Automatic, Schedule::Schedule] {
@@ -147,32 +167,13 @@ async fn introspection_and_the_typed_property_match_the_frozen_interface() {
         .await
         .expect("introspection answers");
     let xml: String = reply.body().deserialize().expect("a document");
-    let start = xml
-        .find("<interface name=\"me.aresa.Glimpse.NightLight1\">")
-        .expect("the interface is exported");
-    let end = start + xml[start..].find("</interface>").expect("a close") + "</interface>".len();
-    assert_eq!(
-        &xml[start..end],
-        r#"<interface name="me.aresa.Glimpse.NightLight1">
-    <method name="Pause">
-    </method>
-    <method name="Resume">
-    </method>
-    <method name="SetSchedule">
-      <arg name="schedule" type="s" direction="in"/>
-    </method>
-    <method name="SetTemperature">
-      <arg name="kelvin" type="u" direction="in"/>
-    </method>
-    <property name="Snapshot" type="(sbuubbssbxb)" access="read"/>
-  </interface>"#
-    );
+    glimpse_dbus::testing::check_interface("me.aresa.Glimpse.NightLight1", &xml);
 
     proxy
         .set_schedule("off")
         .await
         .expect("a known mode is accepted");
-    let overridden = proxy.snapshot().await.expect("a snapshot");
+    let overridden = wait_for(&proxy, |snapshot| snapshot.overridden).await;
     assert_eq!(overridden.schedule, "off");
     assert!(overridden.overridden, "the document still says automatic");
     assert_eq!(
@@ -188,10 +189,9 @@ async fn introspection_and_the_typed_property_match_the_frozen_interface() {
     }
     proxy.resume().await.expect("resume while off is harmless");
 
-    proxy
-        .set_schedule("sometimes")
-        .await
-        .expect_err("an unknown mode is refused");
+    assert!(
+        matches!(proxy.set_schedule("sometimes").await, Err(zbus::Error::MethodError(name, _, _)) if name.as_str() == "me.aresa.Glimpse.NightLight1.Error.InvalidSchedule")
+    );
 
     provider.shutdown().await;
     cancel.cancel();
@@ -241,42 +241,31 @@ async fn set_temperature_refuses_out_of_range_and_sets_the_manual_flag_in_range(
         .await
         .expect("a proxy");
 
-    let refused = proxy
-        .set_temperature(999)
-        .await
-        .expect_err("999 is below the accepted range");
-    match &refused {
-        zbus::Error::MethodError(name, detail, _) => {
-            assert_eq!(
-                name.as_str(),
-                "me.aresa.Glimpse.NightLight1.Error.InvalidTemperature"
-            );
-            let detail = detail.clone().unwrap_or_default();
-            assert!(
-                !detail.contains("999"),
-                "the rejected value must not be echoed, got {detail}"
-            );
+    for kelvin in [0, 999, 6501] {
+        let refused = proxy.set_temperature(kelvin).await.unwrap_err();
+        match refused {
+            zbus::Error::MethodError(name, detail, _) => {
+                assert_eq!(
+                    name.as_str(),
+                    "me.aresa.Glimpse.NightLight1.Error.InvalidTemperature"
+                );
+                assert!(!detail.unwrap_or_default().contains("999"));
+            }
+            other => panic!("expected a MethodError, got {other:?}"),
         }
-        other => panic!("expected a MethodError, got {other:?}"),
     }
 
-    proxy
-        .set_temperature(3000)
-        .await
-        .expect("3000 is in range and any Schedule window has a boundary");
-    let manual = proxy.snapshot().await.expect("a snapshot");
-    assert!(manual.manual);
-    assert!(
-        !manual.overridden,
-        "a manual temperature does not change what overridden means"
-    );
-
-    proxy
-        .set_temperature(0)
-        .await
-        .expect("zero clears the override and is always accepted");
-    let cleared = proxy.snapshot().await.expect("a snapshot");
-    assert!(!cleared.manual);
+    for kelvin in [1000, 6500] {
+        proxy.set_temperature(kelvin).await.unwrap();
+        let manual = wait_for(&proxy, |snapshot| {
+            snapshot.manual && snapshot.temperature == kelvin
+        })
+        .await;
+        assert!(!manual.overridden);
+        proxy.clear_temperature_override().await.unwrap();
+        let cleared = wait_for(&proxy, |snapshot| !snapshot.manual).await;
+        assert_eq!(cleared.target, manual.target);
+    }
 
     provider.shutdown().await;
     cancel.cancel();
@@ -315,36 +304,20 @@ async fn pause_and_resume_publish_the_existing_night_deadline_over_a_private_bus
         .await
         .unwrap();
     proxy.pause().await.unwrap();
-    let limit = tokio::time::Instant::now() + std::time::Duration::from_secs(15);
-    let paused = loop {
-        let snapshot = proxy.snapshot().await.unwrap();
-        if snapshot.temperature == 6500 && snapshot.paused_until == deadline.timestamp() {
-            break snapshot;
-        }
-        assert!(
-            tokio::time::Instant::now() < limit,
-            "pause never glided back to neutral"
-        );
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    };
+    let paused = wait_for(&proxy, |snapshot| {
+        snapshot.temperature == 6500 && snapshot.paused_until == deadline.timestamp()
+    })
+    .await;
     assert_eq!(paused.paused_until, deadline.timestamp());
     assert_eq!(paused.temperature, 6500);
     assert!(!paused.active);
     assert!(paused.serving);
     assert_eq!(applied.applied().last(), Some(&6500));
     proxy.resume().await.unwrap();
-    let limit = tokio::time::Instant::now() + std::time::Duration::from_secs(15);
-    let resumed = loop {
-        let snapshot = proxy.snapshot().await.unwrap();
-        if snapshot.temperature == 4200 {
-            break snapshot;
-        }
-        assert!(
-            tokio::time::Instant::now() < limit,
-            "resume never glided back to the night temperature"
-        );
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    };
+    let resumed = wait_for(&proxy, |snapshot| {
+        snapshot.temperature == 4200 && snapshot.paused_until == 0
+    })
+    .await;
     assert_eq!(resumed.paused_until, 0);
     assert_eq!(resumed.temperature, 4200);
     assert!(resumed.active);

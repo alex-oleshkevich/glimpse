@@ -1,6 +1,6 @@
 use glimpse_dbus::notifications::{
-    DoNotDisturbWire, GLIMPSE_NOTIFICATIONS_BUS_NAME, GLIMPSE_NOTIFICATIONS_OBJECT_PATH,
-    NotificationWire, NotificationsProvider, NotificationsSnapshot,
+    GLIMPSE_NOTIFICATIONS_BUS_NAME, GLIMPSE_NOTIFICATIONS_OBJECT_PATH, NotificationUrgency,
+    NotificationsProvider, NotificationsProviderError,
 };
 use glimpse_dbus::testing::PrivateBus;
 use std::sync::{Arc, Mutex};
@@ -12,15 +12,34 @@ use zbus::Connection;
 struct TestProvider {
     calls: Arc<Mutex<Vec<(bool, i64)>>>,
     do_not_disturb: bool,
+    reason: String,
 }
 
 #[zbus::interface(name = "me.aresa.Glimpse.Notifications1")]
 impl TestProvider {
+    #[zbus(property(emits_changed_signal = "invalidates"))]
+    fn entries(&self) -> Vec<glimpse_dbus::Properties> {
+        Vec::new()
+    }
+
     #[zbus(property)]
-    fn snapshot(&self) -> NotificationsSnapshot {
-        let notifications: Vec<NotificationWire> = Vec::new();
-        let do_not_disturb: DoNotDisturbWire = (self.do_not_disturb, 0);
-        (notifications, do_not_disturb, true, String::new())
+    fn do_not_disturb(&self) -> bool {
+        self.do_not_disturb
+    }
+
+    #[zbus(property)]
+    fn until_usec(&self) -> i64 {
+        0
+    }
+
+    #[zbus(property)]
+    fn serving(&self) -> bool {
+        true
+    }
+
+    #[zbus(property)]
+    fn reason(&self) -> &str {
+        &self.reason
     }
 
     async fn dismiss(&self, _id: u32) -> zbus::fdo::Result<()> {
@@ -67,6 +86,7 @@ async fn serve(bus: &PrivateBus, calls: Arc<Mutex<Vec<(bool, i64)>>>) -> Connect
             TestProvider {
                 calls,
                 do_not_disturb: false,
+                reason: String::new(),
             },
         )
         .await
@@ -154,7 +174,7 @@ async fn connected_client_observes_snapshot_changes() {
     interface
         .get()
         .await
-        .snapshot_changed(interface.signal_emitter())
+        .do_not_disturb_changed(interface.signal_emitter())
         .await
         .unwrap();
     wait_until(&mut updates, |state| {
@@ -168,23 +188,20 @@ async fn connected_client_observes_snapshot_changes() {
     provider.shutdown().await;
 }
 
-struct FailingSnapshot;
-
-#[zbus::interface(name = "me.aresa.Glimpse.Notifications1")]
-impl FailingSnapshot {
-    #[zbus(property)]
-    fn snapshot(&self) -> zbus::fdo::Result<NotificationsSnapshot> {
-        Err(zbus::fdo::Error::Failed("x".repeat(5000)))
-    }
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_foreign_name_owner_cannot_publish_an_unbounded_reason() {
     let bus = PrivateBus::start();
     let owner = bus.connection().await;
     owner
         .object_server()
-        .at(GLIMPSE_NOTIFICATIONS_OBJECT_PATH, FailingSnapshot)
+        .at(
+            GLIMPSE_NOTIFICATIONS_OBJECT_PATH,
+            TestProvider {
+                calls: Arc::default(),
+                do_not_disturb: false,
+                reason: "x".repeat(5000),
+            },
+        )
         .await
         .unwrap();
     glimpse_dbus::own_name(&owner, GLIMPSE_NOTIFICATIONS_BUS_NAME)
@@ -194,12 +211,123 @@ async fn a_foreign_name_owner_cannot_publish_an_unbounded_reason() {
     let mut state = provider.handle().subscribe();
     wait_until(&mut state, |state| {
         state
-            .unavailable
-            .as_deref()
-            .is_some_and(|reason| reason.contains("xxxx"))
+            .view
+            .as_ref()
+            .is_some_and(|view| view.reason.contains("xxxx"))
     })
     .await;
-    let reason = provider.handle().snapshot().unavailable.unwrap();
+    let reason = provider.handle().snapshot().view.unwrap().reason;
     assert!(reason.chars().count() <= 241);
     provider.shutdown().await;
+}
+const STANDARD_NAME: &str = "org.freedesktop.Notifications";
+const STANDARD_PATH: &str = "/org/freedesktop/Notifications";
+
+#[derive(Clone, Default)]
+struct Standard {
+    hits: Arc<std::sync::atomic::AtomicUsize>,
+    called: Arc<tokio::sync::Notify>,
+    resume: Arc<tokio::sync::Notify>,
+}
+
+#[zbus::interface(name = "org.freedesktop.Notifications")]
+impl Standard {
+    #[allow(clippy::too_many_arguments)]
+    async fn notify(
+        &self,
+        app_name: &str,
+        replaces_id: u32,
+        icon: &str,
+        summary: &str,
+        body: &str,
+        actions: Vec<String>,
+        hints: glimpse_dbus::Properties,
+        timeout: i32,
+        #[zbus(header)] header: zbus::message::Header<'_>,
+    ) -> u32 {
+        self.hits.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        assert!(header.destination().unwrap().as_str().starts_with(':'));
+        assert_eq!(
+            (app_name, replaces_id, icon, summary, body, timeout),
+            ("Panel", 0, "test-icon", "alert", "sensitive", -1)
+        );
+        assert!(actions.is_empty());
+        assert_eq!(hints.len(), 2);
+        assert_eq!(
+            <&str>::try_from(&hints["desktop-entry"]).unwrap(),
+            "me.test.Panel"
+        );
+        assert_eq!(u8::try_from(&hints["urgency"]).unwrap(), 2);
+        self.called.notify_one();
+        self.resume.notified().await;
+        37
+    }
+}
+
+#[tokio::test]
+async fn panel_alert_is_pinned_to_the_shared_owner_and_never_redirected() {
+    use std::sync::atomic::Ordering;
+    let bus = PrivateBus::start();
+    let server = serve(&bus, Arc::default()).await;
+    let standard = Standard::default();
+    server
+        .object_server()
+        .at(STANDARD_PATH, standard.clone())
+        .await
+        .unwrap();
+    let competitor = bus.connection().await;
+    let foreign = Standard::default();
+    competitor
+        .object_server()
+        .at(STANDARD_PATH, foreign.clone())
+        .await
+        .unwrap();
+    let mut follower = NotificationsProvider::start(bus.connection().await);
+    let handle = follower.handle();
+    let mut updates = handle.subscribe();
+    wait_until(&mut updates, complete).await;
+    let post = || {
+        handle.post(
+            "Panel",
+            "me.test.Panel",
+            "test-icon",
+            "alert",
+            "sensitive",
+            NotificationUrgency::Critical,
+        )
+    };
+    assert!(post().await.is_err());
+    glimpse_dbus::own_name(&competitor, STANDARD_NAME)
+        .await
+        .unwrap();
+    assert!(matches!(
+        post().await,
+        Err(NotificationsProviderError::Unavailable(_))
+    ));
+    competitor.release_name(STANDARD_NAME).await.unwrap();
+    glimpse_dbus::own_name(&server, STANDARD_NAME)
+        .await
+        .unwrap();
+    assert!(matches!(
+        handle
+            .post("", "", "", "", "", NotificationUrgency::Normal)
+            .await,
+        Err(NotificationsProviderError::InvalidAction(_))
+    ));
+    let replace = async {
+        tokio::time::timeout(Duration::from_secs(3), standard.called.notified())
+            .await
+            .unwrap();
+        server.release_name(STANDARD_NAME).await.unwrap();
+        glimpse_dbus::own_name(&competitor, STANDARD_NAME)
+            .await
+            .unwrap();
+        standard.resume.notify_one();
+    };
+    let (result, ()) = tokio::join!(post(), replace);
+    assert_eq!(result.unwrap(), 37);
+    assert!(post().await.is_err());
+    assert_eq!(standard.hits.load(Ordering::SeqCst), 1);
+    assert_eq!(foreign.hits.load(Ordering::SeqCst), 0);
+    follower.shutdown().await;
 }

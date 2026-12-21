@@ -343,7 +343,7 @@ fn check_env(env: &HashMap<String, String>) -> zbus::fdo::Result<()> {
     }
 }
 
-#[zbus::interface(name = "me.aresa.Glimpse.AppletHost1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Shell.AppletHost1")]
 impl AppletHost {
     #[allow(clippy::too_many_arguments)]
     async fn attach(

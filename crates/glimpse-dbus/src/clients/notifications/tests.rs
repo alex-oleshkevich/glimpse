@@ -1,28 +1,49 @@
 use super::*;
-use zbus::zvariant::Type;
+use zbus::zvariant::{OwnedValue, Str};
 
-fn wire(summary: String, body: String, actions: Vec<(String, String)>) -> NotificationWire {
-    (
-        7,
-        "app".to_owned(),
-        "App".to_owned(),
-        0,
-        summary,
-        body,
-        String::new(),
-        String::new(),
-        255,
-        actions,
-        -1.0,
-        1_234_567_890,
-        true,
-        false,
-        -1,
-    )
+fn wire(summary: String, body: String, actions: Vec<(String, String)>) -> Properties {
+    let actions: Vec<_> = actions
+        .into_iter()
+        .map(|(key, label)| {
+            Properties::from([
+                ("Key".into(), Str::from(key).into()),
+                ("Label".into(), Str::from(label).into()),
+            ])
+        })
+        .collect();
+    Properties::from([
+        ("Id".into(), 7u32.into()),
+        ("AppId".into(), Str::from("app").into()),
+        ("AppName".into(), Str::from("App").into()),
+        ("Summary".into(), Str::from(summary).into()),
+        ("Body".into(), Str::from(body).into()),
+        ("Urgency".into(), 255u8.into()),
+        (
+            "Actions".into(),
+            OwnedValue::try_from(Value::from(actions)).unwrap(),
+        ),
+        ("CreatedUsec".into(), 1_234_567_890i64.into()),
+        ("Unread".into(), true.into()),
+        ("Resident".into(), false.into()),
+        ("ExpireTimeoutMs".into(), (-1i32).into()),
+    ])
+}
+
+fn properties(entries: Vec<Properties>) -> Properties {
+    Properties::from([
+        (
+            "Entries".into(),
+            OwnedValue::try_from(Value::from(entries)).unwrap(),
+        ),
+        ("DoNotDisturb".into(), false.into()),
+        ("UntilUsec".into(), 0i64.into()),
+        ("Serving".into(), true.into()),
+        ("Reason".into(), Str::from("").into()),
+    ])
 }
 
 #[test]
-fn wire_sentinels_become_absent_fields_rather_than_defaults() {
+fn missing_fields_stay_absent() {
     let decoded = decode_notification(wire(
         "Summary".to_owned(),
         String::new(),
@@ -30,11 +51,11 @@ fn wire_sentinels_become_absent_fields_rather_than_defaults() {
     ))
     .expect("the wire is readable");
 
-    assert_eq!(decoded.app_pid, None, "pid 0 means absent");
+    assert_eq!(decoded.app_pid, None);
     assert_eq!(decoded.body, None, "an empty body is absent");
     assert_eq!(decoded.icon, None);
     assert_eq!(decoded.image, None);
-    assert_eq!(decoded.progress, None, "-1.0 means absent");
+    assert_eq!(decoded.progress, None);
     assert_eq!(decoded.urgency, NotificationUrgency::Unknown);
     assert_eq!(decoded.actions[0].key, "reply");
     assert_eq!(decoded.created.timestamp_micros(), 1_234_567_890);
@@ -63,9 +84,9 @@ fn untrusted_text_is_bounded_before_anything_can_render_it() {
 fn one_unreadable_record_costs_its_row_rather_than_the_whole_surface() {
     let readable = wire("Readable".to_owned(), String::new(), Vec::new());
     let mut unreadable = wire("Unreadable".to_owned(), String::new(), Vec::new());
-    unreadable.11 = i64::MAX;
+    unreadable.insert("CreatedUsec".into(), i64::MAX.into());
 
-    let view = decode_snapshot((vec![unreadable, readable], (false, 0), true, String::new()))
+    let view = decode_snapshot(properties(vec![unreadable, readable]))
         .expect("the snapshot is still readable");
 
     assert_eq!(view.notifications.len(), 1);
@@ -74,13 +95,17 @@ fn one_unreadable_record_costs_its_row_rather_than_the_whole_surface() {
 }
 
 #[test]
-fn wire_signatures_match_the_versioned_contract() {
-    assert_eq!(NotificationWire::SIGNATURE, "(ussissssya(ss)dxbbi)");
-    assert_eq!(DoNotDisturbWire::SIGNATURE, "(bx)");
-    assert_eq!(
-        NotificationsSnapshot::SIGNATURE,
-        "(a(ussissssya(ss)dxbbi)(bx)bs)"
-    );
+fn zero_progress_is_present_and_expiry_zero_is_indefinite() {
+    let mut entry = wire("summary".into(), String::new(), Vec::new());
+    entry.insert("Progress".into(), 0.0f64.into());
+    let mut fields = properties(vec![entry]);
+    fields.insert("DoNotDisturb".into(), true.into());
+    let view = decode_snapshot(fields.clone()).unwrap();
+    assert_eq!(view.notifications[0].progress, Some(0.0));
+    assert!(view.do_not_disturb.enabled);
+    assert_eq!(view.do_not_disturb.until, None);
+    fields.remove("UntilUsec");
+    assert!(decode_snapshot(fields).is_err());
 }
 
 #[test]
@@ -94,7 +119,7 @@ fn an_action_key_and_an_application_id_round_trip_unchanged() {
             ("a\tb".to_owned(), "Tab".to_owned()),
         ],
     );
-    record.1 = "my  app".to_owned();
+    record.insert("AppId".into(), Str::from("my  app").into());
 
     let decoded = decode_notification(record).expect("the wire is readable");
 
@@ -133,20 +158,15 @@ fn an_action_key_that_is_empty_or_over_its_cap_drops_only_that_action() {
 #[test]
 fn an_application_id_that_is_empty_or_over_its_cap_drops_the_notification() {
     let mut empty = wire("Empty".to_owned(), String::new(), Vec::new());
-    empty.1 = String::new();
+    empty.insert("AppId".into(), Str::from("").into());
     let mut oversized = wire("Oversized".to_owned(), String::new(), Vec::new());
-    oversized.1 = "a".repeat(APP_ID + 1);
+    oversized.insert("AppId".into(), Str::from("a".repeat(APP_ID + 1)).into());
 
-    let view = decode_snapshot((
-        vec![
-            empty,
-            oversized,
-            wire("Kept".to_owned(), String::new(), Vec::new()),
-        ],
-        (false, 0),
-        true,
-        String::new(),
-    ))
+    let view = decode_snapshot(properties(vec![
+        empty,
+        oversized,
+        wire("Kept".to_owned(), String::new(), Vec::new()),
+    ]))
     .expect("the snapshot is readable");
 
     let summaries: Vec<&str> = view

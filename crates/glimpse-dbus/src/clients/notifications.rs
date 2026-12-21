@@ -1,10 +1,13 @@
 use super::follower::{
-    Changes, Follow, Provider, ProviderError, ProviderHandle, REASON, Snapshots, call, changes,
+    Follow, PropertyProvider, Provider, ProviderError, ProviderHandle, REASON, call,
 };
-use super::{epoch, optional_clean};
+use super::freedesktop_notifications::FreedesktopNotificationsProxy;
+use super::{Properties, epoch, required, text};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use zbus::proxy::CacheProperties;
+use zbus::zvariant::Value;
 
 /// Urgency as the freedesktop specification defines it. Internally tagged for the same reason
 /// `Condition` is: a sender may send a byte outside the three the specification names, and that
@@ -91,53 +94,19 @@ pub struct NotificationsDnd {
 pub const GLIMPSE_NOTIFICATIONS_BUS_NAME: &str = "me.aresa.Glimpse.Notifications";
 pub const GLIMPSE_NOTIFICATIONS_OBJECT_PATH: &str = "/me/aresa/Glimpse/Notifications";
 
-pub type NotificationWire = (
-    u32,                   // notification ID
-    String,                // application ID
-    String,                // application display name
-    i32,                   // application process ID, or 0 when absent
-    String,                // summary
-    String,                // body, or empty when absent
-    String,                // icon, or empty when absent
-    String,                // image, or empty when absent
-    u8,                    // urgency: 0 low, 1 normal, 2 critical, 255 unknown
-    Vec<(String, String)>, // action key and label pairs
-    f64,                   // progress, or -1.0 when absent
-    i64,                   // creation time in Unix microseconds
-    bool,                  // unread
-    bool,                  // resident
-    i32,                   // expire timeout: -1 server default, 0 never, else milliseconds
-);
-
-pub type DoNotDisturbWire = (bool, i64);
-
-pub type NotificationsSnapshot = (Vec<NotificationWire>, DoNotDisturbWire, bool, String);
-
 #[zbus::proxy(
     interface = "me.aresa.Glimpse.Notifications1",
     default_service = "me.aresa.Glimpse.Notifications",
     default_path = "/me/aresa/Glimpse/Notifications"
 )]
 pub trait Notifications1 {
-    #[zbus(property)]
-    fn snapshot(&self) -> zbus::Result<NotificationsSnapshot>;
-
     fn dismiss(&self, id: u32) -> zbus::Result<()>;
     fn remove(&self, id: u32) -> zbus::Result<()>;
     fn activate(&self, id: u32, activation_token: &str) -> zbus::Result<()>;
     fn invoke_action(&self, id: u32, action_key: &str, activation_token: &str) -> zbus::Result<()>;
     fn clear_application(&self, application_id: &str) -> zbus::Result<()>;
     fn clear_all(&self) -> zbus::Result<()>;
-    fn post(
-        &self,
-        app_name: &str,
-        app_id: &str,
-        icon: &str,
-        summary: &str,
-        body: &str,
-        urgency: u32,
-    ) -> zbus::Result<u32>;
-    fn set_do_not_disturb(&self, enabled: bool, until: i64) -> zbus::Result<()>;
+    fn set_do_not_disturb(&self, enabled: bool, until_us: i64) -> zbus::Result<()>;
 }
 
 #[derive(Clone, PartialEq, serde::Serialize)]
@@ -157,74 +126,84 @@ const ACTION_LABEL: usize = 120;
 const ACTION_KEY: usize = 64;
 const MOST_ACTIONS: usize = 8;
 
-pub fn decode_snapshot(snapshot: NotificationsSnapshot) -> Result<NotificationsView, String> {
-    let (records, dnd, serving, reason) = snapshot;
+impl Notifications1Proxy<'_> {
+    pub async fn snapshot(&self) -> zbus::Result<NotificationsView> {
+        decode_snapshot(super::get_all(self.inner()).await?).map_err(zbus::Error::Failure)
+    }
+}
+
+fn records(properties: &mut Properties, key: &str) -> Result<Vec<Properties>, String> {
+    properties
+        .remove(key)
+        .ok_or_else(|| format!("missing {key}"))?
+        .try_into()
+        .map_err(|_| format!("invalid {key}"))
+}
+
+fn decode_snapshot(mut properties: Properties) -> Result<NotificationsView, String> {
+    let until = required::<i64>(&properties, "UntilUsec")?;
     Ok(NotificationsView {
-        notifications: records
+        notifications: records(&mut properties, "Entries")?
             .into_iter()
-            .filter_map(|wire| decode_notification(wire).ok())
+            .filter_map(|record| decode_notification(record).ok())
             .collect(),
-        do_not_disturb: decode_do_not_disturb(dnd)?,
-        serving,
-        reason: glimpse_utils::clean(&reason, REASON),
+        do_not_disturb: DoNotDisturb {
+            enabled: required(&properties, "DoNotDisturb")?,
+            until: (until != 0).then(|| epoch(until)).transpose()?,
+        },
+        serving: required(&properties, "Serving")?,
+        reason: glimpse_utils::clean(required(&properties, "Reason")?, REASON),
     })
 }
 
-fn decode_notification(wire: NotificationWire) -> Result<NotificationRecord, String> {
-    let (
-        id,
-        app_id,
-        app_name,
-        app_pid,
-        summary,
-        body,
-        icon,
-        image,
-        urgency,
-        actions,
-        progress,
-        created,
-        unread,
-        resident,
-        expire_timeout,
-    ) = wire;
-    if !is_identifier(&app_id, APP_ID) {
+fn decode_notification(mut wire: Properties) -> Result<NotificationRecord, String> {
+    let actions = records(&mut wire, "Actions")?;
+    let app_id: &str = required(&wire, "AppId")?;
+    if !is_identifier(app_id, APP_ID) {
         return Err("notification application id is empty or too long".to_owned());
     }
+    let progress = wire
+        .get("Progress")
+        .map(f64::try_from)
+        .transpose()
+        .map_err(|_| "invalid progress")?;
+    if progress.is_some_and(|progress| !(0.0..=1.0).contains(&progress)) {
+        return Err("invalid progress".into());
+    }
     Ok(NotificationRecord {
-        id,
-        app_id,
-        app_name: glimpse_utils::clean(&app_name, APP_NAME),
-        app_pid: (app_pid != 0).then_some(app_pid),
-        summary: glimpse_utils::clean(&summary, SUMMARY),
-        body: (!body.trim().is_empty()).then(|| glimpse_utils::markup::sanitize_body(&body)),
-        icon: optional_clean(icon, ICON),
-        image: optional_clean(image, IMAGE),
-        urgency: decode_urgency(urgency),
+        id: required(&wire, "Id")?,
+        app_id: app_id.to_owned(),
+        app_name: glimpse_utils::clean(required(&wire, "AppName")?, APP_NAME),
+        app_pid: wire
+            .get("AppPid")
+            .map(i32::try_from)
+            .transpose()
+            .map_err(|_| "invalid AppPid")?,
+        summary: glimpse_utils::clean(required(&wire, "Summary")?, SUMMARY),
+        body: wire
+            .get("Body")
+            .and_then(|value| <&str>::try_from(value).ok())
+            .filter(|body| !body.trim().is_empty())
+            .map(glimpse_utils::markup::sanitize_body),
+        icon: text(&wire, "Icon", ICON),
+        image: text(&wire, "Image", IMAGE),
+        urgency: decode_urgency(required(&wire, "Urgency")?),
         actions: actions
             .into_iter()
-            .filter(|(key, _)| is_identifier(key, ACTION_KEY))
-            .take(MOST_ACTIONS)
-            .map(|(key, label)| NotificationAction {
-                key,
-                label: glimpse_utils::clean(&label, ACTION_LABEL),
+            .filter_map(|action| {
+                let key: &str = required(&action, "Key").ok()?;
+                is_identifier(key, ACTION_KEY).then_some(NotificationAction {
+                    key: key.to_owned(),
+                    label: glimpse_utils::clean(required(&action, "Label").ok()?, ACTION_LABEL),
+                })
             })
+            .take(MOST_ACTIONS)
             .collect(),
-        progress: (progress >= 0.0).then_some(progress),
-        created: epoch(created)?,
-        unread,
-        resident,
-        expire_timeout,
-    })
-}
-
-fn decode_do_not_disturb((enabled, until): DoNotDisturbWire) -> Result<DoNotDisturb, String> {
-    Ok(DoNotDisturb {
-        enabled,
-        until: match until {
-            0 => None,
-            value => Some(epoch(value)?),
-        },
+        progress,
+        created: epoch(required(&wire, "CreatedUsec")?)?,
+        unread: required(&wire, "Unread")?,
+        resident: required(&wire, "Resident")?,
+        expire_timeout: required(&wire, "ExpireTimeoutMs")?,
     })
 }
 
@@ -249,10 +228,6 @@ pub fn encode_urgency(urgency: NotificationUrgency) -> u8 {
     }
 }
 
-pub fn urgency_from_wire(urgency: u32) -> NotificationUrgency {
-    decode_urgency(u8::try_from(urgency).unwrap_or(1))
-}
-
 pub type NotificationsProvider = Provider<NotificationsProviderState>;
 pub type NotificationsProviderHandle = ProviderHandle<NotificationsProviderState>;
 
@@ -263,16 +238,6 @@ pub struct NotificationsProviderState {
 }
 
 impl NotificationsProviderState {
-    fn decoded(snapshot: NotificationsSnapshot) -> Self {
-        match decode_snapshot(snapshot) {
-            Ok(view) => Self {
-                view: Some(view),
-                unavailable: None,
-            },
-            Err(reason) => Self::unavailable(reason),
-        }
-    }
-
     fn unavailable(reason: impl Into<String>) -> Self {
         Self {
             view: None,
@@ -296,9 +261,7 @@ impl Follow for NotificationsProviderState {
     }
 }
 
-impl Snapshots for NotificationsProviderState {
-    type Snapshot = NotificationsSnapshot;
-
+impl PropertyProvider for NotificationsProviderState {
     const BUS_NAME: &'static str = GLIMPSE_NOTIFICATIONS_BUS_NAME;
 
     async fn build(
@@ -307,24 +270,16 @@ impl Snapshots for NotificationsProviderState {
     ) -> zbus::Result<Self::Proxy> {
         Notifications1Proxy::builder(connection)
             .destination(owner)?
-            .cache_properties(CacheProperties::Yes)
+            .cache_properties(CacheProperties::No)
             .build()
             .await
     }
 
-    async fn read(proxy: &Self::Proxy) -> zbus::Result<Self::Snapshot> {
-        match proxy.cached_snapshot()? {
-            Some(snapshot) => Ok(snapshot),
-            None => proxy.snapshot().await,
-        }
-    }
-
-    async fn changes(proxy: &Self::Proxy) -> Changes<Self::Snapshot> {
-        changes(proxy.receive_snapshot_changed().await)
-    }
-
-    fn decode(snapshot: Self::Snapshot) -> Result<Self, String> {
-        Ok(Self::decoded(snapshot))
+    fn decode(snapshot: Properties) -> Result<Self, String> {
+        Ok(Self {
+            view: Some(decode_snapshot(snapshot)?),
+            unavailable: None,
+        })
     }
 }
 
@@ -420,12 +375,54 @@ impl NotificationsProviderHandle {
         body: &str,
         urgency: NotificationUrgency,
     ) -> Result<u32, NotificationsProviderError> {
-        let urgency = u32::from(encode_urgency(urgency));
-        call(
-            self.proxy()
+        if summary.trim().is_empty() {
+            return Err(NotificationsProviderError::InvalidAction(
+                "a notification needs a summary".into(),
+            ));
+        }
+        let proxy = self.proxy().await?;
+        if !self
+            .subscribe()
+            .borrow()
+            .view
+            .as_ref()
+            .is_some_and(|view| view.serving)
+        {
+            return Err(NotificationsProviderError::Unavailable(
+                "not serving notifications".into(),
+            ));
+        }
+        let connection = proxy.inner().connection();
+        let owner = proxy.inner().destination();
+        let dbus =
+            call::<_, NotificationsProviderError>(zbus::fdo::DBusProxy::new(connection)).await?;
+        for name in [
+            GLIMPSE_NOTIFICATIONS_BUS_NAME,
+            "org.freedesktop.Notifications",
+        ] {
+            let current = call::<_, NotificationsProviderError>(async {
+                Ok(dbus.get_name_owner(name.try_into()?).await?)
+            })
+            .await?;
+            if current.as_str() != owner.as_str() {
+                return Err(NotificationsProviderError::Unavailable(
+                    "notification owner changed".into(),
+                ));
+            }
+        }
+        let hints = HashMap::from([
+            ("desktop-entry", Value::from(app_id)),
+            ("urgency", Value::from(encode_urgency(urgency))),
+        ]);
+        call(async {
+            FreedesktopNotificationsProxy::builder(connection)
+                .destination(owner.clone())?
+                .cache_properties(CacheProperties::No)
+                .build()
                 .await?
-                .post(app_name, app_id, icon, summary, body, urgency),
-        )
+                .notify(app_name, 0, icon, summary, body, &[], hints, -1)
+                .await
+        })
         .await
     }
 

@@ -1,0 +1,18 @@
+<node>
+  <interface name="me.aresa.Glimpse.Session.Idle1">
+    <method name="Hold">
+      <arg name="seconds" type="u" direction="in"/>
+      <arg name="id" type="t" direction="out"/>
+    </method>
+    <method name="Release">
+      <arg name="id" type="t" direction="in"/>
+    </method>
+    <property name="Health" type="a{sv}" access="read"/>
+    <property name="HoldExpiries" type="a{tt}" access="read">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="invalidates"/>
+    </property>
+    <property name="Inhibitors" type="aa{sv}" access="read">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="invalidates"/>
+    </property>
+  </interface>
+</node>

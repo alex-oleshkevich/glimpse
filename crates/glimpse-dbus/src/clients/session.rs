@@ -1,10 +1,10 @@
-pub const AGENTS_BUS_NAME: &str = "me.aresa.Glimpse.Agents";
-pub const SESSION_PATH: &str = "/me/aresa/Glimpse/Session";
+pub const AGENTS_BUS_NAME: &str = "me.aresa.Glimpse.Session.Actions";
+pub const SESSION_PATH: &str = "/me/aresa/Glimpse/Session/Actions";
 
 #[zbus::proxy(
-    interface = "me.aresa.Glimpse.Session",
-    default_service = "me.aresa.Glimpse.Agents",
-    default_path = "/me/aresa/Glimpse/Session"
+    interface = "me.aresa.Glimpse.Session.Actions1",
+    default_service = "me.aresa.Glimpse.Session.Actions",
+    default_path = "/me/aresa/Glimpse/Session/Actions"
 )]
 pub trait Session {
     fn request_action(&self, action: &str) -> zbus::Result<()>;

@@ -1,8 +1,9 @@
 use chrono::DateTime;
 use glimpse_dbus::calendar::{
-    CalendarRange, CalendarSnapshot, GLIMPSE_CALENDAR_BUS_NAME, GLIMPSE_CALENDAR_OBJECT_PATH,
+    CalendarEventWire, CalendarSnapshot, GLIMPSE_CALENDAR_BUS_NAME, GLIMPSE_CALENDAR_OBJECT_PATH,
     encode_range, encode_snapshot,
 };
+use glimpse_dbus::provider::Changes;
 use glimpse_dbus::{Exported, Snapshot};
 use glimpse_services::{CalendarHandle, CommandError};
 use zbus::{Connection, DBusError};
@@ -18,29 +19,62 @@ pub enum Error {
 
 pub(crate) struct Provider {
     calendar: CalendarHandle,
+    view: CalendarSnapshot,
 }
 
 impl Snapshot for Provider {
-    async fn emit_snapshot_changed(
-        &self,
-        emitter: &zbus::object_server::SignalEmitter<'_>,
-    ) -> zbus::Result<()> {
-        self.snapshot_changed(emitter).await
+    fn publish(&mut self) -> Changes {
+        let next = snapshot(&self.calendar);
+        let mut changes = Changes::default();
+        changes.compare("Reason", &self.view.reason, &next.reason);
+        changes.compare("Truncated", &self.view.truncated, &next.truncated);
+        changes.compare(
+            "TruncatedFromUsec",
+            &self.view.truncated_from_usec,
+            &next.truncated_from_usec,
+        );
+        if self.view.entries != next.entries {
+            changes.invalidate("Entries");
+        }
+        changes.compare("Revision", &self.view.revision, &next.revision);
+        self.view = next;
+        changes
     }
 }
 
 #[zbus::interface(name = "me.aresa.Glimpse.Calendar1")]
 impl Provider {
     #[zbus(property)]
-    fn snapshot(&self) -> CalendarSnapshot {
-        let health = self.calendar.health();
-        encode_snapshot(
-            &self.calendar.snapshot().events,
-            health.borrow().unavailable_reason(),
-        )
+    fn reason(&self) -> &str {
+        &self.view.reason
     }
 
-    async fn events(&self, from_us: i64, to_us: i64) -> Result<CalendarRange, Error> {
+    #[zbus(property)]
+    fn truncated(&self) -> bool {
+        self.view.truncated
+    }
+
+    #[zbus(property)]
+    fn truncated_from_usec(&self) -> i64 {
+        self.view.truncated_from_usec
+    }
+
+    #[zbus(property(emits_changed_signal = "invalidates"))]
+    fn entries(&self) -> Vec<CalendarEventWire> {
+        self.view.entries.clone()
+    }
+
+    #[zbus(property)]
+    fn revision(&self) -> u64 {
+        self.view.revision
+    }
+
+    #[zbus(out_args("truncated", "truncated_from_us", "entries"))]
+    async fn events(
+        &self,
+        from_us: i64,
+        to_us: i64,
+    ) -> Result<(bool, i64, Vec<CalendarEventWire>), Error> {
         let from = DateTime::from_timestamp_micros(from_us)
             .ok_or_else(|| Error::InvalidRange("from timestamp is out of range".to_owned()))?;
         let to = DateTime::from_timestamp_micros(to_us)
@@ -55,6 +89,14 @@ impl Provider {
     async fn refresh(&self) -> Result<(), Error> {
         self.calendar.refresh().await.map_err(Error::from)
     }
+}
+
+fn snapshot(calendar: &CalendarHandle) -> CalendarSnapshot {
+    let health = calendar.health();
+    encode_snapshot(
+        &calendar.snapshot().events,
+        health.borrow().unavailable_reason(),
+    )
 }
 
 impl From<CommandError> for Error {
@@ -77,15 +119,17 @@ pub(crate) async fn start(
         .wait_for(|state| state.events.revision != 0)
         .await
         .map_err(|error| zbus::Error::Failure(error.to_string()))?;
+    let health = calendar.health();
     Exported::serve(
         connection,
         GLIMPSE_CALENDAR_BUS_NAME,
         GLIMPSE_CALENDAR_OBJECT_PATH,
         Provider {
-            calendar: calendar.clone(),
+            view: snapshot(&calendar),
+            calendar,
         },
         state,
-        calendar.health(),
+        health,
     )
     .await
 }

@@ -32,7 +32,7 @@ activation passes those bytes.
 
 **`Exported` puts the object up before it asks for the name**, so a `Get` arriving between the two
 finds something behind it; a refused name takes the object back down. It owns export, `own_name`,
-re-emitting the interface's snapshot property on every state or health change, and release on shutdown.
+publishing changed properties after state or health updates, and release on shutdown.
 
 **A single-service provider supplies two `watch::Receiver`s and a `Snapshot` impl** —
 `Exported::serve` runs its loop. A provider owning several services supplies its change loop to
@@ -87,15 +87,11 @@ signatures to check against.
 consumer. `clients/mod.rs` holds what more than one decoder needs — `optional_clean`, `epoch` — so a
 timestamp is never decoded twice.
 
-**A provider state carries decoded values, never the wire tuple.** A follower decodes once and
-every consumer shares the result; an undecodable snapshot is unavailable, like a dead provider.
-The settings provider's `Solar` property is `(buxs)`: availability, phase (`0` unknown, `1` day,
-`2` night), the next boundary as UTC microseconds since the Unix epoch (`0` means no boundary),
-and an unavailable reason. Available states carry an empty reason. The solar follower clears its
-phase on invalid data, owner loss or bus loss and reads a fresh snapshot when an owner appears.
-`Geolocation` is `(bdds)`: fix presence, latitude and longitude in degrees, and an unavailable
-reason. Absent fixes use zero coordinates. A cached fix remains present with a nonempty reason
-when GeoClue degrades. The settings follower validates coordinates and clears them on owner or bus loss.
+**A follower decodes a complete property set once.** Consumers share the resulting domain view.
+Settings reports `Phase` as unknown (0), day (1) or night (2). `NextChangeUsec` is the next
+boundary in Unix microseconds, or zero when absent. Check `HasFix` before using coordinates.
+A cached fix can remain valid with a nonempty `LocationReason` while GeoClue is degraded.
+Owner loss clears the phase and the fix. A new owner supplies a fresh view.
 
 **A follower's loss policy is chosen per provider.** Weather keeps its last reading marked `stale`,
 since an empty comeback must not strand the flag on nothing. Notifications and night light discard
@@ -108,8 +104,7 @@ calendar start by D-Bus activation alone, so the follower's first request is wha
 nothing can activate, such as the compositor provider, gets no proxy and parks on "provider has no
 bus owner" until an owner appears; after an owner is lost no follower activates again.
 
-**`NightLightProviderHandle::set_temperature(0)` clears the override, not 0 kelvin** — that sentinel
-belongs to `glimpse-sunset` and is documented only in its README.
+**Only `ClearTemperatureOverride` resets the temperature.** Reject a zero kelvin request.
 
 **A reader caps text the writer already capped** — trusting the cap already applied would mean
 trusting a bus name rather than a process. An identifier the provider matches byte for byte (an action

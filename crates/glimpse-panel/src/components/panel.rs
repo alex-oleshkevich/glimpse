@@ -171,6 +171,7 @@ pub struct Config {
     pub edge_reveal: bool,
     pub hide_delay: Duration,
     pub handles: crate::services::Handles,
+    pub control_actions: gio::SimpleActionGroup,
     pub dialog: relm4::Sender<crate::app::AppInput>,
 }
 
@@ -637,6 +638,7 @@ impl Panel {
                                 Rc::clone(&self.catcher),
                                 slot_info(config, zone, index, &name),
                                 Arc::clone(&config.handles.osd_quiet),
+                                config.control_actions.clone(),
                             )
                         }),
                     }),
