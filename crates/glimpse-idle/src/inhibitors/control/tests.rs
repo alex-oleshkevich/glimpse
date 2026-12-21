@@ -482,7 +482,7 @@ async fn health_reports_every_backend_from_the_one_shared_value() {
     health.degraded(Backend::Login1, "cannot reach org.freedesktop.login1");
     health.degraded(Backend::Wayland, "no ext-idle-notify-v1");
 
-    publish(&server.view, sample(&registry, &health).await);
+    server.publish(sample(&registry, &health).await);
     let reported = InhibitorsHealth::try_from(server.health()).unwrap();
     assert_eq!(reported.screen_saver.message, "Bus name already owned");
     assert_eq!(reported.portal.message, "Bus name already owned");

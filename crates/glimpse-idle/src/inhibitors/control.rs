@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use glimpse_dbus::Exported;
@@ -19,7 +19,7 @@ const MAX_SLEEP_SECS: u64 = 30;
 pub struct Idle1Server {
     registry: Arc<SharedRegistry>,
     login1: Option<Login1ManagerProxy<'static>>,
-    view: watch::Sender<IdleSnapshot>,
+    view: Mutex<IdleSnapshot>,
 }
 
 impl Idle1Server {
@@ -29,7 +29,7 @@ impl Idle1Server {
         health: &Health,
     ) -> Self {
         Self {
-            view: watch::Sender::new(sample(&registry, health).await),
+            view: Mutex::new(sample(&registry, health).await),
             registry,
             login1,
         }
@@ -44,7 +44,6 @@ impl Idle1Server {
         mut health_changes: watch::Receiver<u64>,
     ) -> zbus::Result<Exported<Self>> {
         let server = Self::new(registry.clone(), login1, &health).await;
-        let view = server.view.clone();
         let source = connection.clone();
         let follow = async move {
             let Ok(interface) = source
@@ -69,7 +68,7 @@ impl Idle1Server {
                 let next = sample(&registry, &health).await;
                 let changes = {
                     let _get_all = properties.get_mut().await;
-                    publish(&view, next)
+                    interface.get().await.publish(next)
                 };
                 if let Err(error) = changes.emit(&interface).await {
                     tracing::warn!(%error, "cannot publish idle changes");
@@ -85,20 +84,26 @@ impl Idle1Server {
         )
         .await
     }
-}
 
-fn publish(view: &watch::Sender<IdleSnapshot>, next: IdleSnapshot) -> Changes {
-    let previous = view.send_replace(next);
-    let next = view.borrow();
-    let mut changes = Changes::default();
-    if previous.inhibitors != next.inhibitors {
-        changes.invalidate("Inhibitors");
+    fn view(&self) -> MutexGuard<'_, IdleSnapshot> {
+        self.view
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
-    if previous.hold_expiries != next.hold_expiries {
-        changes.invalidate("HoldExpiries");
+
+    fn publish(&self, next: IdleSnapshot) -> Changes {
+        let mut previous = self.view();
+        let mut changes = Changes::default();
+        if previous.inhibitors != next.inhibitors {
+            changes.invalidate("Inhibitors");
+        }
+        if previous.hold_expiries != next.hold_expiries {
+            changes.invalidate("HoldExpiries");
+        }
+        changes.compare("Health", &previous.health, &next.health);
+        *previous = next;
+        changes
     }
-    changes.compare("Health", &previous.health, &next.health);
-    changes
 }
 
 async fn sample(registry: &SharedRegistry, health: &Health) -> IdleSnapshot {
@@ -116,17 +121,17 @@ async fn sample(registry: &SharedRegistry, health: &Health) -> IdleSnapshot {
 impl Idle1Server {
     #[zbus(property(emits_changed_signal = "invalidates"))]
     fn inhibitors(&self) -> Vec<InhibitorWire> {
-        self.view.borrow().inhibitors.clone()
+        self.view().inhibitors.clone()
     }
 
     #[zbus(property(emits_changed_signal = "invalidates"))]
     fn hold_expiries(&self) -> HashMap<u64, u64> {
-        self.view.borrow().hold_expiries.clone()
+        self.view().hold_expiries.clone()
     }
 
     #[zbus(property)]
     fn health(&self) -> HealthWire {
-        self.view.borrow().health.clone()
+        self.view().health.clone()
     }
 
     #[zbus(out_args("id"))]

@@ -39,10 +39,14 @@ fn panel_api_is_instance_local() {
     bar.insert("Index", 0u32);
     bar.insert("Connector", "DP-1");
     bar.insert("Edge", "top");
+    let other = glib::VariantDict::new(None);
+    other.insert("Index", 1u32);
+    other.insert("Connector", "DP-2");
+    other.insert("Edge", "bottom");
     let visibility = gio::SimpleAction::new_stateful(
         "visibility",
         Some(&<(String, String, String, u32)>::static_variant_type()),
-        &Variant::array_from_iter_with_type(glib::VariantTy::VARDICT, [bar.end()]),
+        &Variant::array_from_iter_with_type(glib::VariantTy::VARDICT, [bar.end(), other.end()]),
     );
     let requests = Rc::new(RefCell::new(Vec::new()));
     let received = requests.clone();
@@ -99,7 +103,7 @@ fn panel_api_is_instance_local() {
                 .unwrap();
         }))
         .unwrap();
-    assert_eq!(requests.borrow().len(), 5);
+    assert_eq!(requests.borrow().len(), 6);
     for (request, verb) in requests
         .borrow()
         .iter()
@@ -107,6 +111,10 @@ fn panel_api_is_instance_local() {
     {
         assert_eq!(request, &(verb.into(), "DP-1".into(), "top".into(), 250));
     }
+    assert_eq!(
+        requests.borrow()[5],
+        ("show".into(), "".into(), "".into(), 0)
+    );
     drop(control);
     install(&app, &actions).unwrap();
 }
@@ -173,6 +181,13 @@ async fn exercise() {
             .set_visibility(verb, "DP-1", "top", 250)
             .await
             .unwrap();
+    }
+    panel.set_visibility("show", "", "", 0).await.unwrap();
+    for (output, edge) in [("DP-999", ""), ("DP-1", "bottom"), ("", "left")] {
+        assert_error(
+            panel.set_visibility("hide", output, edge, 0).await,
+            "UnknownObject",
+        );
     }
     assert_error(panel.set_visibility("bad", "", "", 0).await, "InvalidArgs");
     assert_error(

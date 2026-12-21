@@ -181,6 +181,18 @@ fn dispatch(
             {
                 return Err(InvalidArgs);
             }
+            let bars = actions.action_state("visibility").ok_or(UnknownObject)?;
+            if !bars.iter().any(|bar| {
+                let row = glib::VariantDict::new(Some(&bar));
+                let matches = |key: &str, value: &str| {
+                    value.is_empty()
+                        || row.lookup_value(key, None).as_ref().and_then(Variant::str)
+                            == Some(value)
+                };
+                matches("Connector", &output) && matches("Edge", &edge)
+            }) {
+                return Err(UnknownObject);
+            }
             actions.activate_action("visibility", Some(args));
         }
         "ClosePopovers" => actions.activate_action("close-popovers", None),
