@@ -45,6 +45,7 @@ pub async fn run(
         {
             Ok(()) => break,
             Err(error) => {
+                idle.send(idle::Event::BackendReset).await;
                 tracing::warn!(%error, "idle wayland backend failed");
                 health.degraded(HealthOf::Wayland, error.to_string());
                 tokio::select! {
@@ -105,7 +106,6 @@ async fn run_inner(
     tracing::info!("idle backend connected to ext-idle-notify-v1");
     health.ready(HealthOf::Wayland);
 
-    idle.send(idle::Event::BackendReset).await;
     let mut state_rx = idle.subscribe();
     sync_notifications(&mut backend, &notifier, &seat, &qh, &idle.snapshot());
     conn.flush()?;
