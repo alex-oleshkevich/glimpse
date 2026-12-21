@@ -2,6 +2,7 @@ use super::*;
 
 pub(super) fn check() {
     let pager = Pager::new();
+    let strip = &pager.imp().strip;
     assert!(
         !pager.is_visible(),
         "a pager with no slots hides itself rather than reserving width on the bar"
@@ -15,20 +16,20 @@ pub(super) fn check() {
     pager.set_slots(&[slot(4, "1"), slot(7, "2"), slot(9, "3")]);
     assert!(pager.is_visible(), "a pager with slots shows itself");
     assert_eq!(
-        children_of::<PagerItem>(&pager).len(),
+        children_of::<PagerItem>(strip).len(),
         3,
         "one item per slot, built once and reused"
     );
 
     pager.set_slots(&[slot(4, "1")]);
     assert_eq!(
-        children_of::<PagerItem>(&pager).len(),
+        children_of::<PagerItem>(strip).len(),
         1,
         "a shorter list unparents the items it no longer has data for"
     );
 
     pager.set_slots(&[slot(21, "1"), slot(22, "2")]);
-    let item = &children_of::<PagerItem>(&pager)[0];
+    let item = &children_of::<PagerItem>(strip)[0];
     assert!(
         item.observe_controllers().n_items() == 0,
         "a slot takes no click of its own: the strip is one surface, and a button per slot \
@@ -49,7 +50,7 @@ pub(super) fn check() {
     );
 
     pager.allocate(120, 24, -1, None);
-    let items = children_of::<PagerItem>(&pager);
+    let items = children_of::<PagerItem>(strip);
     let second = items[1].compute_bounds(&pager).expect("allocated item");
     assert_eq!(
         pager.item_at(
@@ -88,7 +89,7 @@ pub(super) fn check() {
         "the shape is one class, so a stylesheet never sees both at once"
     );
 
-    let pill = &children_of::<PagerItem>(&pager)[0];
+    let pill = &children_of::<PagerItem>(strip)[0];
     let (wide, ..) = pill.measure(gtk4::Orientation::Horizontal, -1);
     let (tall, ..) = pill.measure(gtk4::Orientation::Vertical, -1);
     assert_eq!(
@@ -103,7 +104,7 @@ pub(super) fn check() {
         focus: Focus::Here,
         ..Slot::default()
     }]);
-    let item = &children_of::<PagerItem>(&pager)[0];
+    let item = &children_of::<PagerItem>(strip)[0];
     assert!(
         item.has_css_class("pager-item--urgent") && item.has_css_class("pager-item--here"),
         "urgency is drawn on top of focus rather than replacing it"
@@ -143,4 +144,72 @@ pub(super) fn check() {
         !pager.has_css_class("pager--vertical") && pager.valign() == gtk4::Align::Center,
         "and back, since a panel's position is a setting that changes under a running applet"
     );
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn changing_focus_does_not_move_the_next_widget() {
+    use gtk4::Orientation::{Horizontal, Vertical};
+    gtk4::init().unwrap();
+    register_resources().unwrap();
+    let _styles = Styles::install(adw::ColorScheme::Default);
+    let context = glib::MainContext::default();
+    let frame = || context.block_on(glib::timeout_future(std::time::Duration::from_millis(16)));
+    for axis in [Horizontal, Vertical] {
+        let pager = Pager::new();
+        pager.set_orientation(axis);
+        let mut slots: Vec<_> = (0..3)
+            .map(|id| Slot {
+                id,
+                ..Slot::default()
+            })
+            .collect();
+        pager.set_slots(&slots);
+        let row = gtk4::Box::new(axis, 0);
+        let next = gtk4::Label::new(Some("next"));
+        row.append(&pager);
+        row.append(&next);
+        let window = gtk4::Window::new();
+        window.set_child(Some(&row));
+        window.present();
+        for _ in 0..5 {
+            frame();
+        }
+        let position = || {
+            let bounds = next.compute_bounds(&row).unwrap();
+            (bounds.x(), bounds.y())
+        };
+        let initial = position();
+        let size = pager.measure(axis, -1);
+        let length = |widget: &gtk4::Box| widget.measure(axis, -1).0;
+        let strip = &pager.imp().strip;
+        let collapsed = length(strip);
+        for (first, last, frames) in [
+            (Focus::Here, Focus::None, 15),
+            (Focus::None, Focus::Here, 2),
+            (Focus::Here, Focus::None, 2),
+            (Focus::Elsewhere, Focus::Here, 15),
+            (Focus::Elsewhere, Focus::None, 15),
+            (Focus::None, Focus::None, 15),
+        ] {
+            slots[0].focus = first;
+            slots[2].focus = last;
+            pager.set_slots(&slots);
+            for _ in 0..frames {
+                frame();
+                assert_eq!(pager.measure(axis, -1), size, "{axis:?} {first:?} {last:?}");
+                assert_eq!(position(), initial);
+            }
+            if frames == 15 {
+                assert_eq!(
+                    length(strip) > collapsed,
+                    first != Focus::None || last != Focus::None
+                );
+                assert!(length(strip) <= size.0);
+            }
+        }
+        pager.set_slots(&slots[..2]);
+        assert!(pager.measure(axis, -1).0 < size.0);
+        window.close();
+    }
 }
