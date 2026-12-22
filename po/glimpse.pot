@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-18 14:04+0100\n"
+"POT-Creation-Date: 2026-12-22 17:20+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -195,6 +195,10 @@ msgid "Received “{file}”"
 msgstr ""
 
 #: crates/glimpse-agents/src/obex/notify.rs:69
+#: crates/glimpse-launcher/src/mock/mod.rs:163
+#: crates/glimpse-launcher/src/mock/mod.rs:298
+#: crates/glimpse-launcher/src/mock/remote.rs:188
+#: crates/glimpse-launcher/src/mock/remote.rs:191
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:220
 #: crates/glimpse-panel/src/applets/network/render.rs:103
 #: crates/glimpse-widgets/blueprints/removable_device.blp:30
@@ -256,6 +260,7 @@ msgid "The requested power action is unavailable or inhibited"
 msgstr ""
 
 #: crates/glimpse-agents/src/session.rs:56
+#: crates/glimpse-launcher/src/mock/remote.rs:204
 #: crates/glimpse-panel/src/applets/exec/mod.rs:391
 #: crates/glimpse-widgets/blueprints/session_popover.blp:38
 #: crates/glimpse-widgets/blueprints/session_sheet.blp:161
@@ -319,6 +324,268 @@ msgid "{count} calendar cannot be read"
 msgid_plural "{count} calendars cannot be read"
 msgstr[0] ""
 msgstr[1] ""
+
+#: crates/glimpse-launcher/blueprints/window.blp:21
+msgid "Back"
+msgstr ""
+
+#: crates/glimpse-launcher/blueprints/window.blp:29
+#: crates/glimpse-launcher/src/app.rs:579
+msgid "Search apps and commands"
+msgstr ""
+
+#: crates/glimpse-launcher/blueprints/window.blp:62
+msgid "Actions"
+msgstr ""
+
+#: crates/glimpse-launcher/blueprints/window.blp:63
+msgid "Actions (Ctrl+K)"
+msgstr ""
+
+#: crates/glimpse-launcher/src/app.rs:297
+msgid "Could not open the link"
+msgstr ""
+
+#: crates/glimpse-launcher/src/app.rs:479
+#: crates/glimpse-shot/src/gui/overlay.rs:1979
+msgid "Copied"
+msgstr ""
+
+#: crates/glimpse-launcher/src/host/mod.rs:834
+#: crates/glimpse-widgets/src/printing_popover/mod.rs:123
+msgid "Retry"
+msgstr ""
+
+#: crates/glimpse-launcher/src/host/mod.rs:836
+#: crates/glimpse-launcher/src/mock/remote.rs:206
+msgid "Results from this plugin are missing"
+msgstr ""
+
+#: crates/glimpse-launcher/src/host/mod.rs:844
+msgid "{plugin} did not answer"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:52
+msgid "Calculator"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:68
+#: crates/glimpse-widgets/src/clipboard_list/mod.rs:265
+msgid "Copy"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:164
+msgid "New Window"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:167
+msgid "Copy desktop file path"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:170
+msgid "Show in app details"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:171
+msgid "Hide from results"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:172
+msgid "Pin to favorites"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:183
+#: crates/glimpse-launcher/src/mock/mod.rs:206
+#: crates/glimpse-widgets/blueprints/audio_popover.blp:84
+msgid "Applications"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:194
+#: crates/glimpse-widgets/blueprints/clipboard_popover.blp:37
+msgid "Pinned"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:226
+msgid "Would launch {app}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:227
+msgid "Would open a new {app} window"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:228
+msgid "Would pin {app} to favorites"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:229
+msgid "Would hide {app}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:230
+msgid "Would show {app} details"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:291
+#: crates/glimpse-launcher/src/mock/mod.rs:360
+msgid "Emoji picker"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:293
+msgid "Find and copy an emoji"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:315
+msgid "Copy emoji"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:328
+msgid "Emoji"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:361
+msgid "Search emoji"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:379
+msgid "Shell"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:389
+msgid "Run in shell"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:393
+msgid "Run"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:396
+msgid "Copy command"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/mod.rs:411
+msgid "Would run: {command}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/remote.rs:114
+#: crates/glimpse-widgets/blueprints/places_popover.blp:33
+msgid "Bookmarks"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/remote.rs:127
+msgid "Notes"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/remote.rs:136
+msgid "Flights"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/remote.rs:147
+msgid "Package tracker"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/remote.rs:158
+msgid "Mail"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/remote.rs:189
+msgid "Copy link"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/remote.rs:212
+msgid "{plugin} stopped"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/remote.rs:252
+msgid "Would open {item}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/remote.rs:253
+msgid "Restarting {plugin}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/toggles.rs:54
+#: crates/glimpse-panel/src/applets/display/indicator.rs:397
+#: crates/glimpse-widgets/blueprints/display_popover.blp:50
+msgid "Night light"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/toggles.rs:55
+msgid "Dark style"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/toggles.rs:56
+#: crates/glimpse-panel/src/applets/notifications/render.rs:53
+msgid "Do not disturb"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/toggles.rs:57
+#: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:271
+#: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:296
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:61
+#: crates/glimpse-widgets/blueprints/bluetooth_popover.blp:16
+msgid "Bluetooth"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/toggles.rs:63
+msgid "Warmer colors at night"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/toggles.rs:64
+msgid "Dark colors in apps"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/toggles.rs:65
+msgid "Silence notifications"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/toggles.rs:66
+msgid "Wireless devices"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/toggles.rs:109
+msgid "No adapter found"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/toggles.rs:117
+#: crates/glimpse-launcher/src/mock/toggles.rs:137
+#: crates/glimpse-launcher/src/mock/toggles.rs:147
+msgid "Quick settings"
+msgstr ""
+
+#: crates/glimpse-launcher/src/mock/toggles.rs:183
+msgid "Could not change Do not disturb"
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/actions_menu.rs:128
+msgid "Enter"
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/actions_menu.rs:129
+msgid "Shift+Enter"
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/grid_page.rs:261
+#: crates/glimpse-launcher/src/ui/list_page.rs:131
+msgid "No results"
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/grid_page.rs:262
+#: crates/glimpse-launcher/src/ui/list_page.rs:132
+msgid "Press Esc to clear the search."
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/grid_page.rs:264
+#: crates/glimpse-launcher/src/ui/list_page.rs:129
+msgid "Nothing here yet"
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/list_page.rs:321
+msgid "off"
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/list_page.rs:321
+msgid "on"
+msgstr ""
 
 #: crates/glimpse-lens/src/session.rs:239
 msgid "total {length}px, {count} segment"
@@ -540,8 +807,8 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/agenda.rs:194
 #: crates/glimpse-panel/src/applets/printing/render.rs:330
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:359
 #: crates/glimpse-panel/src/applets/privacy/render.rs:73
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:359
 msgid "Location"
 msgstr ""
 
@@ -652,7 +919,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: crates/glimpse-panel/src/applets/audio/render.rs:82
-#: crates/glimpse-panel/src/applets/audio/render/tests.rs:91
+#: crates/glimpse-panel/tests/unit/applets/audio/render.rs:91
 #: crates/glimpse-widgets/src/widget_demo_popover/imp.rs:61
 msgid "Muted"
 msgstr ""
@@ -664,7 +931,7 @@ msgid "{percent}%"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/audio/render.rs:150
-#: crates/glimpse-panel/src/applets/audio/render/tests.rs:206
+#: crates/glimpse-panel/tests/unit/applets/audio/render.rs:206
 msgid "Unknown application"
 msgstr ""
 
@@ -692,13 +959,6 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:134
 #: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:177
 msgid "Could not remove the device"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:271
-#: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:296
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:61
-#: crates/glimpse-widgets/blueprints/bluetooth_popover.blp:16
-msgid "Bluetooth"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:39
@@ -874,8 +1134,8 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:328
 #: crates/glimpse-panel/src/applets/display/render.rs:78
-#: crates/glimpse-panel/src/applets/display/render/tests.rs:194
 #: crates/glimpse-panel/src/applets/keyboard/indicator.rs:101
+#: crates/glimpse-panel/tests/unit/applets/display/render.rs:194
 #: crates/glimpse-widgets/blueprints/keyboard_popover.blp:12
 msgid "Keyboard"
 msgstr ""
@@ -1101,11 +1361,6 @@ msgstr ""
 msgid "Could not change the brightness"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/display/indicator.rs:397
-#: crates/glimpse-widgets/blueprints/display_popover.blp:50
-msgid "Night light"
-msgstr ""
-
 #: crates/glimpse-panel/src/applets/display/indicator.rs:407
 msgid "The brightness service is unavailable."
 msgstr ""
@@ -1132,12 +1387,12 @@ msgid "{name}: {percent}%"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/exec/dom.rs:1294
-#: crates/glimpse-panel/src/applets/exec/dom/tests.rs:406
+#: crates/glimpse-panel/tests/unit/applets/exec/dom.rs:406
 msgid "Unsupported: {name}"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/exec/dom.rs:1299
-#: crates/glimpse-panel/src/applets/exec/dom/tests.rs:411
+#: crates/glimpse-panel/tests/unit/applets/exec/dom.rs:411
 msgid "This applet asked for an element glimpse does not render"
 msgstr ""
 
@@ -1167,12 +1422,12 @@ msgid "Not running"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/exec/render.rs:19
-#: crates/glimpse-panel/src/applets/exec/render/tests.rs:110
+#: crates/glimpse-panel/tests/unit/applets/exec/render.rs:110
 msgid "The applet stopped"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/exec/render.rs:21
-#: crates/glimpse-panel/src/applets/exec/render/tests.rs:128
+#: crates/glimpse-panel/tests/unit/applets/exec/render.rs:128
 msgid "The applet keeps exiting. It restarts on its own."
 msgstr ""
 
@@ -1304,7 +1559,7 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/mpris/render.rs:34
 #: crates/glimpse-panel/src/applets/printing/render.rs:302
 #: crates/glimpse-panel/src/applets/printing/render.rs:360
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:407
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:407
 msgid "Stopped"
 msgstr ""
 
@@ -1409,9 +1664,9 @@ msgid "Not connected"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/network/render.rs:50
-#: crates/glimpse-panel/src/applets/network/render/tests.rs:56
-#: crates/glimpse-panel/src/applets/network/render/tests.rs:64
-#: crates/glimpse-panel/src/applets/network/render/tests.rs:77
+#: crates/glimpse-panel/tests/unit/applets/network/render.rs:56
+#: crates/glimpse-panel/tests/unit/applets/network/render.rs:64
+#: crates/glimpse-panel/tests/unit/applets/network/render.rs:77
 msgid "Metered connection"
 msgstr ""
 
@@ -1468,7 +1723,7 @@ msgid "Open, encrypted"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/network/render.rs:206
-#: crates/glimpse-panel/src/applets/network/render/tests.rs:281
+#: crates/glimpse-panel/tests/unit/applets/network/render.rs:281
 msgid "{count} more network"
 msgid_plural "{count} more networks"
 msgstr[0] ""
@@ -1478,7 +1733,7 @@ msgstr[1] ""
 #: crates/glimpse-panel/src/applets/next_event/render.rs:252
 #: crates/glimpse-panel/src/applets/printing/render.rs:133
 #: crates/glimpse-panel/src/applets/printing/render.rs:332
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:374
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:374
 #: crates/glimpse-widgets/src/display_list/mod.rs:157
 msgid "Status"
 msgstr ""
@@ -1573,10 +1828,6 @@ msgstr ""
 msgid "Clear all"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/notifications/render.rs:53
-msgid "Do not disturb"
-msgstr ""
-
 #: crates/glimpse-panel/src/applets/notifications/render.rs:55
 msgid "{count} waiting, do not disturb is on"
 msgid_plural "{count} waiting, do not disturb is on"
@@ -1623,7 +1874,7 @@ msgid "Some items could not be deleted."
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/places/render.rs:57
-#: crates/glimpse-panel/src/applets/places/render/tests.rs:118
+#: crates/glimpse-panel/tests/unit/applets/places/render.rs:118
 msgid "Home"
 msgstr ""
 
@@ -1681,7 +1932,7 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/power/render.rs:160
 #: crates/glimpse-panel/src/applets/printing/render.rs:329
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:358
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:358
 #: crates/glimpse-widgets/src/display_list/mod.rs:167
 msgid "Model"
 msgstr ""
@@ -1708,20 +1959,20 @@ msgid "Since unplugged"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/power/render.rs:309
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:454
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:467
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:535
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:454
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:467
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:535
 msgid "Now"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/power/render.rs:327
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:440
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:519
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:440
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:519
 msgid "{time} · {percent}%"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/power/render.rs:359
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:787
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:787
 msgid "Kept awake"
 msgstr ""
 
@@ -1829,7 +2080,7 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/printing/indicator.rs:112
 #: crates/glimpse-panel/src/applets/printing/render.rs:301
 #: crates/glimpse-panel/src/applets/printing/render.rs:334
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:374
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:374
 #: crates/glimpse-widgets/blueprints/printing_popover.blp:12
 msgid "Printing"
 msgstr ""
@@ -1974,7 +2225,7 @@ msgid "Aborted"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/printing/render.rs:351
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:402
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:402
 msgid "Not accepting jobs"
 msgstr ""
 
@@ -2419,7 +2670,7 @@ msgstr ""
 #: crates/glimpse-shot/src/gui/app.rs:523
 #: crates/glimpse-shot/src/gui/app.rs:653
 #: crates/glimpse-shot/src/gui/app.rs:938 crates/glimpse-shot/src/notify.rs:288
-#: crates/glimpse-shot/src/notify/tests.rs:305
+#: crates/glimpse-shot/tests/unit/notify.rs:305
 #: crates/glimpse-widgets/blueprints/shot_result_page.blp:58
 #: data/me.aresa.Glimpse.Shot.desktop:3
 msgid "Screenshot"
@@ -2473,10 +2724,6 @@ msgstr ""
 
 #: crates/glimpse-shot/src/gui/overlay.rs:1978
 msgid "Saved"
-msgstr ""
-
-#: crates/glimpse-shot/src/gui/overlay.rs:1979
-msgid "Copied"
 msgstr ""
 
 #: crates/glimpse-shot/src/gui/prefs.rs:97
@@ -2535,30 +2782,30 @@ msgstr ""
 
 #: crates/glimpse-shot/src/gui/result.rs:1152
 #: crates/glimpse-shot/src/notify.rs:415
-#: crates/glimpse-shot/src/notify/tests.rs:321
+#: crates/glimpse-shot/tests/unit/notify.rs:321
 msgid "Show in Folder"
 msgstr ""
 
 #: crates/glimpse-shot/src/notify.rs:401
-#: crates/glimpse-shot/src/notify/tests.rs:307
+#: crates/glimpse-shot/tests/unit/notify.rs:307
 msgid "Screenshot saved"
 msgstr ""
 
 #: crates/glimpse-shot/src/notify.rs:402
-#: crates/glimpse-shot/src/notify/tests.rs:340
+#: crates/glimpse-shot/tests/unit/notify.rs:340
 msgid "Screenshot copied"
 msgstr ""
 
 #: crates/glimpse-shot/src/notify.rs:413
-#: crates/glimpse-shot/src/notify/tests.rs:319
+#: crates/glimpse-shot/tests/unit/notify.rs:319
 msgctxt "notification action"
 msgid "Open"
 msgstr ""
 
 #: crates/glimpse-shot/src/portal.rs:127
-#: crates/glimpse-shot/src/portal/tests.rs:41
-#: crates/glimpse-shot/src/portal/tests.rs:42
-#: crates/glimpse-shot/src/portal/tests.rs:599
+#: crates/glimpse-shot/tests/unit/portal.rs:41
+#: crates/glimpse-shot/tests/unit/portal.rs:42
+#: crates/glimpse-shot/tests/unit/portal.rs:599
 #: crates/glimpse-widgets/src/shot_banner/mod.rs:56
 msgid "An application"
 msgstr ""
@@ -2622,10 +2869,6 @@ msgstr ""
 msgid "Mute"
 msgstr ""
 
-#: crates/glimpse-widgets/blueprints/audio_popover.blp:84
-msgid "Applications"
-msgstr ""
-
 #: crates/glimpse-widgets/blueprints/bluetooth_popover.blp:55
 msgid "Nearby devices"
 msgstr ""
@@ -2655,10 +2898,6 @@ msgstr ""
 
 #: crates/glimpse-widgets/blueprints/clipboard_popover.blp:29
 msgid "Search clipboard"
-msgstr ""
-
-#: crates/glimpse-widgets/blueprints/clipboard_popover.blp:37
-msgid "Pinned"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/clipboard_popover.blp:44
@@ -2775,10 +3014,6 @@ msgstr ""
 
 #: crates/glimpse-widgets/blueprints/password_prompt.blp:61
 msgid "Caps Lock is on"
-msgstr ""
-
-#: crates/glimpse-widgets/blueprints/places_popover.blp:33
-msgid "Bookmarks"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/places_popover.blp:60
@@ -3474,10 +3709,6 @@ msgstr ""
 msgid "Unmute"
 msgstr ""
 
-#: crates/glimpse-widgets/src/clipboard_list/mod.rs:265
-msgid "Copy"
-msgstr ""
-
 #: crates/glimpse-widgets/src/display_list/mod.rs:133
 msgid "The last enabled display can't be turned off"
 msgstr ""
@@ -3598,11 +3829,11 @@ msgstr ""
 msgid "Clear these notifications"
 msgstr ""
 
-#: crates/glimpse-widgets/src/osd_view/mod.rs:32
+#: crates/glimpse-widgets/src/osd_view/mod.rs:33
 msgid "{label}, {percent} percent"
 msgstr ""
 
-#: crates/glimpse-widgets/src/osd_view/mod.rs:35
+#: crates/glimpse-widgets/src/osd_view/mod.rs:36
 msgid "{percent} percent"
 msgstr ""
 
@@ -3617,10 +3848,6 @@ msgid "Delete {n} item for good?"
 msgid_plural "Delete {n} items for good?"
 msgstr[0] ""
 msgstr[1] ""
-
-#: crates/glimpse-widgets/src/printing_popover/mod.rs:123
-msgid "Retry"
-msgstr ""
 
 #: crates/glimpse-widgets/src/privacy_popover/mod.rs:92
 msgid "Stop sharing"
