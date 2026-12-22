@@ -1,0 +1,254 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      Gtk.Overlay {
+        halign: center;
+        width-request: 320;
+        height-request: 180;
+        overflow: hidden;
+
+        styles [
+          "card",
+        ]
+
+        Gtk.Picture preview {
+          content-fit: cover;
+          alternative-text: _("Lock screen preview");
+
+          accessibility {
+            label: _("Lock screen preview");
+          }
+        }
+
+        [overlay]
+        Gtk.Box dim {
+          styles [
+            "lock-dim",
+          ]
+        }
+
+        [overlay]
+        Gtk.Box {
+          orientation: vertical;
+          valign: center;
+          halign: center;
+
+          styles [
+            "osd",
+            "lock-text",
+          ]
+
+          Gtk.Label clock {
+            styles [
+              "title-1",
+              "numeric",
+            ]
+          }
+
+          Gtk.Label date {
+            styles [
+              "heading",
+            ]
+          }
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Background");
+
+      Adw.ComboRow background {
+        title: _("Background");
+
+        model: Gtk.StringList {
+          strings [
+            _("Wallpaper"),
+            _("Picture…"),
+            _("Color"),
+          ]
+        };
+      }
+
+      Adw.ActionRow {
+        title: _("Blur");
+
+        Gtk.Scale blur {
+          width-request: 220;
+          hexpand: true;
+          valign: center;
+          digits: 0;
+
+          adjustment: Gtk.Adjustment {
+            lower: 0;
+            upper: 100;
+            value: 0;
+            step-increment: 1;
+            page-increment: 10;
+          };
+
+          accessibility {
+            label: _("Blur");
+          }
+        }
+      }
+
+      Adw.ActionRow {
+        title: _("Dim in Light Style");
+
+        Gtk.Scale dim_light {
+          width-request: 220;
+          hexpand: true;
+          valign: center;
+          digits: 0;
+
+          adjustment: Gtk.Adjustment {
+            lower: 0;
+            upper: 100;
+            value: 35;
+            step-increment: 1;
+            page-increment: 10;
+          };
+
+          accessibility {
+            label: _("Dim in Light Style");
+          }
+        }
+      }
+
+      Adw.ActionRow {
+        title: _("Dim in Dark Style");
+
+        Gtk.Scale dim_dark {
+          width-request: 220;
+          hexpand: true;
+          valign: center;
+          digits: 0;
+
+          adjustment: Gtk.Adjustment {
+            lower: 0;
+            upper: 100;
+            value: 50;
+            step-increment: 1;
+            page-increment: 10;
+          };
+
+          accessibility {
+            label: _("Dim in Dark Style");
+          }
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Clock");
+
+      Adw.ComboRow format {
+        title: _("Clock");
+
+        model: Gtk.StringList {
+          strings [
+            _("24-Hour"),
+            _("12-Hour"),
+          ]
+        };
+      }
+
+      Adw.ComboRow date_format {
+        title: _("Date");
+
+        model: Gtk.StringList {
+          strings [
+            _("Tuesday, 22 December"),
+            _("Tue 22 Dec"),
+            _("2026-12-22"),
+            _("None"),
+          ]
+        };
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Contents");
+
+      Adw.ComboRow {
+        title: _("Show Password Prompt On");
+
+        model: Gtk.StringList {
+          strings [
+            _("Focused Display"),
+            _("All Displays"),
+            _("Desk Display"),
+            _("Built-in Display"),
+          ]
+        };
+      }
+
+      Adw.SwitchRow {
+        title: _("Show Media Controls");
+        active: true;
+      }
+
+      Adw.SwitchRow {
+        title: _("Show Notifications");
+        subtitle: _("App names only, without content");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.ActionRow {
+        title: _("Automatic Lock");
+        subtitle: _("Set in Power, under When Idle");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'lock_hint_dialog'";
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+
+      Adw.ActionRow lock_now {
+        title: _("Lock Now");
+        activatable: true;
+
+        [prefix]
+        Gtk.Image {
+          icon-name: "system-lock-screen-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+  };
+}
+
+Adw.Dialog lock_hint_dialog {
+  title: _("Automatic Lock");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.SwitchRow {
+          title: _("Lock Before Suspend");
+          active: true;
+        }
+      }
+
+      Adw.PreferencesGroup {
+        Adw.ButtonRow open_power {
+          title: _("Open Power Settings");
+        }
+      }
+    };
+  };
+}

@@ -1,0 +1,168 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      Gtk.Box {
+        orientation: vertical;
+        spacing: 6;
+
+        Gtk.Image {
+          icon-name: "me.aresa.Glimpse-symbolic";
+          pixel-size: 96;
+          accessible-role: presentation;
+        }
+
+        Gtk.Label {
+          label: "Glimpse";
+
+          styles [
+            "title-1",
+          ]
+        }
+
+        Gtk.Label version {
+          styles [
+            "dimmed",
+          ]
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.EntryRow name {
+        title: _("Device Name");
+        text: "glimpse";
+        show-apply-button: true;
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("System");
+
+      Adw.ActionRow compositor {
+        title: _("Compositor");
+        subtitle-selectable: true;
+
+        styles [
+          "property",
+        ]
+      }
+
+      Adw.ActionRow {
+        title: _("Processor");
+        subtitle: _("Example Processor");
+        subtitle-selectable: true;
+
+        styles [
+          "property",
+        ]
+      }
+
+      Adw.ActionRow {
+        title: _("Memory");
+        subtitle: _("16 GB");
+        subtitle-selectable: true;
+
+        styles [
+          "property",
+        ]
+      }
+
+      Adw.ActionRow {
+        title: _("Graphics");
+        subtitle: _("Example Graphics");
+        subtitle-selectable: true;
+
+        styles [
+          "property",
+        ]
+      }
+
+      Adw.ActionRow {
+        title: _("Operating System");
+        subtitle: _("Example Linux");
+        subtitle-selectable: true;
+
+        styles [
+          "property",
+        ]
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.ButtonRow copy {
+        title: _("Copy Details");
+        start-icon-name: "edit-copy-symbolic";
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Configuration");
+
+      Adw.ActionRow export {
+        title: _("Export Configuration…");
+        subtitle: _("One file with your settings, without passwords");
+        activatable: true;
+      }
+
+      Adw.ActionRow report {
+        title: _("Save Support Report…");
+        subtitle: _("Versions, service status and recent errors");
+        activatable: true;
+      }
+
+      Adw.ActionRow {
+        title: _("Compositor Files");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'files_dialog'";
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+  };
+}
+
+Adw.Dialog files_dialog {
+  title: _("Compositor Files");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        description: _("Glimpse writes these files. Your config.kdl includes them.");
+
+        Adw.ActionRow {
+          title: _("~/.config/niri/glimpse/outputs.kdl");
+          subtitle: _("First line of config.kdl");
+          subtitle-selectable: true;
+
+          styles [
+            "property",
+          ]
+        }
+
+        Adw.ActionRow {
+          title: _("~/.config/niri/glimpse/settings.kdl");
+          subtitle: _("Last line of config.kdl");
+          subtitle-selectable: true;
+
+          styles [
+            "property",
+          ]
+        }
+      }
+    };
+  };
+}

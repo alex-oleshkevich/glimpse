@@ -1,0 +1,57 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.Dialog root {
+  title: _("Export Configuration");
+  content-width: 460;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      show-start-title-buttons: false;
+      show-end-title-buttons: false;
+
+      [start]
+      Gtk.Button cancel {
+        label: _("Cancel");
+      }
+
+      [end]
+      Gtk.Button accept {
+        label: _("Export…");
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.ComboRow contents {
+          title: _("Contents");
+
+          model: Gtk.StringList {
+            strings [
+              _("Only What I Changed"),
+              _("Every Setting"),
+            ]
+          };
+        }
+
+        Adw.ComboRow secrets {
+          title: _("Calendar Addresses");
+          subtitle: _("They can contain passwords");
+
+          model: Gtk.StringList {
+            strings [
+              _("Leave Out"),
+              _("Blank"),
+              _("Keep"),
+            ]
+          };
+        }
+      }
+    };
+  };
+}

@@ -1,0 +1,268 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      title: _("Battery");
+
+      Adw.ActionRow {
+        title: _("Battery");
+        subtitle: _("Charging, full in 40 minutes");
+
+        [prefix]
+        Gtk.Image {
+          icon-name: "battery-level-80-charging-symbolic";
+          accessible-role: presentation;
+        }
+
+        Gtk.LevelBar {
+          width-request: 160;
+          valign: center;
+          value: 0.78;
+        }
+
+        Gtk.Label {
+          label: "78 %";
+
+          styles [
+            "numeric",
+          ]
+        }
+      }
+
+      Adw.ActionRow {
+        title: _("Battery Health");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'health_dialog'";
+
+        Gtk.Label {
+          label: _("91 %");
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Power Mode");
+
+      Adw.ActionRow {
+        title: _("Performance");
+        subtitle: _("Fast, uses more power");
+        activatable-widget: mode_performance;
+
+        [prefix]
+        Gtk.CheckButton mode_performance {
+          valign: center;
+        }
+      }
+
+      Adw.ActionRow {
+        title: _("Balanced");
+        subtitle: _("Normal speed and power use");
+        activatable-widget: mode_balanced;
+
+        [prefix]
+        Gtk.CheckButton mode_balanced {
+          group: mode_performance;
+          active: true;
+          valign: center;
+        }
+      }
+
+      Adw.ActionRow {
+        title: _("Power Saver");
+        subtitle: _("Longer battery life, slower");
+        activatable-widget: mode_saver;
+
+        [prefix]
+        Gtk.CheckButton mode_saver {
+          group: mode_performance;
+          valign: center;
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.SwitchRow {
+        title: _("Turn On Power Saver When Low");
+        active: true;
+      }
+
+      Adw.SpinRow {
+        title: _("Low Battery Warning");
+        subtitle: _("Percent; 0 turns the warning off");
+
+        adjustment: Gtk.Adjustment {
+          lower: 0;
+          upper: 50;
+          value: 20;
+          step-increment: 5;
+          page-increment: 25;
+        };
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.ActionRow {
+        title: _("When Idle");
+        subtitle: _("Screen, lock and suspend");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'idle_dialog'";
+
+        Gtk.Label idle_value {
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+
+      Adw.ActionRow awake {
+        title: _("Kept Awake");
+
+        Gtk.Button allow {
+          label: _("Allow Sleep");
+          valign: center;
+        }
+      }
+    }
+  };
+}
+
+Adw.Dialog health_dialog {
+  title: _("Battery Health");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.SwitchRow {
+          title: _("Preserve Battery Health");
+          subtitle: _("Stops charging at 80 %");
+          active: true;
+        }
+
+        Adw.ActionRow {
+          title: _("Capacity");
+          subtitle: _("91 % of the original");
+          subtitle-selectable: true;
+
+          styles [
+            "property",
+          ]
+        }
+
+        Adw.ActionRow {
+          title: _("Charge Cycles");
+          subtitle: _("212");
+          subtitle-selectable: true;
+
+          styles [
+            "property",
+          ]
+        }
+
+        Adw.ActionRow {
+          title: _("Model");
+          subtitle: _("Glimpse 74 Wh");
+          subtitle-selectable: true;
+
+          styles [
+            "property",
+          ]
+        }
+      }
+    };
+  };
+}
+
+Adw.Dialog idle_dialog {
+  title: _("When Idle");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.ActionRow {
+          title: _("Settings For");
+
+          Adw.ToggleGroup source {
+            valign: center;
+
+            styles [
+              "no-reset",
+            ]
+
+            Adw.Toggle {
+              label: _("Plugged In");
+            }
+
+            Adw.Toggle {
+              label: _("On Battery");
+            }
+          }
+        }
+
+        Adw.SwitchRow {
+          title: _("Respect Apps That Keep the Screen Awake");
+          active: true;
+        }
+      }
+
+      Adw.PreferencesGroup steps {
+        title: _("Steps");
+
+        [header-suffix]
+        Gtk.Button add_step {
+          icon-name: "list-add-symbolic";
+          tooltip-text: _("Add Step");
+          valign: center;
+
+          styles [
+            "flat",
+          ]
+        }
+      }
+
+      Adw.PreferencesGroup {
+        Adw.ActionRow idle_now {
+          title: _("Right Now");
+          subtitle: _("Active");
+
+          [prefix]
+          Gtk.Image {
+            icon-name: "content-loading-symbolic";
+            accessible-role: presentation;
+          }
+        }
+      }
+    };
+  };
+}

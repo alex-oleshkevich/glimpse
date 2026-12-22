@@ -1,0 +1,412 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup health {
+      title: _("Status");
+    }
+
+    Adw.PreferencesGroup {
+      Adw.ActionRow {
+        title: _("Weather and Location");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'weather_dialog'";
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+
+      Adw.ActionRow {
+        title: _("Calendars");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'calendars_dialog'";
+
+        Gtk.Label {
+          label: _("2");
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+
+      Adw.ActionRow {
+        title: _("Clipboard");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'clipboard_dialog'";
+
+        Gtk.Label {
+          label: _("On");
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+
+      Adw.ActionRow {
+        title: _("Media");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'media_dialog'";
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+
+      Adw.ActionRow {
+        title: _("Screenshots");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'screenshots_dialog'";
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+
+      Adw.ActionRow {
+        title: _("Automation");
+        subtitle: _("Run a command when something happens");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'automation_dialog'";
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+  };
+}
+
+Adw.Dialog weather_dialog {
+  title: _("Weather and Location");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        title: _("Location");
+
+        Adw.SwitchRow auto_location {
+          title: _("Find Location Automatically");
+          subtitle: _("Uses GeoClue");
+          active: true;
+        }
+
+        Adw.EntryRow city {
+          title: _("City");
+          show-apply-button: true;
+        }
+      }
+
+      Adw.PreferencesGroup {
+        title: _("Weather");
+
+        Adw.ComboRow {
+          title: _("Provider");
+
+          model: Gtk.StringList {
+            strings [
+              "Open-Meteo",
+            ]
+          };
+        }
+
+        Adw.ComboRow {
+          title: _("Units");
+
+          model: Gtk.StringList {
+            strings [
+              _("From Region"),
+              _("Celsius"),
+              _("Fahrenheit"),
+            ]
+          };
+        }
+
+        Adw.SpinRow {
+          title: _("Update Every");
+          subtitle: _("Minutes");
+
+          adjustment: Gtk.Adjustment {
+            lower: 5;
+            upper: 180;
+            value: 15;
+            step-increment: 5;
+            page-increment: 25;
+          };
+        }
+
+        Adw.SpinRow {
+          title: _("Forecast");
+          subtitle: _("Days");
+
+          adjustment: Gtk.Adjustment {
+            lower: 1;
+            upper: 14;
+            value: 7;
+            step-increment: 1;
+            page-increment: 5;
+          };
+        }
+      }
+    };
+  };
+}
+
+Adw.Dialog calendars_dialog {
+  title: _("Calendars");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup calendars {
+        [header-suffix]
+        Gtk.Button add_calendar {
+          icon-name: "list-add-symbolic";
+          tooltip-text: _("Add Calendar");
+          valign: center;
+
+          styles [
+            "flat",
+          ]
+        }
+      }
+
+      Adw.PreferencesGroup {
+        Adw.SpinRow {
+          title: _("Update Every");
+          subtitle: _("Minutes");
+
+          adjustment: Gtk.Adjustment {
+            lower: 1;
+            upper: 120;
+            value: 10;
+            step-increment: 1;
+            page-increment: 5;
+          };
+        }
+
+        Adw.SwitchRow {
+          title: _("Remind Me Before Events");
+          active: true;
+        }
+
+        Adw.SwitchRow {
+          title: _("Show Week Numbers");
+        }
+      }
+    };
+  };
+}
+
+Adw.Dialog clipboard_dialog {
+  title: _("Clipboard");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.SwitchRow clipboard {
+          title: _("Clipboard History");
+          active: true;
+        }
+      }
+
+      Adw.PreferencesGroup clipboard_options {
+        Adw.SpinRow {
+          title: _("Entries");
+
+          adjustment: Gtk.Adjustment {
+            lower: 10;
+            upper: 1000;
+            value: 100;
+            step-increment: 10;
+            page-increment: 50;
+          };
+        }
+
+        Adw.SwitchRow {
+          title: _("Keep Images");
+          active: true;
+        }
+
+        Adw.SwitchRow {
+          title: _("Clear at Logout");
+        }
+      }
+
+      Adw.PreferencesGroup {
+        Adw.ButtonRow clear_clipboard {
+          title: _("Clear History");
+
+          styles [
+            "destructive-action",
+          ]
+        }
+      }
+    };
+  };
+}
+
+Adw.Dialog media_dialog {
+  title: _("Media");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.SwitchRow {
+          title: _("Download Album Art");
+          active: true;
+        }
+
+        Adw.EntryRow {
+          title: _("Ignored Players");
+          show-apply-button: true;
+        }
+      }
+    };
+  };
+}
+
+Adw.Dialog screenshots_dialog {
+  title: _("Screenshots");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        title: _("File");
+
+        Adw.ActionRow screenshot_folder {
+          title: _("Save To");
+          subtitle: _("Pictures/Screenshots");
+          activatable: true;
+
+          Gtk.Image {
+            icon-name: "folder-open-symbolic";
+            accessible-role: presentation;
+          }
+        }
+
+        Adw.EntryRow {
+          title: _("File Name");
+          text: "Screenshot from %Y-%m-%d %H-%M-%S.png";
+          show-apply-button: true;
+        }
+      }
+
+      Adw.PreferencesGroup {
+        title: _("Capture");
+
+        Adw.ComboRow {
+          title: _("Edit In");
+
+          model: Gtk.StringList {
+            strings [
+              _("Overlay"),
+              _("Window"),
+            ]
+          };
+        }
+
+        Adw.SpinRow {
+          title: _("Delay");
+          subtitle: _("Seconds");
+
+          adjustment: Gtk.Adjustment {
+            lower: 0;
+            upper: 10;
+            value: 0;
+            step-increment: 1;
+            page-increment: 5;
+          };
+        }
+
+        Adw.SwitchRow {
+          title: _("Show Pointer");
+        }
+
+        Adw.SwitchRow {
+          title: _("Flash");
+          active: true;
+        }
+
+        Adw.SwitchRow {
+          title: _("Notify When Saved");
+          active: true;
+        }
+      }
+    };
+  };
+}
+
+Adw.Dialog automation_dialog {
+  title: _("Automation");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup hooks {
+        description: _("Commands run as you, with no window");
+
+        [header-suffix]
+        Gtk.Button add_hook {
+          icon-name: "list-add-symbolic";
+          tooltip-text: _("Add Automation");
+          valign: center;
+
+          styles [
+            "flat",
+          ]
+        }
+      }
+    };
+  };
+}

@@ -1,0 +1,51 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.Dialog root {
+  title: _("Hidden Network");
+  content-width: 460;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      show-start-title-buttons: false;
+      show-end-title-buttons: false;
+
+      [start]
+      Gtk.Button cancel {
+        label: _("Cancel");
+      }
+
+      [end]
+      Gtk.Button accept {
+        label: _("Connect");
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.EntryRow name {
+          title: _("Network Name");
+        }
+
+        Adw.ComboRow security {
+          title: _("Security");
+
+          model: Gtk.StringList {
+            strings [
+              _("None"),
+              _("WPA2 Personal"),
+              _("WPA3 Personal"),
+            ]
+          };
+
+          selected: 2;
+        }
+      }
+    };
+  };
+}

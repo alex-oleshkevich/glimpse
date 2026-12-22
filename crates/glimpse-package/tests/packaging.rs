@@ -455,6 +455,8 @@ fn the_default_idle_handler_script_ships_everywhere() {
     assert!(read("data/config.default.toml").contains("\"glimpse-dpms off\""));
 }
 
+const UNSHIPPED_PROTOTYPE: &str = "glimpse-settings";
+
 #[test]
 fn every_workspace_binary_is_built_and_reaches_every_package() {
     let root = workspace_root();
@@ -491,6 +493,7 @@ fn every_workspace_binary_is_built_and_reaches_every_package() {
         .collect();
     binaries.sort();
     binaries.dedup();
+    binaries.retain(|binary| binary != UNSHIPPED_PROTOTYPE);
     assert!(!binaries.is_empty());
 
     for binary in &binaries {
