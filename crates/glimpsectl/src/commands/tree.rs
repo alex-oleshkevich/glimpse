@@ -7,7 +7,7 @@ use zbus::Connection;
 use super::{emit, within};
 
 const PREFIX: &str = "me.aresa.Glimpse";
-const ENDPOINTS: [&str; 12] = [
+const ENDPOINTS: [&str; 13] = [
     "Calendar",
     "Clipboard",
     "NightLight",
@@ -18,6 +18,7 @@ const ENDPOINTS: [&str; 12] = [
     "Session.Compositor",
     "Session.Idle",
     "Shell.AppletHost",
+    "Shell.Launcher",
     "Shell.Osd",
     "Shell.Panel",
 ];

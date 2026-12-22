@@ -1,4 +1,4 @@
 [D-BUS Service]
-Name=me.aresa.Glimpse.Launcher
+Name=me.aresa.Glimpse.Shell.Launcher
 Exec=/usr/bin/glimpse-launcher
 SystemdService=glimpse-launcher.service

@@ -1,10 +1,10 @@
-pub const LAUNCHER_BUS_NAME: &str = "me.aresa.Glimpse.Launcher";
-pub const LAUNCHER_PATH: &str = "/me/aresa/Glimpse/Launcher";
+pub const LAUNCHER_BUS_NAME: &str = "me.aresa.Glimpse.Shell.Launcher";
+pub const LAUNCHER_PATH: &str = "/me/aresa/Glimpse/Shell/Launcher";
 
 #[zbus::proxy(
-    interface = "me.aresa.Glimpse.Launcher1",
-    default_service = "me.aresa.Glimpse.Launcher",
-    default_path = "/me/aresa/Glimpse/Launcher"
+    interface = "me.aresa.Glimpse.Shell.Launcher1",
+    default_service = "me.aresa.Glimpse.Shell.Launcher",
+    default_path = "/me/aresa/Glimpse/Shell/Launcher"
 )]
 pub trait Launcher {
     fn show(&self, query: &str) -> zbus::Result<()>;

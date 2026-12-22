@@ -2,7 +2,7 @@
 
 ## Header
 
-- **Goal:** `glimpse-launcher` starts hidden with the session, owns `me.aresa.Glimpse.Launcher`, and `glimpsectl launcher toggle` opens a centered overlay card. That card is feature-equal to the Python preview: menu, answer, toggle and status rows, live toggles, late, slow, timed-out and stopped mock plugins, list and grid pages, Ctrl+K, `!state` demos, keyboard and a11y. Esc hides it; it never quits.
+- **Goal:** `glimpse-launcher` starts hidden with the session, owns `me.aresa.Glimpse.Shell.Launcher`, and `glimpsectl launcher toggle` opens a centered overlay card. That card is feature-equal to the Python preview: menu, answer, toggle and status rows, live toggles, late, slow, timed-out and stopped mock plugins, list and grid pages, Ctrl+K, `!state` demos, keyboard and a11y. Esc hides it; it never quits.
 - **Architecture:** a relm4 layer-shell UI over a GTK-free host core. The core is a `Plugin` trait, a scheduler, `nucleo-matcher` ranking, a keyed row store and `admit()`. Mock plugins run in-process behind the final trait, each in its own tokio task. `Launcher1` (Show/Hide/Toggle) is exported the way `glimpse-agents` exports `Osd1`.
 - **Closest existing pattern:**
   - `crates/glimpse-agents` for the binary shape:
@@ -45,8 +45,8 @@ All new crate files live under `crates/glimpse-launcher/`.
 | Modify | `crates/glimpse-dbus/src/clients/mod.rs` | `pub mod launcher;` |
 | Modify | `crates/glimpse-widgets/styles/glimpse.css` | a launcher section, plus the `--row-height-answer` token |
 | Modify | `Cargo.toml`, `Cargo.lock` | `nucleo-matcher = "0.3.1"` in `[workspace.dependencies]` |
-| Create | `data/systemd/glimpse-launcher.service` | `Type=dbus`, `BusName=me.aresa.Glimpse.Launcher`, `PartOf=`, `Requisite=`, `After=glimpse-session.target`, `ExecReload` HUP, `Restart=on-failure` |
-| Create | `data/dbus-1/services/me.aresa.Glimpse.Launcher.service` | `SystemdService=glimpse-launcher.service` |
+| Create | `data/systemd/glimpse-launcher.service` | `Type=dbus`, `BusName=me.aresa.Glimpse.Shell.Launcher`, `PartOf=`, `Requisite=`, `After=glimpse-session.target`, `ExecReload` HUP, `Restart=on-failure` |
+| Create | `data/dbus-1/services/me.aresa.Glimpse.Shell.Launcher.service` | `SystemdService=glimpse-launcher.service` |
 | Modify | `data/systemd/glimpse-session.target` | add to `Wants=` and `PropagatesReloadTo=` |
 | Modify | `scripts/check-units.sh:36` | add to `members` |
 | Modify | `justfile` | add to `binaries` (:10); add `run-launcher`; add a `preview` case for `crates/glimpse-launcher/` |
@@ -68,9 +68,9 @@ All new crate files live under `crates/glimpse-launcher/`.
 
 ```rust
 // crates/glimpse-dbus/src/clients/launcher.rs
-pub const LAUNCHER_BUS_NAME: &str = "me.aresa.Glimpse.Launcher";
-pub const LAUNCHER_PATH: &str = "/me/aresa/Glimpse/Launcher";
-#[zbus::proxy(interface = "me.aresa.Glimpse.Launcher1", default_service = "me.aresa.Glimpse.Launcher", default_path = "/me/aresa/Glimpse/Launcher")]
+pub const LAUNCHER_BUS_NAME: &str = "me.aresa.Glimpse.Shell.Launcher";
+pub const LAUNCHER_PATH: &str = "/me/aresa/Glimpse/Shell/Launcher";
+#[zbus::proxy(interface = "me.aresa.Glimpse.Shell.Launcher1", default_service = "me.aresa.Glimpse.Shell.Launcher", default_path = "/me/aresa/Glimpse/Shell/Launcher")]
 pub trait Launcher { fn show(&self, query: &str) -> zbus::Result<()>; fn hide(&self) -> zbus::Result<()>; fn toggle(&self) -> zbus::Result<()>; }
 ```
 
@@ -89,7 +89,7 @@ pub fn exit_code(error: &anyhow::Error) -> ExitCode;
 ```rust
 // src/bus.rs
 pub struct Server { input: relm4::Sender<app::Input> }
-#[zbus::interface(name = "me.aresa.Glimpse.Launcher1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Shell.Launcher1")]
 impl Server { async fn show(&self, query: String) -> fdo::Result<()>; async fn hide(&self) -> fdo::Result<()>; async fn toggle(&self) -> fdo::Result<()>; }
 ```
 
@@ -251,7 +251,7 @@ No other signature changes.
 
 | # | Given / when | Then |
 |---|---|---|
-| 1 | session start | the process runs; no surface is mapped; `busctl --user status me.aresa.Glimpse.Launcher` names it |
+| 1 | session start | the process runs; no surface is mapped; `busctl --user status me.aresa.Glimpse.Shell.Launcher` names it |
 | 2 | `glimpsectl launcher toggle` while hidden | the card maps, the search entry has focus, keyboard is exclusive |
 | 3 | `glimpsectl launcher toggle` while shown, or Esc on an empty root query | the surface hides, keyboard mode returns to none, the process keeps running |
 | 4 | a second `glimpse-launcher` | exit `ALREADY_RUNNING`, stderr "another glimpse-launcher is running" |
@@ -465,7 +465,7 @@ New code, and why nothing existing covers it:
 10. **Astra's 7 preview bugs become Rust ACs** 11, 13, 16, 25, 26, 27 and 38; the preview stays unfixed (user).
 11. **Astra's "restore the backdrop" finding is rejected:** the user removed the backdrop on purpose. The card's layer-shell surface stays at 94%.
 12. **No backdrop, but the full-output transparent surface stays** so a click outside can hide (AC 8).
-13. **The GApplication id is `me.aresa.GlimpseLauncher`; zbus owns `me.aresa.Glimpse.Launcher`** (agents precedent; the user accepted the picks in design v2).
+13. **The GApplication id is `me.aresa.GlimpseLauncher`; zbus owns `me.aresa.Glimpse.Shell.Launcher`** (agents precedent; the user accepted the picks in design v2).
 14. **Worker A may run `just check-crate` and `just test-crate` itself.** This departs from "workers only edit", because a GUI crate cannot be written blind. The orchestrator still runs every gate.
 15. **Review passes:**
     - Bloat, integration, self-consistency and the tree sweep at `86112a24` were run by the orchestrator.

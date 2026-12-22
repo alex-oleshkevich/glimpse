@@ -20,7 +20,7 @@ impl Server {
     }
 }
 
-#[zbus::interface(name = "me.aresa.Glimpse.Launcher1")]
+#[zbus::interface(name = "me.aresa.Glimpse.Shell.Launcher1")]
 impl Server {
     async fn show(&self, query: &str) -> fdo::Result<()> {
         if query.chars().count() > QUERY_MAX_CHARS {

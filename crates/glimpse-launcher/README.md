@@ -5,7 +5,7 @@ centered card on an overlay layer-shell surface.
 
 **It starts hidden and stays resident.** The window is realized at startup and hidden at once, so
 `glimpsectl launcher toggle`, `show [query]` and `hide` only map or unmap it over
-`me.aresa.Glimpse.Launcher1`. The interface is exported before `me.aresa.Glimpse.Launcher` is owned
+`me.aresa.Glimpse.Shell.Launcher1`. The interface is exported before `me.aresa.Glimpse.Shell.Launcher` is owned
 with `DoNotQueue`; a second instance exits 4. A compositor without the layer shell exits 5. Escape
 closes the actions menu, then clears the query, then leaves a page, then hides; it never quits. A
 click outside the card hides. While shown the surface takes the keyboard exclusively; hiding hands it

@@ -9,7 +9,7 @@ StartLimitIntervalSec=60
 
 [Service]
 Type=dbus
-BusName=me.aresa.Glimpse.Launcher
+BusName=me.aresa.Glimpse.Shell.Launcher
 ExecStart=/usr/bin/glimpse-launcher
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
