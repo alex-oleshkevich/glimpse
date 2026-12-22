@@ -1,0 +1,167 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      Gtk.Box {
+        orientation: vertical;
+        spacing: 6;
+
+        Gtk.Label clock {
+          styles [
+            "title-1",
+            "numeric",
+          ]
+        }
+
+        Gtk.Label date {
+          styles [
+            "dimmed",
+          ]
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Time");
+
+      Adw.SwitchRow auto {
+        title: _("Automatic Date and Time");
+        subtitle: _("Uses network time");
+        active: true;
+      }
+
+      Adw.SpinRow hour {
+        title: _("Hour");
+
+        adjustment: Gtk.Adjustment {
+          lower: 0;
+          upper: 23;
+          value: 12;
+          step-increment: 1;
+          page-increment: 5;
+        };
+      }
+
+      Adw.SpinRow minute {
+        title: _("Minute");
+
+        adjustment: Gtk.Adjustment {
+          lower: 0;
+          upper: 59;
+          value: 0;
+          step-increment: 1;
+          page-increment: 5;
+        };
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.SwitchRow auto_zone {
+        title: _("Automatic Time Zone");
+        subtitle: _("Suggests a change when you travel");
+      }
+
+      Adw.ActionRow zone_row {
+        title: _("Time Zone");
+        activatable: true;
+
+        Gtk.Label zone_value {
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Panel Clock");
+
+      Adw.ActionRow {
+        title: _("Time Format");
+
+        Adw.ToggleGroup format {
+          valign: center;
+          active: 0;
+
+          Adw.Toggle {
+            label: _("24-Hour");
+          }
+
+          Adw.Toggle {
+            label: _("12-Hour");
+          }
+        }
+      }
+
+      Adw.SwitchRow weekday {
+        title: _("Show Weekday");
+        active: true;
+      }
+
+      Adw.SwitchRow show_date {
+        title: _("Show Date");
+        active: true;
+      }
+
+      Adw.SwitchRow seconds {
+        title: _("Show Seconds");
+      }
+
+      Adw.SwitchRow {
+        title: _("Show Week Numbers");
+      }
+    }
+
+    Adw.PreferencesGroup worlds {
+      title: _("World Clocks");
+
+      [header-suffix]
+      Gtk.Button add_world {
+        icon-name: "list-add-symbolic";
+        tooltip-text: _("Add Clock");
+        valign: center;
+
+        styles [
+          "flat",
+        ]
+      }
+    }
+  };
+}
+
+Adw.Dialog zones_dialog {
+  title: _("Time Zone");
+  content-width: 480;
+  content-height: 560;
+
+  styles [
+    "item",
+  ]
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Gtk.SearchEntry zone_search {
+          placeholder-text: _("Search cities and regions");
+        }
+      }
+
+      Adw.PreferencesGroup zones {}
+    };
+  };
+}

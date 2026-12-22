@@ -1,0 +1,272 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      title: _("Permissions");
+
+      Adw.ActionRow {
+        title: _("Location");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'location_dialog'";
+
+        [prefix]
+        Gtk.Image {
+          icon-name: "mark-location-symbolic";
+          accessible-role: presentation;
+        }
+
+        Gtk.Label {
+          label: _("On");
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+
+      Adw.ActionRow {
+        title: _("Camera");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'camera_dialog'";
+
+        [prefix]
+        Gtk.Image {
+          icon-name: "camera-photo-symbolic";
+          accessible-role: presentation;
+        }
+
+        Gtk.Label {
+          label: _("2 Apps");
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+
+      Adw.ActionRow {
+        title: _("Microphone");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'microphone_dialog'";
+
+        [prefix]
+        Gtk.Image {
+          icon-name: "audio-input-microphone-symbolic";
+          accessible-role: presentation;
+        }
+
+        Gtk.Label {
+          label: _("2 Apps");
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+
+      Adw.ActionRow {
+        title: _("Screen Sharing");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'screen_dialog'";
+
+        [prefix]
+        Gtk.Image {
+          icon-name: "video-display-symbolic";
+          accessible-role: presentation;
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Panel Indicators");
+
+      Adw.SwitchRow {
+        title: _("Show When the Camera Is Used");
+        active: true;
+      }
+
+      Adw.SwitchRow {
+        title: _("Show When the Microphone Is Used");
+        active: true;
+      }
+
+      Adw.SwitchRow {
+        title: _("Show When the Screen Is Shared");
+        active: true;
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Data");
+
+      Adw.SwitchRow {
+        title: _("Remember Recent Files");
+        active: true;
+      }
+
+      Adw.SwitchRow offline {
+        title: _("Offline Mode");
+        subtitle: _("Stops weather, calendars and album art");
+      }
+    }
+  };
+}
+
+Adw.Dialog location_dialog {
+  title: _("Location");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.SwitchRow {
+          title: _("Allow Apps to Ask");
+          active: true;
+        }
+      }
+
+      Adw.PreferencesGroup {
+        title: _("Apps");
+        description: _("Apps that asked for your location");
+
+        Adw.SwitchRow {
+          title: _("Weather");
+          active: true;
+        }
+
+        Adw.SwitchRow {
+          title: _("Maps");
+        }
+      }
+    };
+  };
+}
+
+Adw.Dialog camera_dialog {
+  title: _("Camera");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.SwitchRow {
+          title: _("Allow Apps to Ask");
+          active: true;
+        }
+      }
+
+      Adw.PreferencesGroup {
+        title: _("Apps");
+        description: _("Apps that asked for the camera");
+
+        Adw.SwitchRow {
+          title: _("Firefox");
+          active: true;
+        }
+
+        Adw.SwitchRow {
+          title: _("Zoom");
+          active: true;
+        }
+      }
+    };
+  };
+}
+
+Adw.Dialog microphone_dialog {
+  title: _("Microphone");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.SwitchRow {
+          title: _("Allow Apps to Ask");
+          active: true;
+        }
+      }
+
+      Adw.PreferencesGroup {
+        title: _("Apps");
+        description: _("Apps that asked for the microphone");
+
+        Adw.SwitchRow {
+          title: _("Firefox");
+          active: true;
+        }
+
+        Adw.SwitchRow {
+          title: _("Zoom");
+          active: true;
+        }
+      }
+    };
+  };
+}
+
+Adw.Dialog screen_dialog {
+  title: _("Screen Sharing");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        title: _("Remembered Choices");
+        description: _("These apps can share the screen without asking again");
+
+        Adw.SwitchRow {
+          title: _("OBS Studio");
+          active: true;
+        }
+
+        Adw.SwitchRow {
+          title: _("Zoom");
+        }
+      }
+    };
+  };
+}

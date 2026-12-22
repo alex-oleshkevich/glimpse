@@ -1,0 +1,489 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      Adw.SwitchRow dnd {
+        title: _("Do Not Disturb");
+      }
+
+      Adw.ActionRow {
+        title: _("Quiet Hours");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'quiet_dialog'";
+
+        Gtk.Label quiet_value {
+          label: _("Off");
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Pop-Ups");
+
+      Adw.ActionRow {
+        title: _("Position");
+
+        Gtk.Grid {
+          column-spacing: 6;
+          row-spacing: 6;
+          margin-top: 9;
+          margin-bottom: 9;
+
+          Gtk.ToggleButton popup_top_left {
+            tooltip-text: _("Top Left");
+            width-request: 56;
+            height-request: 34;
+
+            styles [
+              "edge",
+            ]
+
+            layout {
+              column: 0;
+              row: 0;
+            }
+          }
+
+          Gtk.ToggleButton popup_top_center {
+            tooltip-text: _("Top Center");
+            group: popup_top_left;
+            width-request: 56;
+            height-request: 34;
+
+            styles [
+              "edge",
+            ]
+
+            layout {
+              column: 1;
+              row: 0;
+            }
+          }
+
+          Gtk.ToggleButton popup_top_right {
+            tooltip-text: _("Top Right");
+            group: popup_top_left;
+            width-request: 56;
+            height-request: 34;
+
+            styles [
+              "edge",
+            ]
+
+            layout {
+              column: 2;
+              row: 0;
+            }
+          }
+
+          Gtk.ToggleButton popup_bottom_left {
+            tooltip-text: _("Bottom Left");
+            group: popup_top_left;
+            width-request: 56;
+            height-request: 34;
+
+            styles [
+              "edge",
+            ]
+
+            layout {
+              column: 0;
+              row: 1;
+            }
+          }
+
+          Gtk.ToggleButton popup_bottom_center {
+            tooltip-text: _("Bottom Center");
+            group: popup_top_left;
+            width-request: 56;
+            height-request: 34;
+
+            styles [
+              "edge",
+            ]
+
+            layout {
+              column: 1;
+              row: 1;
+            }
+          }
+
+          Gtk.ToggleButton popup_bottom_right {
+            tooltip-text: _("Bottom Right");
+            group: popup_top_left;
+            width-request: 56;
+            height-request: 34;
+
+            styles [
+              "edge",
+            ]
+
+            layout {
+              column: 2;
+              row: 1;
+            }
+          }
+        }
+      }
+
+      Adw.SpinRow hide {
+        title: _("Hide After");
+        subtitle: _("Seconds");
+
+        adjustment: Gtk.Adjustment {
+          lower: 1;
+          upper: 60;
+          value: 4;
+          step-increment: 1;
+          page-increment: 5;
+        };
+      }
+
+      Adw.SpinRow {
+        title: _("Most at Once");
+
+        adjustment: Gtk.Adjustment {
+          lower: 1;
+          upper: 20;
+          value: 6;
+          step-increment: 1;
+          page-increment: 5;
+        };
+      }
+
+      Adw.ActionRow test {
+        title: _("Send a Test Notification");
+        activatable: true;
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("History");
+
+      Adw.SpinRow {
+        title: _("Keep in History");
+
+        adjustment: Gtk.Adjustment {
+          lower: 0;
+          upper: 1000;
+          value: 100;
+          step-increment: 10;
+          page-increment: 50;
+        };
+      }
+
+      Adw.ActionRow clear {
+        title: _("Clear History");
+        activatable: true;
+      }
+    }
+
+    Adw.PreferencesGroup apps {
+      title: _("Apps");
+      description: _("Apps appear after their first notification");
+    }
+
+    Adw.PreferencesGroup {
+      Adw.ActionRow {
+        title: _("On-Screen Display");
+        subtitle: _("Volume, brightness and other changes");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'osd_dialog'";
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+  };
+}
+
+Adw.Dialog quiet_dialog {
+  title: _("Quiet Hours");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.SwitchRow quiet {
+          title: _("Quiet Hours");
+        }
+
+        Adw.SpinRow quiet_from {
+          title: _("From (Hour)");
+
+          adjustment: Gtk.Adjustment {
+            lower: 0;
+            upper: 23;
+            value: 22;
+            step-increment: 1;
+            page-increment: 5;
+          };
+        }
+
+        Adw.SpinRow quiet_to {
+          title: _("To (Hour)");
+
+          adjustment: Gtk.Adjustment {
+            lower: 0;
+            upper: 23;
+            value: 8;
+            step-increment: 1;
+            page-increment: 5;
+          };
+        }
+      }
+
+      Adw.PreferencesGroup {
+        title: _("Also");
+
+        Adw.SwitchRow {
+          title: _("While a Screen Is Shared");
+          active: true;
+        }
+
+        Adw.SwitchRow {
+          title: _("While an App Is Full Screen");
+        }
+      }
+    };
+  };
+}
+
+Adw.Dialog app_dialog {
+  title: _("App");
+  content-width: 480;
+
+  styles [
+    "item",
+  ]
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.SwitchRow app_popups {
+          title: _("Show Pop-Ups");
+          active: true;
+        }
+
+        Adw.SwitchRow app_history {
+          title: _("Keep in History");
+          active: true;
+        }
+
+        Adw.SwitchRow app_sound {
+          title: _("Play Sound");
+        }
+
+        Adw.SwitchRow app_urgent {
+          title: _("Ignore Do Not Disturb");
+        }
+
+        Adw.SwitchRow app_lock {
+          title: _("Show on the Lock Screen");
+        }
+      }
+    };
+  };
+}
+
+Adw.Dialog osd_dialog {
+  title: _("On-Screen Display");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.SwitchRow osd {
+          title: _("On-Screen Display");
+          active: true;
+        }
+
+        Adw.ActionRow {
+          title: _("Position");
+
+          Gtk.Grid {
+            column-spacing: 6;
+            row-spacing: 6;
+            margin-top: 9;
+            margin-bottom: 9;
+
+            Gtk.ToggleButton osd_top_left {
+              tooltip-text: _("Top Left");
+              width-request: 56;
+              height-request: 34;
+
+              styles [
+                "edge",
+              ]
+
+              layout {
+                column: 0;
+                row: 0;
+              }
+            }
+
+            Gtk.ToggleButton osd_top_center {
+              tooltip-text: _("Top Center");
+              group: osd_top_left;
+              width-request: 56;
+              height-request: 34;
+
+              styles [
+                "edge",
+              ]
+
+              layout {
+                column: 1;
+                row: 0;
+              }
+            }
+
+            Gtk.ToggleButton osd_top_right {
+              tooltip-text: _("Top Right");
+              group: osd_top_left;
+              width-request: 56;
+              height-request: 34;
+
+              styles [
+                "edge",
+              ]
+
+              layout {
+                column: 2;
+                row: 0;
+              }
+            }
+
+            Gtk.ToggleButton osd_bottom_left {
+              tooltip-text: _("Bottom Left");
+              group: osd_top_left;
+              width-request: 56;
+              height-request: 34;
+
+              styles [
+                "edge",
+              ]
+
+              layout {
+                column: 0;
+                row: 1;
+              }
+            }
+
+            Gtk.ToggleButton osd_bottom_center {
+              tooltip-text: _("Bottom Center");
+              group: osd_top_left;
+              width-request: 56;
+              height-request: 34;
+
+              styles [
+                "edge",
+              ]
+
+              layout {
+                column: 1;
+                row: 1;
+              }
+            }
+
+            Gtk.ToggleButton osd_bottom_right {
+              tooltip-text: _("Bottom Right");
+              group: osd_top_left;
+              width-request: 56;
+              height-request: 34;
+
+              styles [
+                "edge",
+              ]
+
+              layout {
+                column: 2;
+                row: 1;
+              }
+            }
+          }
+        }
+
+        Adw.SpinRow {
+          title: _("Hide After");
+          subtitle: _("Milliseconds");
+
+          adjustment: Gtk.Adjustment {
+            lower: 250;
+            upper: 10000;
+            value: 1500;
+            step-increment: 250;
+            page-increment: 1250;
+          };
+        }
+      }
+
+      Adw.PreferencesGroup osd_kinds {
+        title: _("Show For");
+
+        Adw.SwitchRow {
+          title: _("Volume");
+          active: true;
+        }
+
+        Adw.SwitchRow {
+          title: _("Microphone");
+          active: true;
+        }
+
+        Adw.SwitchRow {
+          title: _("Brightness");
+          active: true;
+        }
+
+        Adw.SwitchRow {
+          title: _("Keyboard Layout");
+          active: true;
+        }
+
+        Adw.SwitchRow {
+          title: _("Caps Lock and Num Lock");
+          active: true;
+        }
+
+        Adw.SwitchRow {
+          title: _("Power Mode");
+          active: true;
+        }
+
+        Adw.SwitchRow {
+          title: _("Media");
+          active: true;
+        }
+      }
+    };
+  };
+}

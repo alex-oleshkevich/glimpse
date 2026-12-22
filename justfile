@@ -112,6 +112,10 @@ check-units:
 
 # ---------------------------------------------------------------- run
 
+[doc("run the settings app; arguments: [PAGE] [--compositor niri|hyprland] [--adapters 1|2]")]
+run-settings-app *ARGS:
+    cargo run -p glimpse-settings -- "$@"
+
 [doc("run panel")]
 run-panel *ARGS:
     cargo run -p glimpse-panel -- "$@"

@@ -1,0 +1,257 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      Gtk.Overlay {
+        halign: center;
+
+        Adw.Bin canvas {
+          width-request: 320;
+          height-request: 180;
+          overflow: hidden;
+
+          styles [
+            "card",
+          ]
+
+          Gtk.Picture preview {
+            hexpand: true;
+            vexpand: true;
+            alternative-text: _("Current wallpaper");
+
+            accessibility {
+              label: _("Current wallpaper");
+            }
+          }
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.ComboRow display {
+        title: _("Display");
+
+        styles [
+          "no-reset",
+        ]
+
+        model: Gtk.StringList {
+          strings [
+            _("All Displays"),
+            _("Desk Display"),
+            _("Built-in Display"),
+          ]
+        };
+      }
+
+      Adw.SwitchRow separate {
+        title: _("Use a Different Wallpaper Here");
+
+        styles [
+          "no-reset",
+        ]
+      }
+    }
+
+    Adw.PreferencesGroup pictures {
+      title: _("Pictures");
+
+      [header-suffix]
+      Gtk.Button add {
+        label: _("Add Picture…");
+        valign: center;
+
+        styles [
+          "flat",
+        ]
+      }
+
+      Gtk.FlowBox gallery {
+        selection-mode: single;
+        homogeneous: true;
+        min-children-per-line: 2;
+        max-children-per-line: 3;
+        column-spacing: 12;
+        row-spacing: 12;
+      }
+    }
+
+    Adw.PreferencesGroup options {
+      Adw.ComboRow fit {
+        title: _("Fit");
+
+        model: Gtk.StringList {
+          strings [
+            _("Cover"),
+            _("Contain"),
+            _("Fill"),
+            _("Center"),
+          ]
+        };
+      }
+
+      Adw.ActionRow color_row {
+        title: _("Background Color");
+
+        Gtk.ColorDialogButton color {
+          valign: center;
+
+          dialog: Gtk.ColorDialog {
+            with-alpha: false;
+          };
+        }
+      }
+
+      Adw.SwitchRow dark_picture {
+        title: _("Different Picture in Dark Style");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Slideshow");
+
+      Adw.SwitchRow slideshow {
+        title: _("Change Picture Automatically");
+      }
+
+      Adw.ComboRow interval {
+        title: _("Every");
+
+        model: Gtk.StringList {
+          strings [
+            _("10 Minutes"),
+            _("30 Minutes"),
+            _("Hour"),
+            _("Day"),
+          ]
+        };
+
+        selected: 2;
+      }
+
+      Adw.ComboRow order {
+        title: _("Order");
+
+        model: Gtk.StringList {
+          strings [
+            _("In Order"),
+            _("Random"),
+          ]
+        };
+
+        selected: 1;
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Effects");
+
+      Adw.ComboRow transition {
+        title: _("Transition");
+
+        model: Gtk.StringList {
+          strings [
+            _("None"),
+            _("Fade"),
+          ]
+        };
+
+        selected: 1;
+      }
+
+      Adw.SpinRow duration {
+        title: _("Duration");
+        subtitle: _("Milliseconds");
+
+        adjustment: Gtk.Adjustment {
+          lower: 0;
+          upper: 5000;
+          value: 500;
+          step-increment: 100;
+          page-increment: 500;
+        };
+      }
+
+      Adw.ActionRow {
+        title: _("Overview Background");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'backdrop_dialog'";
+
+        Gtk.Label {
+          label: _("On");
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+  };
+}
+
+Adw.Dialog backdrop_dialog {
+  title: _("Overview Background");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.SwitchRow backdrop {
+          title: _("Separate Background in the Overview");
+          active: true;
+        }
+      }
+
+      Adw.PreferencesGroup backdrop_options {
+        Adw.ActionRow {
+          title: _("Blur");
+
+          Gtk.Scale {
+            width-request: 220;
+            hexpand: true;
+            valign: center;
+            digits: 0;
+
+            adjustment: Gtk.Adjustment {
+              lower: 0;
+              upper: 100;
+              value: 24;
+              step-increment: 1;
+              page-increment: 10;
+            };
+
+            accessibility {
+              label: _("Blur");
+            }
+          }
+        }
+
+        Adw.ComboRow backdrop_picture {
+          title: _("Picture");
+
+          model: Gtk.StringList {
+            strings [
+              _("Same as Wallpaper"),
+              _("Choose…"),
+            ]
+          };
+        }
+      }
+    };
+  };
+}

@@ -1,0 +1,79 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      Gtk.SearchEntry search {
+        placeholder-text: _("Search shortcuts");
+      }
+    }
+
+    Adw.PreferencesGroup builtin {
+      title: _("Glimpse");
+    }
+
+    Adw.PreferencesGroup custom {
+      title: _("Apps and Commands");
+
+      [header-suffix]
+      Gtk.Button add {
+        icon-name: "list-add-symbolic";
+        tooltip-text: _("Add Shortcut");
+        valign: center;
+
+        styles [
+          "flat",
+        ]
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.ActionRow {
+        title: _("niri Shortcuts");
+        subtitle: _("Set in config.kdl, shown for reference");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'niri_dialog'";
+
+        Gtk.Label niri_count {
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.ButtonRow reset {
+        title: _("Reset All Shortcuts");
+      }
+    }
+  };
+}
+
+Adw.Dialog niri_dialog {
+  title: _("niri Shortcuts");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup niri {
+        description: _("Change these in config.kdl");
+      }
+    };
+  };
+}
