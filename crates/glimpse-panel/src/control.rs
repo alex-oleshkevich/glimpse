@@ -231,4 +231,5 @@ fn dispatch(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/control.rs"]
+pub(crate) mod tests;
