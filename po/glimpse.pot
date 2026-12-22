@@ -4507,7 +4507,7 @@ msgid "Capacity"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/power.blp:171
-msgid "91 % of the original"
+msgid "91 percent of the original"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/power.blp:180
