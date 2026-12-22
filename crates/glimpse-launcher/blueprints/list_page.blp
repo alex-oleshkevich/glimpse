@@ -1,0 +1,38 @@
+using Gtk 4.0;
+
+template $ListPage: Gtk.Widget {
+  layout-manager: BinLayout {};
+
+  Gtk.Stack stack {
+    Gtk.StackPage {
+      name: "results";
+
+      child: Gtk.ScrolledWindow scroller {
+        hscrollbar-policy: never;
+        vexpand: true;
+
+        child: Gtk.Viewport {
+          scroll-to-focus: false;
+
+          child: Gtk.Box list {
+            orientation: vertical;
+            accessible-role: list_box;
+
+            styles [
+              "launcher-list",
+            ]
+          };
+        };
+      };
+    }
+
+    Gtk.StackPage {
+      name: "empty";
+
+      child: $Placeholder placeholder {
+        valign: center;
+        icon-name: "edit-find-symbolic";
+      };
+    }
+  }
+}

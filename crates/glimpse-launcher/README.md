@@ -1,0 +1,53 @@
+# glimpse-launcher
+
+The resident launcher: one search box over apps, answers, commands and quick settings, drawn as a
+centered card on an overlay layer-shell surface.
+
+**It starts hidden and stays resident.** The window is realized at startup and hidden at once, so
+`glimpsectl launcher toggle`, `show [query]` and `hide` only map or unmap it over
+`me.aresa.Glimpse.Launcher1`. The interface is exported before `me.aresa.Glimpse.Launcher` is owned
+with `DoNotQueue`; a second instance exits 4. A compositor without the layer shell exits 5. Escape
+closes the actions menu, then clears the query, then leaves a page, then hides; it never quits. A
+click outside the card hides. While shown the surface takes the keyboard exclusively; hiding hands it
+back before the surface unmaps. The binary has no client subcommands: every binary that links GTK
+starts slowly, so a hotkey goes through `glimpsectl`, which does not link GTK.
+
+**The host owns order, selection and time; GTK renders the result.** Plugins publish rows into the
+host behind the `Plugin` trait and never touch widgets. Every event carries the generation of the
+show it belongs to; an answer also carries its query, and an activation belongs to the query and
+page that started it, so a new search or a page change makes its `Push`, `Hide` and `Status` change
+nothing; a failure is always a notification, and a finished toggle always ends its busy state. A live update without a query only replaces a row that is already a result; it never adds
+one, except on a page the plugin owns. The host admits each row (a key is rejected, never cleaned;
+text is capped at 256 characters, ellipsis included, and literal; an icon must be a theme name; only `http`, `https`,
+`mailto` and `file` links open) and keeps at most 50 root rows per plugin. Once the user has moved
+the selection, late rows land after the rows already shown and the selection keeps its key; a
+removed selection passes to its nearest survivor. A plugin's previous rows stay until its first
+publication for the new query replaces them, even an empty one. Deadlines are tokio
+timers for one query: a bar spinner after 250 ms, a section spinner after 1 s, a retry row after 3 s;
+they stop once every plugin has answered. Hiding aborts every plugin query, activation and toggle
+task and every deadline, drops pages and rows, empties the root list, the entry, the footer and the
+actions menu, takes focus off the entry, and tells plugins to stop live work. Input that arrives
+while hidden is ignored.
+
+**A toggle is optimistic until its plugin finishes.** The row shows the requested state as busy;
+the plugin's last published value wins when it finishes. A failure is a notification, never text in
+the card. Copy and status messages show in the footer for 2 s. A link that opens after a newer
+search, show, open, hide or page change hides nothing; one that fails to open still notifies.
+
+**The view renders at most once per frame.** Events apply to the host as they arrive and mark the
+view dirty; the view is built and rendered on the next frame, or at once before a key, click or
+chosen action is handled. A hidden window has no frames, so nothing renders while hidden.
+
+**Widgets change only what changed.** Rows reconcile by key with no exit animation, row setters
+compare before they write, and pages switch without a transition. Selecting a row scrolls only when
+the row is outside the viewport; selecting the first row scrolls to the top. Rows show at most 128 characters
+of text. A grid page is one `GtkGridView`. Focus stays in the entry: the entry carries `Controls` to
+the list or grid and `ActiveDescendant` to the selected row, or to the realized grid cell at the
+selected position, refreshed whenever a cell binds or unbinds. Space types in the
+entry; Tab opens a row that pushes a page, else moves to the Actions button when the row has
+actions. Fixed structure lives in Blueprint, and styles live in the glimpse theme under the
+`launcher-` classes.
+
+The rows shipped now are mock plugins (`src/mock/`) with fixed, untranslated fixture data that
+exercise every row type and timing case: `=2+2`, `:`, `!rows`, `!late`, `!loading`, `!stale`,
+`!timeout`, `!stopped` and `!none` show them.

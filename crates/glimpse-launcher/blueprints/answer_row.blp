@@ -1,0 +1,50 @@
+using Gtk 4.0;
+
+template $AnswerRow: Gtk.Widget {
+  accessible-role: list_item;
+
+  layout-manager: BoxLayout {};
+
+  styles [
+    "answer-row",
+  ]
+
+  Gtk.Image {
+    icon-name: "accessories-calculator-symbolic";
+    valign: center;
+    accessible-role: presentation;
+
+    styles [
+      "row__icon",
+    ]
+  }
+
+  Gtk.Box {
+    orientation: vertical;
+    valign: center;
+    hexpand: true;
+    accessible-role: presentation;
+
+    Gtk.Label value {
+      xalign: 0;
+      ellipsize: end;
+      single-line-mode: true;
+      accessible-role: presentation;
+
+      styles [
+        "answer-row__value",
+      ]
+    }
+
+    Gtk.Label expression {
+      xalign: 0;
+      ellipsize: end;
+      single-line-mode: true;
+      accessible-role: presentation;
+
+      styles [
+        "answer-row__expression",
+      ]
+    }
+  }
+}

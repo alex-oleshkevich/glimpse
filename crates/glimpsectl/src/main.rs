@@ -211,5 +211,6 @@ async fn run(cli: Cli) -> Result<()> {
             percent,
         }) => commands::osd_show(bus()?, icon.as_deref(), label.as_deref(), value, percent).await,
         Command::Osd(OsdCommand::Hide) => commands::osd_hide(bus()?).await,
+        Command::Launcher(command) => commands::launcher(bus()?, command).await,
     }
 }

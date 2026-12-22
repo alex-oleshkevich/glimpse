@@ -6,6 +6,7 @@ pub mod config;
 pub mod dev;
 pub mod doctor;
 pub mod idle;
+pub mod launcher;
 pub mod notifications;
 pub mod osd;
 pub mod package_manager;
@@ -27,6 +28,7 @@ pub use clipboard::{
 pub use config::{config_path, config_show};
 pub use doctor::doctor;
 pub use idle::{idle_release, idle_status};
+pub use launcher::launcher;
 pub use notifications::{
     notifications_clear, notifications_dismiss, notifications_dnd, notifications_list,
 };

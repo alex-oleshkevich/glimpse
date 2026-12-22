@@ -1,0 +1,69 @@
+using Gtk 4.0;
+
+Gtk.Box card {
+  orientation: vertical;
+  halign: center;
+  valign: center;
+  overflow: hidden;
+
+  styles [
+    "launcher-card",
+  ]
+
+  Gtk.Box {
+    styles [
+      "launcher-search",
+    ]
+
+    Gtk.Button back {
+      visible: false;
+      icon-name: "go-previous-symbolic";
+      tooltip-text: _("Back");
+      valign: center;
+      focus-on-click: false;
+    }
+
+    Gtk.SearchEntry entry {
+      hexpand: true;
+      search-delay: 0;
+      placeholder-text: _("Search apps and commands");
+      accessible-role: combo_box;
+    }
+
+    Gtk.Spinner spinner {
+      visible: false;
+      spinning: true;
+      valign: center;
+      accessible-role: presentation;
+    }
+  }
+
+  Gtk.Stack pages {
+    vexpand: true;
+  }
+
+  Gtk.Box {
+    styles [
+      "launcher-footer",
+    ]
+
+    Gtk.Label status {
+      hexpand: true;
+      xalign: 0;
+      ellipsize: end;
+      single-line-mode: true;
+
+      styles [
+        "launcher-status",
+      ]
+    }
+
+    Gtk.MenuButton actions {
+      label: _("Actions");
+      tooltip-text: _("Actions (Ctrl+K)");
+      direction: up;
+      sensitive: false;
+      always-show-arrow: true;
+    }
+  }
+}

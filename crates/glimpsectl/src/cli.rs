@@ -105,6 +105,9 @@ pub enum Command {
 
     #[command(subcommand, about = "Show or hide the on-screen display")]
     Osd(OsdCommand),
+
+    #[command(subcommand, about = "Open or close the launcher")]
+    Launcher(LauncherCommand),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Subcommand)]
@@ -138,6 +141,19 @@ pub enum OsdCommand {
         percent: bool,
     },
     #[command(about = "Hide the on-screen display")]
+    Hide,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum LauncherCommand {
+    #[command(about = "Show the launcher, or hide it when it is shown")]
+    Toggle,
+    #[command(about = "Show the launcher, optionally with a query typed in")]
+    Show {
+        #[arg(help = "Text to put in the search box")]
+        query: Option<String>,
+    },
+    #[command(about = "Hide the launcher")]
     Hide,
 }
 

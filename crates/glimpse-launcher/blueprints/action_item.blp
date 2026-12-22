@@ -1,0 +1,22 @@
+using Gtk 4.0;
+
+Gtk.ListBoxRow item {
+  accessible-role: menu_item;
+
+  child: Gtk.Box {
+    Gtk.Label title {
+      xalign: 0;
+      hexpand: true;
+      ellipsize: end;
+    }
+
+    Gtk.Label accel {
+      visible: false;
+      accessible-role: presentation;
+
+      styles [
+        "launcher-actions__accel",
+      ]
+    }
+  };
+}

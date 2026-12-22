@@ -4,6 +4,7 @@ glimpse's tools are ordinary commands, so any key your compositor can bind can d
 
 | Command | What it does |
 | --- | --- |
+| `glimpsectl launcher toggle` | Open or close the launcher |
 | `loginctl lock-session` | Lock the screen now |
 | `glimpse-shot --screen` | Freeze the screen and mark it up |
 | `glimpse-shot --window` | Click a window, then mark it up |
@@ -33,6 +34,7 @@ binds {
     Mod+Shift+X { spawn "loginctl" "lock-session"; }
     Print { spawn "glimpse-shot" "--screen"; }
     Mod+Shift+C { spawn "sh" "-c" "glimpse-lens --tool picker | wl-copy -n"; }
+    Mod+Space { spawn "glimpsectl" "launcher" "toggle"; }
     Mod+Shift+D { spawn "glimpsectl" "applet" "toggle" "clock"; }
 }
 ```

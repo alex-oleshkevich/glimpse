@@ -52,7 +52,7 @@ let
         machine.succeed("cp /home/glimpse/.config/glimpse/config.toml /tmp/config-before")
 
     def session_checks(user):
-        for service in ["glimpse-panel", "glimpse-wallpaper", "glimpse-idle", "glimpse-notifications", "glimpse-lock", "glimpse-settings-daemon"]:
+        for service in ["glimpse-panel", "glimpse-wallpaper", "glimpse-idle", "glimpse-notifications", "glimpse-launcher", "glimpse-lock", "glimpse-settings-daemon"]:
             machine.wait_until_succeeds(f"{user} systemctl --user is-active {service}.service", timeout=60)
         machine.succeed(f"{user} glimpse-lock check")
         shown = machine.succeed(f"{user} glimpsectl config show")

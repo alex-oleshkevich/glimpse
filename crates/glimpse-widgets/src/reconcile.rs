@@ -13,6 +13,35 @@ pub fn by_key<T, W, K>(
     K: PartialEq,
     W: IsA<gtk4::Widget> + Clone,
 {
+    reconcile(parent, held, wanted, key, build, apply, true);
+}
+
+pub fn by_key_instant<T, W, K>(
+    parent: &impl IsA<gtk4::Widget>,
+    held: &mut Vec<(K, W)>,
+    wanted: &[T],
+    key: impl Fn(&T) -> K,
+    build: impl Fn(&T) -> W,
+    apply: impl Fn(&W, &T),
+) where
+    K: PartialEq,
+    W: IsA<gtk4::Widget> + Clone,
+{
+    reconcile(parent, held, wanted, key, build, apply, false);
+}
+
+fn reconcile<T, W, K>(
+    parent: &impl IsA<gtk4::Widget>,
+    held: &mut Vec<(K, W)>,
+    wanted: &[T],
+    key: impl Fn(&T) -> K,
+    build: impl Fn(&T) -> W,
+    apply: impl Fn(&W, &T),
+    animate: bool,
+) where
+    K: PartialEq,
+    W: IsA<gtk4::Widget> + Clone,
+{
     let mut next: Vec<(K, W)> = Vec::with_capacity(wanted.len());
 
     for item in wanted {
@@ -26,8 +55,13 @@ pub fn by_key<T, W, K>(
     }
 
     for (_, widget) in held.drain(..) {
-        if widget.parent().as_ref() == Some(parent.upcast_ref()) {
+        if widget.parent().as_ref() != Some(parent.upcast_ref()) {
+            continue;
+        }
+        if animate {
             leave(widget.upcast());
+        } else {
+            widget.unparent();
         }
     }
 

@@ -173,6 +173,7 @@ pub mod geoclue;
 pub mod gtk_actions;
 pub mod idle;
 pub mod kdeconnect;
+pub mod launcher;
 pub mod login1;
 pub mod mpris;
 pub mod network_manager;

@@ -1513,6 +1513,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "glimpse-launcher"
+version = "0.19.1"
+dependencies = [
+ "anyhow",
+ "clap",
+ "colorchoice-clap",
+ "futures-util",
+ "gettext-rs",
+ "gio",
+ "glib",
+ "glib-build-tools",
+ "glimpse-config",
+ "glimpse-dbus",
+ "glimpse-utils",
+ "glimpse-widgets",
+ "gtk-mcp-agent",
+ "gtk4",
+ "gtk4-layer-shell",
+ "nucleo-matcher",
+ "relm4",
+ "shadow-rs",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "zbus",
+]
+
+[[package]]
 name = "glimpse-lens"
 version = "0.19.1"
 dependencies = [
@@ -3079,6 +3107,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "nucleo-matcher"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bf33f538733d1a5a3494b836ba913207f14d9d4a1d3cd67030c5061bdd2cac85"
+dependencies = [
+ "memchr",
+ "unicode-segmentation",
 ]
 
 [[package]]
@@ -4816,6 +4854,12 @@ name = "unicode-ident"
 version = "1.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75"
+
+[[package]]
+name = "unicode-segmentation"
+version = "1.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
 
 [[package]]
 name = "unicode-width"
