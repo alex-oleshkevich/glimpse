@@ -5,6 +5,7 @@ mod bind;
 mod changes;
 mod cli;
 mod errors;
+mod identify;
 mod ip;
 mod item;
 mod live;

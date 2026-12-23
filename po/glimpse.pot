@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-23 17:54+0100\n"
+"POT-Creation-Date: 2026-12-23 22:17+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -34,7 +34,7 @@ msgid "Connect automatically"
 msgstr ""
 
 #: crates/glimpse-agents/blueprints/agent_dialog.blp:69
-#: crates/glimpse-settings/blueprints/displays.blp:192
+#: crates/glimpse-settings/blueprints/displays.blp:146
 #: crates/glimpse-widgets/blueprints/next_event_popover.blp:37
 #: crates/glimpse-widgets/src/clipboard_list/mod.rs:130
 msgid "Details"
@@ -949,7 +949,7 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:334
 #: crates/glimpse-settings/blueprints/color.blp:53
-#: crates/glimpse-settings/blueprints/displays.blp:97
+#: crates/glimpse-settings/blueprints/displays.blp:82
 #: crates/glimpse-settings/blueprints/wallpaper.blp:38
 #: crates/glimpse-settings/src/pages/panel.rs:151
 #: crates/glimpse-widgets/blueprints/display_popover.blp:12
@@ -1137,7 +1137,7 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/display/indicator.rs:275
 #: crates/glimpse-panel/src/applets/display/indicator.rs:383
 #: crates/glimpse-settings/blueprints/color.blp:34
-#: crates/glimpse-settings/blueprints/displays.blp:60
+#: crates/glimpse-settings/blueprints/displays.blp:53
 #: crates/glimpse-settings/blueprints/window.blp:89
 #: crates/glimpse-widgets/blueprints/display_popover.blp:80
 msgid "Displays"
@@ -1985,6 +1985,7 @@ msgid "Submitted by"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/printing/render.rs:151
+#: crates/glimpse-settings/blueprints/displays.blp:198
 msgid "From"
 msgstr ""
 
@@ -2017,7 +2018,7 @@ msgid "Black and white"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/printing/render.rs:213
-#: crates/glimpse-settings/blueprints/displays.blp:233
+#: crates/glimpse-settings/blueprints/displays.blp:190
 #: crates/glimpse-settings/src/pages/power.rs:90
 msgid "Custom"
 msgstr ""
@@ -2654,8 +2655,8 @@ msgid "Never"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/appearance.blp:103
-#: crates/glimpse-settings/blueprints/displays.blp:71
-#: crates/glimpse-settings/blueprints/displays.blp:232
+#: crates/glimpse-settings/blueprints/displays.blp:64
+#: crates/glimpse-settings/blueprints/displays.blp:189
 msgid "Sunset to Sunrise"
 msgstr ""
 
@@ -2895,7 +2896,7 @@ msgid "A constant warm or cool shift, apart from Night Light"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/color.blp:18
-#: crates/glimpse-settings/blueprints/displays.blp:231
+#: crates/glimpse-settings/blueprints/displays.blp:188
 #: crates/glimpse-settings/blueprints/mouse.blp:197
 #: crates/glimpse-settings/blueprints/network.blp:36
 #: crates/glimpse-settings/blueprints/network.blp:83
@@ -2903,10 +2904,10 @@ msgstr ""
 #: crates/glimpse-settings/blueprints/network.blp:278
 #: crates/glimpse-settings/blueprints/wifi.blp:197
 #: crates/glimpse-settings/blueprints/wifi.blp:244
-#: crates/glimpse-settings/src/pages/displays.rs:580
+#: crates/glimpse-settings/src/pages/displays.rs:851
 #: crates/glimpse-settings/src/pages/network.rs:248
 #: crates/glimpse-settings/src/pages/power.rs:96
-#: crates/glimpse-settings/src/pages/power.rs:644
+#: crates/glimpse-settings/src/pages/power.rs:645
 #: crates/glimpse-settings/src/pages/services.rs:475
 #: crates/glimpse-settings/src/pages/wallpaper.rs:425
 #: crates/glimpse-widgets/src/display_list/mod.rs:157
@@ -3019,181 +3020,122 @@ msgstr ""
 msgid "Apply"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:26
-msgid "Display changes last until you log out"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/displays.blp:27
-msgid "Set Up…"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/displays.blp:33
+#: crates/glimpse-settings/blueprints/displays.blp:30
 msgid "Arrangement"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:34
+#: crates/glimpse-settings/blueprints/displays.blp:31
 msgid "Drag displays to match your desk, or select one and use the arrow keys"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:38
+#: crates/glimpse-settings/blueprints/displays.blp:35
 msgid "Identify"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:65
-#: crates/glimpse-settings/blueprints/displays.blp:217
+#: crates/glimpse-settings/blueprints/displays.blp:58
+#: crates/glimpse-settings/blueprints/displays.blp:173
 #: crates/glimpse-settings/src/pages/services.rs:90
 msgid "Night Light"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:86
-msgid "Turn Off the Laptop Screen When Docked"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/displays.blp:90
-msgid "Match Brightness on All Displays"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/displays.blp:111
+#: crates/glimpse-settings/blueprints/displays.blp:92
 msgid "Use This Display"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:118
+#: crates/glimpse-settings/blueprints/displays.blp:99
 msgid "Orientation"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:122
-msgid "Landscape"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/displays.blp:123
-msgid "Portrait Right"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/displays.blp:124
-msgid "Portrait Left"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/displays.blp:125
-msgid "Landscape Flipped"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/displays.blp:131
+#: crates/glimpse-settings/blueprints/displays.blp:103
 msgid "Resolution"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:139
+#: crates/glimpse-settings/blueprints/displays.blp:107
 msgid "Refresh Rate"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:147
+#: crates/glimpse-settings/blueprints/displays.blp:111
 msgid "Variable Refresh Rate"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:148
+#: crates/glimpse-settings/blueprints/displays.blp:112
 msgid "Smoother games and video"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:152
+#: crates/glimpse-settings/blueprints/displays.blp:116
 #: crates/glimpse-widgets/src/display_list/mod.rs:170
 msgid "Scale"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:168
-#: crates/glimpse-settings/blueprints/displays.blp:185
+#: crates/glimpse-settings/blueprints/displays.blp:122
+#: crates/glimpse-settings/blueprints/displays.blp:139
 #: crates/glimpse-widgets/blueprints/display_popover.blp:31
 msgid "Brightness"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:195
+#: crates/glimpse-settings/blueprints/displays.blp:150
 #: crates/glimpse-widgets/src/display_list/mod.rs:161
 msgid "Connector"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:204
+#: crates/glimpse-settings/blueprints/displays.blp:160
 msgid "Serial Number"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:227
+#: crates/glimpse-settings/blueprints/displays.blp:184
 #: crates/glimpse-widgets/src/display_popover/mod.rs:220
 msgid "Schedule"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:234
-#: crates/glimpse-settings/blueprints/windows.blp:91
-msgid "Always"
+#: crates/glimpse-settings/blueprints/displays.blp:202
+msgid "To"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:242
-msgid "From (Hour)"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/displays.blp:254
-msgid "To (Hour)"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/displays.blp:268
-#: crates/glimpse-settings/blueprints/displays.blp:290
+#: crates/glimpse-settings/blueprints/displays.blp:208
+#: crates/glimpse-settings/blueprints/displays.blp:230
+#: crates/glimpse-settings/src/pages/displays/night_light.rs:59
 msgid "Color Temperature"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:285
+#: crates/glimpse-settings/blueprints/displays.blp:225
 msgid "Warmer"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:286
+#: crates/glimpse-settings/blueprints/displays.blp:226
 msgid "Cooler"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:296
+#: crates/glimpse-settings/blueprints/displays.blp:236
 #: crates/glimpse-settings/blueprints/wallpaper.blp:139
 msgid "Fade"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:297
+#: crates/glimpse-settings/blueprints/displays.blp:237
 msgid "Minutes from day to night"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:311
+#: crates/glimpse-settings/blueprints/displays.blp:251
 msgid "Preview for 10 Seconds"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:320
+#: crates/glimpse-settings/blueprints/displays.blp:260
 msgid "niri Configuration"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:333
-msgid "First Line"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/displays.blp:334
+#: crates/glimpse-settings/blueprints/displays.blp:273
 msgid "Add this as the first line of ~/.config/niri/config.kdl"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:338
-#: crates/glimpse-settings/blueprints/displays.blp:362
-#: crates/glimpse-settings/src/pages/displays.rs:421
-msgid "Not found"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/displays.blp:346
-#: crates/glimpse-settings/blueprints/displays.blp:370
+#: crates/glimpse-settings/blueprints/displays.blp:284
 #: crates/glimpse-widgets/src/clipboard_list/mod.rs:265
 msgid "Copy"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:357
-msgid "Last Line"
+#: crates/glimpse-settings/blueprints/displays.blp:295
+msgid "Glimpse writes only its own file and never changes config.kdl"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/displays.blp:358
-msgid "Add this as the last line of the same file"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/displays.blp:381
-msgid "Glimpse writes only its own two files and never changes config.kdl"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/displays.blp:384
+#: crates/glimpse-settings/blueprints/displays.blp:298
 msgid "Check Again"
 msgstr ""
 
@@ -3247,7 +3189,7 @@ msgid "After (Minutes)"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/idle_step.blp:48
-#: crates/glimpse-settings/src/pages/power.rs:717
+#: crates/glimpse-settings/src/pages/power.rs:718
 msgid "0 turns the step off"
 msgstr ""
 
@@ -3393,7 +3335,7 @@ msgstr ""
 #: crates/glimpse-settings/blueprints/shortcut.blp:21
 #: crates/glimpse-settings/blueprints/workspace.blp:21
 #: crates/glimpse-settings/src/pages/network.rs:259
-#: crates/glimpse-settings/src/pages/power.rs:663
+#: crates/glimpse-settings/src/pages/power.rs:664
 #: crates/glimpse-settings/src/pages/shortcuts.rs:291
 #: crates/glimpse-shot/src/gui/result.rs:982
 #: crates/glimpse-widgets/blueprints/shot_shortcuts.blp:141
@@ -3891,6 +3833,7 @@ msgid "Desk Display"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/panel.blp:115
+#: crates/glimpse-settings/src/pages/displays/monitor.rs:39
 #: crates/glimpse-settings/src/pages/panel.rs:214
 #: crates/glimpse-settings/src/pages/wallpaper.rs:255
 msgid "Built-in Display"
@@ -4067,7 +4010,7 @@ msgid "Permissions"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/privacy.blp:25
-#: crates/glimpse-settings/src/pages/displays.rs:579
+#: crates/glimpse-settings/src/pages/displays.rs:850
 #: crates/glimpse-settings/src/pages/services.rs:475
 #: crates/glimpse-settings/src/pages/wallpaper.rs:425
 msgid "On"
@@ -4536,7 +4479,7 @@ msgid "Use a Different Wallpaper Here"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/wallpaper.blp:59
-#: crates/glimpse-settings/src/pages/mod.rs:481
+#: crates/glimpse-settings/src/pages/mod.rs:482
 msgid "Pictures"
 msgstr ""
 
@@ -4694,7 +4637,7 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/window.blp:62
 #: crates/glimpse-settings/src/pages/datetime.rs:426
-#: crates/glimpse-settings/src/pages/mod.rs:586
+#: crates/glimpse-settings/src/pages/mod.rs:587
 msgid "No Results"
 msgstr ""
 
@@ -4837,6 +4780,10 @@ msgstr ""
 msgid "Center Focused Column"
 msgstr ""
 
+#: crates/glimpse-settings/blueprints/windows.blp:91
+msgid "Always"
+msgstr ""
+
 #: crates/glimpse-settings/blueprints/windows.blp:92
 msgid "When It Does Not Fit"
 msgstr ""
@@ -4872,7 +4819,7 @@ msgid "Show Notifications"
 msgstr ""
 
 #: crates/glimpse-settings/src/app.rs:133
-#: crates/glimpse-settings/src/pages/power.rs:634
+#: crates/glimpse-settings/src/pages/power.rs:635
 msgid "The setting was not saved"
 msgstr ""
 
@@ -4934,7 +4881,7 @@ msgid "Example Linux"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/about.rs:158
-#: crates/glimpse-settings/src/pages/displays.rs:384
+#: crates/glimpse-settings/src/pages/displays.rs:430
 #: crates/glimpse-shot/src/gui/overlay.rs:1979
 msgid "Copied"
 msgstr ""
@@ -4973,7 +4920,7 @@ msgstr ""
 #: crates/glimpse-settings/src/pages/keyboard.rs:196
 #: crates/glimpse-settings/src/pages/network.rs:333
 #: crates/glimpse-settings/src/pages/panel.rs:523
-#: crates/glimpse-settings/src/pages/power.rs:764
+#: crates/glimpse-settings/src/pages/power.rs:765
 #: crates/glimpse-settings/src/pages/shortcuts.rs:328
 #: crates/glimpse-settings/src/pages/windows.rs:134
 msgid "Remove"
@@ -5028,26 +4975,75 @@ msgstr ""
 msgid "The date and time were not changed"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/displays.rs:370
-msgid "Previous display settings restored"
-msgstr ""
-
-#: crates/glimpse-settings/src/pages/displays.rs:376
-msgid "Each display shows its number for a few seconds"
-msgstr ""
-
-#: crates/glimpse-settings/src/pages/displays.rs:388
-msgid "Showing the night color for 10 seconds"
-msgstr ""
-
-#: crates/glimpse-settings/src/pages/displays.rs:398
+#: crates/glimpse-settings/src/pages/displays.rs:178
 msgid "The previous settings return in {seconds} second."
 msgid_plural "The previous settings return in {seconds} seconds."
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/glimpse-settings/src/pages/displays.rs:420
+#: crates/glimpse-settings/src/pages/displays.rs:247
+msgid "Set Up…"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/displays.rs:284
 msgid "Found"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/displays.rs:285
+msgid "Not found at the start of the file"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/displays.rs:396
+msgid "The display settings were not changed"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/displays.rs:412
+msgid "The display settings were not saved and last until you log out"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/displays.rs:473
+msgid "Previous display settings restored"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/displays.rs:494
+msgid "The display service is not running"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/displays.rs:496
+msgid "Display changes last until you log out"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/displays.rs:498
+msgid "Display settings are not available on Hyprland yet"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/displays.rs:882
+msgid "Landscape"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/displays.rs:883
+msgid "Portrait Right"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/displays.rs:884
+msgid "Portrait Left"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/displays.rs:885
+msgid "Landscape Flipped"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/displays.rs:886
+msgid "Mirrored"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/displays/monitor.rs:54
+msgid "{hertz} Hz"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/displays/monitor.rs:58
+#: crates/glimpse-settings/src/pages/power.rs:797
+msgid "{percent} %"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/keyboard.rs:14
@@ -5110,16 +5106,16 @@ msgstr ""
 msgid "The screen could not be locked"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:228
+#: crates/glimpse-settings/src/pages/mod.rs:229
 msgid "Your configuration has an error"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:229
+#: crates/glimpse-settings/src/pages/mod.rs:230
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:10
 msgid "Open File"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:232
+#: crates/glimpse-settings/src/pages/mod.rs:233
 msgid "Your configuration is read-only"
 msgstr ""
 
@@ -5145,7 +5141,7 @@ msgid "Importing comes with the network service"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/network.rs:332
-#: crates/glimpse-settings/src/pages/power.rs:763
+#: crates/glimpse-settings/src/pages/power.rs:764
 #: crates/glimpse-settings/src/pages/shortcuts.rs:327
 msgid "Edit…"
 msgstr ""
@@ -5347,55 +5343,51 @@ msgstr ""
 msgid "Step removed"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:575
+#: crates/glimpse-settings/src/pages/power.rs:576
 msgid "The power mode was not changed"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:593
+#: crates/glimpse-settings/src/pages/power.rs:594
 msgid "The charge limit was not changed"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:607
+#: crates/glimpse-settings/src/pages/power.rs:608
 msgid "The computer is still kept awake"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:650
+#: crates/glimpse-settings/src/pages/power.rs:651
 msgid "Never locks"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:651
+#: crates/glimpse-settings/src/pages/power.rs:652
 msgid "Lock after {time}"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:662
+#: crates/glimpse-settings/src/pages/power.rs:663
 msgid "Edit Step"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:716
+#: crates/glimpse-settings/src/pages/power.rs:717
 msgid "Another step already uses this time"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:720
+#: crates/glimpse-settings/src/pages/power.rs:721
 msgid "Enter a command to run"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:771
+#: crates/glimpse-settings/src/pages/power.rs:772
 msgid "Nothing happens when idle"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:796
-msgid "{percent} %"
-msgstr ""
-
-#: crates/glimpse-settings/src/pages/power.rs:803
+#: crates/glimpse-settings/src/pages/power.rs:804
 msgid "{health} of the original"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:819
+#: crates/glimpse-settings/src/pages/power.rs:820
 msgid "Stops charging at {percent}"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:821
+#: crates/glimpse-settings/src/pages/power.rs:822
 msgid "Stops charging before the battery is full"
 msgstr ""
 
@@ -5524,40 +5516,40 @@ msgstr ""
 msgid "Digital Stereo (HDMI)"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/sound.rs:424
+#: crates/glimpse-settings/src/pages/sound.rs:428
 msgid "The output device was not changed"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/sound.rs:425
+#: crates/glimpse-settings/src/pages/sound.rs:429
 msgid "The input device was not changed"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/sound.rs:450
+#: crates/glimpse-settings/src/pages/sound.rs:454
 msgid "The configuration was not changed"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/sound.rs:465
-#: crates/glimpse-settings/src/pages/sound.rs:476
+#: crates/glimpse-settings/src/pages/sound.rs:469
+#: crates/glimpse-settings/src/pages/sound.rs:480
 msgid "The sound was not muted or unmuted"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/sound.rs:562
+#: crates/glimpse-settings/src/pages/sound.rs:566
 msgid "The balance was not changed"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/sound.rs:563
+#: crates/glimpse-settings/src/pages/sound.rs:567
 msgid "The volume was not changed"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/sound.rs:730
+#: crates/glimpse-settings/src/pages/sound.rs:734
 msgid "Playing on the left speaker"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/sound.rs:735
+#: crates/glimpse-settings/src/pages/sound.rs:739
 msgid "Playing on the right speaker"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/sound.rs:757
+#: crates/glimpse-settings/src/pages/sound.rs:761
 msgid "The test sound was not played"
 msgstr ""
 

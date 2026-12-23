@@ -23,13 +23,10 @@ Adw.ToolbarView root {
 
   [top]
   Adw.Banner banner {
-    title: _("Display changes last until you log out");
-    button-label: _("Set Up…");
-    revealed: true;
   }
 
   content: Adw.PreferencesPage {
-    Adw.PreferencesGroup {
+    Adw.PreferencesGroup arrange {
       title: _("Arrangement");
       description: _("Drag displays to match your desk, or select one and use the arrow keys");
 
@@ -48,10 +45,6 @@ Adw.ToolbarView root {
 
         child: Adw.Bin arrangement {
           height-request: 230;
-
-          styles [
-            "no-reset",
-          ]
         };
       }
     }
@@ -81,14 +74,6 @@ Adw.ToolbarView root {
           accessible-role: presentation;
         }
       }
-
-      Adw.SwitchRow docked {
-        title: _("Turn Off the Laptop Screen When Docked");
-      }
-
-      Adw.SwitchRow sync {
-        title: _("Match Brightness on All Displays");
-      }
     }
   };
 }
@@ -96,10 +81,6 @@ Adw.ToolbarView root {
 Adw.Dialog detail {
   title: _("Display");
   content-width: 480;
-
-  styles [
-    "no-reset",
-  ]
 
   child: Adw.ToolbarView {
     [top]
@@ -116,31 +97,14 @@ Adw.Dialog detail {
       Adw.PreferencesGroup mode {
         Adw.ComboRow orientation {
           title: _("Orientation");
-
-          model: Gtk.StringList {
-            strings [
-              _("Landscape"),
-              _("Portrait Right"),
-              _("Portrait Left"),
-              _("Landscape Flipped"),
-            ]
-          };
         }
 
         Adw.ComboRow resolution {
           title: _("Resolution");
-
-          model: Gtk.StringList {
-            strings []
-          };
         }
 
         Adw.ComboRow refresh {
           title: _("Refresh Rate");
-
-          model: Gtk.StringList {
-            strings []
-          };
         }
 
         Adw.SwitchRow vrr {
@@ -150,16 +114,6 @@ Adw.Dialog detail {
 
         Adw.ComboRow scale {
           title: _("Scale");
-
-          model: Gtk.StringList {
-            strings [
-              "100 %",
-              "125 %",
-              "150 %",
-              "175 %",
-              "200 %",
-            ]
-          };
         }
       }
 
@@ -192,6 +146,7 @@ Adw.Dialog detail {
         title: _("Details");
 
         Adw.ActionRow connector {
+          use-markup: false;
           title: _("Connector");
           subtitle-selectable: true;
 
@@ -201,6 +156,7 @@ Adw.Dialog detail {
         }
 
         Adw.ActionRow serial {
+          use-markup: false;
           title: _("Serial Number");
           subtitle-selectable: true;
 
@@ -216,6 +172,7 @@ Adw.Dialog detail {
 Adw.Dialog night_light_dialog {
   title: _("Night Light");
   content-width: 480;
+  content-height: 470;
 
   child: Adw.ToolbarView {
     [top]
@@ -231,40 +188,23 @@ Adw.Dialog night_light_dialog {
               _("Off"),
               _("Sunset to Sunrise"),
               _("Custom"),
-              _("Always"),
             ]
           };
 
           selected: 1;
         }
 
-        Adw.SpinRow night_from {
-          title: _("From (Hour)");
-
-          adjustment: Gtk.Adjustment {
-            lower: 0;
-            upper: 23;
-            value: 20;
-            step-increment: 1;
-            page-increment: 5;
-          };
+        Adw.EntryRow night_from {
+          title: _("From");
         }
 
-        Adw.SpinRow night_to {
-          title: _("To (Hour)");
-
-          adjustment: Gtk.Adjustment {
-            lower: 0;
-            upper: 23;
-            value: 7;
-            step-increment: 1;
-            page-increment: 5;
-          };
+        Adw.EntryRow night_to {
+          title: _("To");
         }
       }
 
       Adw.PreferencesGroup night_tone {
-        Adw.ActionRow {
+        Adw.ActionRow temperature_row {
           title: _("Color Temperature");
 
           Gtk.Scale temperature {
@@ -292,7 +232,7 @@ Adw.Dialog night_light_dialog {
           }
         }
 
-        Adw.SpinRow {
+        Adw.SpinRow fade {
           title: _("Fade");
           subtitle: _("Minutes from day to night");
 
@@ -330,18 +270,16 @@ Adw.Dialog setup {
 
     content: Adw.PreferencesPage {
       Adw.PreferencesGroup {
-        title: _("First Line");
         description: _("Add this as the first line of ~/.config/niri/config.kdl");
 
-        Adw.ActionRow line_first {
+        Adw.ActionRow line {
           title: "include optional=true \"glimpse/outputs.kdl\"";
-          subtitle: _("Not found");
 
           styles [
             "monospace",
           ]
 
-          Gtk.Button copy_first {
+          Gtk.Button copy {
             icon-name: "edit-copy-symbolic";
             tooltip-text: _("Copy");
             valign: center;
@@ -354,31 +292,7 @@ Adw.Dialog setup {
       }
 
       Adw.PreferencesGroup {
-        title: _("Last Line");
-        description: _("Add this as the last line of the same file");
-
-        Adw.ActionRow line_last {
-          title: "include optional=true \"glimpse/settings.kdl\"";
-          subtitle: _("Not found");
-
-          styles [
-            "monospace",
-          ]
-
-          Gtk.Button copy_last {
-            icon-name: "edit-copy-symbolic";
-            tooltip-text: _("Copy");
-            valign: center;
-
-            styles [
-              "flat",
-            ]
-          }
-        }
-      }
-
-      Adw.PreferencesGroup {
-        description: _("Glimpse writes only its own two files and never changes config.kdl");
+        description: _("Glimpse writes only its own file and never changes config.kdl");
 
         Adw.ButtonRow recheck {
           title: _("Check Again");

@@ -237,9 +237,13 @@ impl SimpleComponent for Sound {
                 if shown && self.live && !self.started {
                     self.started = true;
                     let input = sender.input_sender().clone();
-                    follow::<Audio>((), move |handle, state, health| {
-                        input.send(Input::State(handle, state, health)).is_ok()
-                    });
+                    follow::<Audio>(
+                        glimpse_config::Config::default(),
+                        |_| (),
+                        move |handle, state, health| {
+                            input.send(Input::State(handle, state, health)).is_ok()
+                        },
+                    );
                 }
             }
             Input::State(handle, state, health) => {

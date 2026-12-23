@@ -2,19 +2,21 @@ use std::collections::HashMap;
 use std::hash::Hash;
 use std::time::{Duration, Instant};
 
+use glimpse_config::Config;
 use glimpse_dbus::Buses;
 use glimpse_services::{Running, Service, ServiceEndpoint, ServiceState};
 
 pub const SETTLE: Duration = Duration::from_millis(500);
 
 pub fn follow<S: Service>(
-    dependencies: S::Dependencies,
+    config: Config,
+    dependencies: impl FnOnce(&Buses) -> S::Dependencies + Send + 'static,
     changed: impl Fn(ServiceEndpoint<S>, S::State, ServiceState) -> bool + Send + 'static,
 ) {
     relm4::spawn(async move {
         let buses = Buses::connect().await;
-        let (mut service, handle) =
-            Running::<S>::spawn(&glimpse_config::Config::default(), buses, dependencies);
+        let dependencies = dependencies(&buses);
+        let (mut service, handle) = Running::<S>::spawn(&config, buses, dependencies);
         let (mut states, mut health) = (handle.subscribe(), handle.health());
         let mut answered = false;
         let patience = tokio::time::sleep(SETTLE * 2);

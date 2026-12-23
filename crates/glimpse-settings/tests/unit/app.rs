@@ -224,10 +224,7 @@ fn looking_at_another_display_is_not_a_change_and_brightness_is_kept() {
         wait(250);
     };
     open("2  Built-in Display");
-    let changed = harness.app.model().pages[&Page::Displays]
-        .defaults
-        .changed();
-    assert!(changed.is_empty());
+    assert!(!harness.button("Apply").get_visible());
     let brightness: adw::ActionRow = harness.row("Brightness");
     let mut scale = None;
     descend(brightness.upcast_ref(), &mut |widget| {
@@ -717,6 +714,7 @@ fn refusing_to_give_a_location_turns_the_switch_back_on() {
 fn only_finished_pages_are_listed_and_searched() {
     let live = live(CONFIG, "");
     let ready = [
+        Page::Displays,
         Page::Sound,
         Page::Power,
         Page::Appearance,

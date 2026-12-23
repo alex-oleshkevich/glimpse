@@ -72,7 +72,8 @@ impl Page {
     pub fn ready(self) -> bool {
         matches!(
             self,
-            Self::Sound
+            Self::Displays
+                | Self::Sound
                 | Self::Power
                 | Self::Appearance
                 | Self::Wallpaper
@@ -288,7 +289,7 @@ pub fn load(
         Page::Wifi => launch::<wifi::Wifi>(sample.adapters, sender),
         Page::Network => launch::<network::Network>((), sender),
         Page::Bluetooth => launch::<bluetooth::Bluetooth>(sample.adapters, sender),
-        Page::Displays => launch::<displays::Displays>((), sender),
+        Page::Displays => launch_bound::<displays::Displays>(store, sender),
         Page::Sound => launch_bound::<sound::Sound>(store, sender),
         Page::Power => launch_bound::<power::Power>(store, sender),
         Page::Color => launch::<color::Color>(sample.compositor, sender),

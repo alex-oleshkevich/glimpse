@@ -22,6 +22,9 @@
 .monitor { border-radius: 9px; border: 2px solid var(--border-color); background: var(--view-bg-color); }
 .monitor:checked { border-color: var(--accent-bg-color); background: color-mix(in srgb, var(--accent-bg-color) 20%, var(--view-bg-color)); }
 
+.identify { background: rgb(0 0 0 / 70%); border-radius: 24px; }
+.identify label { color: white; font-size: 160px; font-weight: bold; margin: 24px 72px; }
+
 .edge { padding: 0; border-radius: 6px; }
 .edge:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
 

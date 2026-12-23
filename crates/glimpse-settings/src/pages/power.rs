@@ -531,7 +531,8 @@ impl Power {
         }
         let input = sender.input_sender().clone();
         follow::<Battery>(
-            BatteryDependencies::default(),
+            glimpse_config::Config::default(),
+            |_| BatteryDependencies::default(),
             move |handle, state, health| {
                 if let ServiceState::Degraded { reason } = &health {
                     tracing::warn!(reason, "the battery service is degraded");

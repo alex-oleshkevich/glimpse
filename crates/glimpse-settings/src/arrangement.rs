@@ -235,6 +235,9 @@ impl Arrangement {
         );
 
         let mut shown = self.shown.borrow_mut();
+        if tiles.len() != shown.tiles.len() {
+            shown.dragged = None;
+        }
         shown.scale = scale;
         shown.origin = origin;
         let handlers = std::mem::take(&mut shown.handlers);

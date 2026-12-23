@@ -31,6 +31,9 @@ and show only with `--sample`, which saves nothing.
 - **A value set from code never sends**: the row blocks the signal, or `quiet` is on.
 - **An idle step is found by its value, not its position**, and an emptied list is written as `listeners = []`; without
   it the default steps come back.
+- **Displays shows what the compositor provider reports.** Any change it reports drops the unsaved edits, and the
+  countdown only displays the provider's deadline. Brightness starts after the provider's first answer, because
+  looking for monitors talks to every I2C bus.
 - **At login only `Hidden` counts**; systemd ignores `X-GNOME-Autostart-enabled`.
 - **A default app is read back after it is set**, because a desktop's own list can win.
 - **Tests that build the window never touch a bus, the sound server or the user's files.** `live()` points them all
