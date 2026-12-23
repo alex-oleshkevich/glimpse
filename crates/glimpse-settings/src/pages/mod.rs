@@ -79,6 +79,7 @@ impl Page {
                 | Self::Lock
                 | Self::Notifications
                 | Self::Services
+                | Self::Datetime
                 | Self::About
         )
     }
@@ -303,7 +304,7 @@ pub fn load(
         Page::Apps => launch_kept::<apps::Apps>((), sender),
         Page::Privacy => launch::<privacy::Privacy>((), sender),
         Page::Accessibility => launch::<accessibility::Accessibility>((), sender),
-        Page::Datetime => launch_kept::<datetime::Datetime>((), sender),
+        Page::Datetime => launch_bound::<datetime::Datetime>(store, sender),
         Page::Region => launch::<region::Region>((), sender),
         Page::About => launch::<about::About>(sample, sender),
     }

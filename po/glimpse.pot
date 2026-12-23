@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-23 17:52+0100\n"
+"POT-Creation-Date: 2026-12-23 17:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -44,6 +44,7 @@ msgstr ""
 #: crates/glimpse-agents/src/app/view.rs:40
 #: crates/glimpse-agents/src/session.rs:73 crates/glimpse-panel/src/app.rs:478
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:99
+#: crates/glimpse-settings/blueprints/clock.blp:16
 #: crates/glimpse-settings/blueprints/displays.blp:9
 #: crates/glimpse-settings/blueprints/idle_step.blp:16
 #: crates/glimpse-settings/blueprints/location.blp:15
@@ -2890,6 +2891,28 @@ msgstr ""
 msgid "Settings you changed since the window opened"
 msgstr ""
 
+#: crates/glimpse-settings/blueprints/clock.blp:5
+msgid "Set Date & Time"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/clock.blp:21
+msgid "Set"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/clock.blp:33
+#: crates/glimpse-settings/blueprints/lock.blp:161
+#: crates/glimpse-settings/blueprints/region.blp:57
+msgid "Date"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/clock.blp:44
+msgid "Hour"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/clock.blp:55
+msgid "Minute"
+msgstr ""
+
 #: crates/glimpse-settings/blueprints/color.blp:11
 #: crates/glimpse-settings/blueprints/color.blp:134
 #: crates/glimpse-settings/blueprints/color.blp:144
@@ -2989,82 +3012,33 @@ msgstr ""
 msgid "Neutral"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/datetime.blp:30
+#: crates/glimpse-settings/blueprints/datetime.blp:10
+msgid "Date and time can’t be changed here"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/datetime.blp:35
 #: crates/glimpse-settings/blueprints/region.blp:66
 msgid "Time"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/datetime.blp:33
+#: crates/glimpse-settings/blueprints/datetime.blp:38
 msgid "Automatic Date and Time"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/datetime.blp:34
+#: crates/glimpse-settings/blueprints/datetime.blp:39
 msgid "Uses network time"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/datetime.blp:39
-msgid "Hour"
+#: crates/glimpse-settings/blueprints/datetime.blp:43
+msgid "Set Date & Time…"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/datetime.blp:51
-msgid "Minute"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/datetime.blp:65
-msgid "Automatic Time Zone"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/datetime.blp:66
-msgid "Suggests a change when you travel"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/datetime.blp:70
-#: crates/glimpse-settings/blueprints/datetime.blp:145
+#: crates/glimpse-settings/blueprints/datetime.blp:72
 msgid "Time Zone"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/datetime.blp:89
-msgid "Panel Clock"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/datetime.blp:92
-msgid "Time Format"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/datetime.blp:99
-msgid "24-Hour"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/datetime.blp:103
-msgid "12-Hour"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/datetime.blp:109
-msgid "Show Weekday"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/datetime.blp:114
-msgid "Show Date"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/datetime.blp:119
-msgid "Show Seconds"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/datetime.blp:123
-msgid "Show Week Numbers"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/datetime.blp:128
-#: crates/glimpse-settings/src/pages/datetime.rs:224
-msgid "World Clocks"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/datetime.blp:133
-msgid "Add Clock"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/datetime.blp:160
+#: crates/glimpse-settings/blueprints/datetime.blp:87
 msgid "Search cities and regions"
 msgstr ""
 
@@ -3512,11 +3486,6 @@ msgstr ""
 #: crates/glimpse-settings/blueprints/lock.blp:158
 #: crates/glimpse-settings/src/pages/panel.rs:85
 msgid "Clock"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/lock.blp:161
-#: crates/glimpse-settings/blueprints/region.blp:57
-msgid "Date"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/lock.blp:170
@@ -4596,7 +4565,7 @@ msgid "Use a Different Wallpaper Here"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/wallpaper.blp:59
-#: crates/glimpse-settings/src/pages/mod.rs:479
+#: crates/glimpse-settings/src/pages/mod.rs:480
 msgid "Pictures"
 msgstr ""
 
@@ -4753,8 +4722,8 @@ msgid "Search settings"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/window.blp:62
-#: crates/glimpse-settings/src/pages/datetime.rs:267
-#: crates/glimpse-settings/src/pages/mod.rs:584
+#: crates/glimpse-settings/src/pages/datetime.rs:426
+#: crates/glimpse-settings/src/pages/mod.rs:585
 msgid "No Results"
 msgstr ""
 
@@ -5012,14 +4981,12 @@ msgid "Set by the GLIMPSE_THEME variable"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/apps.rs:86
-#: crates/glimpse-settings/src/pages/datetime.rs:209
 #: crates/glimpse-settings/src/pages/network.rs:213
 #: crates/glimpse-settings/src/pages/panel.rs:379
 msgid "Removed {name}"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/apps.rs:143
-#: crates/glimpse-settings/src/pages/datetime.rs:276
 #: crates/glimpse-settings/src/pages/keyboard.rs:196
 #: crates/glimpse-settings/src/pages/network.rs:333
 #: crates/glimpse-settings/src/pages/panel.rs:523
@@ -5066,8 +5033,16 @@ msgstr ""
 msgid "Standard"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/datetime.rs:281
-msgid "No world clocks"
+#: crates/glimpse-settings/src/pages/datetime.rs:144
+msgid "The time zone was not changed"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/datetime.rs:145
+msgid "Automatic date and time was not changed"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/datetime.rs:146
+msgid "The date and time were not changed"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/displays.rs:370
@@ -5152,16 +5127,16 @@ msgstr ""
 msgid "The screen could not be locked"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:226
+#: crates/glimpse-settings/src/pages/mod.rs:227
 msgid "Your configuration has an error"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:227
+#: crates/glimpse-settings/src/pages/mod.rs:228
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:10
 msgid "Open File"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:230
+#: crates/glimpse-settings/src/pages/mod.rs:231
 msgid "Your configuration is read-only"
 msgstr ""
 

@@ -720,6 +720,7 @@ fn only_finished_pages_are_listed_and_searched() {
         Page::Lock,
         Page::Notifications,
         Page::Services,
+        Page::Datetime,
         Page::About,
     ];
     let listed: Vec<Page> = {
@@ -1022,4 +1023,45 @@ fn resetting_power_keeps_the_settings_of_other_pages() {
     wait(900);
     assert!(!live.text().contains("enabled = false"), "{}", live.text());
     assert!(live.text().contains("blur = false"), "{}", live.text());
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_time_that_daylight_saving_skips_cannot_be_set_after_changing_the_month() {
+    let harness = Harness::new();
+    harness.send(Input::Open(Page::Datetime, None));
+    let set: adw::ActionRow = harness.row("Set Date & Time…");
+    assert!(!set.is_sensitive());
+    harness
+        .row::<adw::SwitchRow>("Automatic Date and Time")
+        .set_active(false);
+    wait(200);
+    assert!(set.is_sensitive());
+    adw::prelude::ActionRowExt::activate(&set);
+    wait(400);
+    let dialog = harness.dialog().expect("a dialog");
+    let (mut calendar, mut accept, mut rows) = (None, None, Vec::new());
+    descend(dialog.upcast_ref(), &mut |widget| {
+        if let Some(found) = widget.downcast_ref::<gtk::Calendar>() {
+            calendar = Some(found.clone());
+        } else if let Some(row) = widget.downcast_ref::<adw::SpinRow>() {
+            rows.push(row.clone());
+        } else if let Some(button) = widget.downcast_ref::<gtk::Button>()
+            && button.label().is_some_and(|label| label == "Set")
+        {
+            accept = Some(button.clone());
+        }
+        true
+    });
+    let (calendar, accept) = (calendar.expect("a calendar"), accept.expect("Set"));
+    let day = gtk4::glib::DateTime::from_local(2026, 4, 29, 0, 0, 0.0).expect("a day");
+    calendar.set_date(&day);
+    rows[0].set_value(1.0);
+    rows[1].set_value(30.0);
+    assert!(accept.is_sensitive());
+    calendar.emit_by_name::<()>("prev-month", &[]);
+    calendar.set_month(2);
+    assert!(!accept.is_sensitive());
+    calendar.set_month(3);
+    assert!(accept.is_sensitive());
 }
