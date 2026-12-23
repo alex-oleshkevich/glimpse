@@ -34,6 +34,14 @@ fn probe(id: PluginId, priority: u8) -> Probe {
     }
 }
 
+fn external(id: PluginId) -> Probe {
+    Probe {
+        prefix: Some("echo "),
+        global: false,
+        ..probe(id, 0)
+    }
+}
+
 impl Probe {
     fn record(&self, call: Call) {
         self.calls.lock().expect("calls").push(call);
@@ -105,6 +113,13 @@ impl Rig {
             probes,
             ticks,
         }
+    }
+
+    fn attach(&mut self, probe: Probe, shown: bool) {
+        let (events, _) = mpsc::unbounded_channel();
+        self.host
+            .attach(PluginHandle::spawn(probe.clone(), events), shown);
+        self.probes.push(probe);
     }
 
     fn calls(&self, plugin: usize) -> Vec<Call> {
@@ -1213,4 +1228,183 @@ async fn an_unanswered_start_query_is_asked_again_once_the_root_is_empty() {
     rig.host.search("");
     settle().await;
     assert_eq!(rig.empty_queries(0), 3);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_plugin_attached_while_hidden_alone_gets_the_start_query_and_joins_the_suggestions() {
+    let mut rig = Rig::new(&["one"]);
+    settle().await;
+    rig.attach(external("echo"), false);
+    settle().await;
+    assert_eq!(rig.calls(1), [Call::Query(START, String::new())]);
+    assert_eq!(rig.empty_queries(0), 1);
+    rig.answer(
+        0,
+        START,
+        vec![grouped_row("a", None, 90.0), grouped_row("b", None, 20.0)],
+    );
+    rig.answer(1, START, vec![grouped_row("shout", None, 50.0)]);
+    rig.host.shown(None);
+    let view = rig.host.view();
+    assert_eq!(order(&view), ["a", "shout", "b"]);
+    assert_eq!(headers(&view), [Some("Suggestions"), None, None]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_plugin_attached_while_shown_is_told_so() {
+    let mut rig = Rig::new(&["one"]);
+    rig.host.shown(None);
+    rig.attach(external("echo"), true);
+    settle().await;
+    assert_eq!(
+        rig.calls(1),
+        [Call::Visible(true), Call::Query(START, String::new())]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_detached_plugin_leaves_nothing_behind_and_its_late_answer_changes_nothing() {
+    let mut rig = Rig::new(&["one"]);
+    let echo = Probe {
+        global: true,
+        ..external("echo")
+    };
+    rig.attach(echo.clone(), false);
+    rig.answer(1, START, vec![menu("start")]);
+    rig.host.shown(Some("s"));
+    settle().await;
+    let query = rig.last_query(1);
+    rig.answer(0, query, vec![menu("s1"), menu("s2")]);
+    let partial = rig.envelope(
+        1,
+        Event::Publish {
+            scope: Scope::Root,
+            query: Some(query),
+            rows: vec![toggle("s3", false)],
+            remove: Vec::new(),
+            done: false,
+        },
+    );
+    rig.host.apply(partial);
+    tokio::time::sleep(Duration::from_millis(260)).await;
+    let tick = rig.ticks.recv().await.expect("tick");
+    rig.host.tick(tick);
+    assert!(rig.host.view().busy);
+    rig.host.select(key("echo", "s3")).expect("shown");
+    rig.host.toggle().expect("toggled");
+    assert_eq!(selected(&rig.host.view()), "s3");
+
+    rig.host.detach("echo");
+    let view = rig.host.view();
+    assert_eq!(order(&view), ["s1", "s2"]);
+    assert_eq!(selected(&view), "s2");
+    assert!(!view.busy);
+    assert!(rig.host.toggles.is_empty());
+    assert!(rig.host.rows.keys().all(|(plugin, _)| *plugin != "echo"));
+    assert!(rig.answer(1, query, vec![menu("s4")]).is_none());
+    assert!(rig.answer(1, START, vec![menu("late")]).is_none());
+    assert_eq!(order(&rig.host.view()), ["s1", "s2"]);
+
+    rig.host.search("");
+    rig.attach(echo, true);
+    assert!(order(&rig.host.view()).is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_plugin_that_did_not_answer_comes_back_without_its_retry_row() {
+    let mut rig = Rig::new(&["one"]);
+    let echo = Probe {
+        global: true,
+        ..external("echo")
+    };
+    rig.attach(echo.clone(), false);
+    rig.host.shown(Some("s"));
+    settle().await;
+    rig.answer(0, rig.last_query(0), vec![menu("s1")]);
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    while let Ok(tick) = rig.ticks.try_recv() {
+        rig.host.tick(tick);
+    }
+    assert_eq!(rig.host.view().sections.len(), 2);
+    rig.attach(echo, true);
+    assert_eq!(order(&rig.host.view()), ["s1"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_action_of_a_plugin_that_left_still_hides_the_launcher() {
+    let mut rig = Rig::new(&["one"]);
+    rig.host.shown(Some("s"));
+    settle().await;
+    let mut row = menu("s1");
+    row.actions = vec![ActionSpec::new("run", "Run", Effect::Run)];
+    rig.answer(0, rig.last_query(0), vec![row]);
+    rig.host.view();
+    rig.host.activate(None);
+    settle().await;
+    let Some(Call::Activate(activation)) = rig.calls(0).last().cloned() else {
+        panic!("{:?}", rig.calls(0));
+    };
+    rig.host.detach("one");
+    let finished = rig.envelope(
+        0,
+        Event::Finished {
+            activation,
+            outcome: Outcome::Hide,
+        },
+    );
+    assert_eq!(rig.host.apply(finished).1, Some(Command::Hide));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_plugin_without_the_grant_gets_only_its_prefix_and_the_start_query() {
+    let mut rig = Rig::with(vec![probe("apps", 50), external("echo")]);
+    settle().await;
+    assert_eq!(rig.calls(1), [Call::Query(START, String::new())]);
+    rig.host.shown(Some("hi"));
+    settle().await;
+    assert!(
+        !rig.calls(1)
+            .contains(&Call::Query(rig.last_query(0), "hi".into()))
+    );
+    rig.host.search("echo hi");
+    settle().await;
+    let query = rig.last_query(1);
+    assert_eq!(
+        rig.calls(1).last(),
+        Some(&Call::Query(query, "echo hi".into()))
+    );
+    rig.host.search("echo ");
+    settle().await;
+    let query = rig.last_query(1);
+    rig.answer(1, query, Vec::new());
+    assert_eq!(rig.host.view().empty, Empty::Placeholder);
+}
+
+struct Hanging;
+
+impl Plugin for Hanging {
+    fn manifest(&self) -> Manifest {
+        probe("hanging", 0).manifest()
+    }
+
+    async fn query(&self, _query: Query, _sink: Sink) {
+        std::future::pending().await
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn dropping_a_handle_ends_the_query_it_was_running() {
+    let (events, mut published) = mpsc::unbounded_channel();
+    let handle = PluginHandle::spawn(Hanging, events);
+    let query = Query {
+        id: START,
+        scope: Scope::Root,
+        text: String::new(),
+        activation: ActivationId(1),
+    };
+    handle.query(query, Generation(0));
+    settle().await;
+    drop(handle);
+    let ended = tokio::time::timeout(Duration::from_secs(1), published.recv()).await;
+    assert!(ended.expect("the query ends").is_none());
 }

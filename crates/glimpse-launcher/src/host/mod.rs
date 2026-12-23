@@ -217,24 +217,52 @@ impl Host {
         host
     }
 
+    pub fn attach(&mut self, plugin: PluginHandle, shown: bool) {
+        let Manifest { id, priority, .. } = plugin.manifest;
+        self.detach(id);
+        if shown {
+            plugin.visibility(true, self.generation);
+        }
+        let at = self
+            .plugins
+            .partition_point(|held| held.manifest.priority >= priority);
+        self.plugins.insert(at, plugin);
+        self.ask(id);
+    }
+
+    pub fn detach(&mut self, id: PluginId) {
+        self.plugins.retain(|plugin| plugin.manifest.id != id);
+        self.start_rows.remove(id);
+        self.start_done.remove(id);
+        self.rows.retain(|(plugin, _), _| *plugin != id);
+        self.toggles.retain(|(_, key), _| key.plugin != id);
+        for level in &mut self.stack {
+            level.pending.remove(id);
+            level.failed.remove(id);
+        }
+    }
+
     fn ask_start(&mut self) {
         for id in targets(&self.plugins, &self.stack[0], "") {
-            if self.start_done.contains(&id) || self.stack[0].pending.contains(id) {
-                continue;
+            if !self.start_done.contains(&id) && !self.stack[0].pending.contains(id) {
+                self.ask(id);
             }
-            let activation = ActivationId(self.next());
-            self.stack[0].activations.push((activation, id));
-            if let Some(plugin) = self.plugin(id) {
-                plugin.query(
-                    Query {
-                        id: START,
-                        scope: Scope::Root,
-                        text: String::new(),
-                        activation,
-                    },
-                    self.generation,
-                );
-            }
+        }
+    }
+
+    fn ask(&mut self, id: PluginId) {
+        let activation = ActivationId(self.next());
+        self.stack[0].activations.push((activation, id));
+        if let Some(plugin) = self.plugin(id) {
+            plugin.query(
+                Query {
+                    id: START,
+                    scope: Scope::Root,
+                    text: String::new(),
+                    activation,
+                },
+                self.generation,
+            );
         }
     }
 
@@ -710,7 +738,8 @@ impl Host {
                 if self
                     .plugins
                     .iter()
-                    .any(|plugin| plugin.manifest.prefix == Some(text.trim())) =>
+                    .filter_map(|plugin| text.strip_prefix(plugin.manifest.prefix?))
+                    .any(|rest| rest.trim().is_empty()) =>
             {
                 Empty::Placeholder
             }
@@ -744,6 +773,7 @@ impl Host {
         remove: &[String],
         done: bool,
     ) -> Option<()> {
+        self.plugin(from)?;
         let index = self.stack.iter().position(|level| level.scope == scope)?;
         let starting = self.stack.len() == 1 && self.stack[0].text.is_empty();
         let level = &mut self.stack[index];
@@ -989,7 +1019,9 @@ fn targets(plugins: &[PluginHandle], level: &Level, text: &str) -> Vec<PluginId>
             }
             plugins
                 .iter()
-                .filter(|plugin| plugin.manifest.global)
+                .filter(|plugin| {
+                    plugin.manifest.global || (text.is_empty() && plugin.manifest.priority == 0)
+                })
                 .map(|plugin| plugin.manifest.id)
                 .collect()
         }

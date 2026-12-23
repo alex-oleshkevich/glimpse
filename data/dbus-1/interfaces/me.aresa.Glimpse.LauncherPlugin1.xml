@@ -1,0 +1,24 @@
+<node>
+  <interface name="me.aresa.Glimpse.LauncherPlugin1">
+    <method name="Start">
+      <arg type="aa{sv}" direction="out"/>
+    </method>
+    <method name="Query">
+      <arg name="text" type="s" direction="in"/>
+      <arg type="aa{sv}" direction="out"/>
+    </method>
+    <method name="Activate">
+      <arg name="key" type="s" direction="in"/>
+      <arg name="action" type="s" direction="in"/>
+      <arg type="a{sv}" direction="out"/>
+    </method>
+    <method name="Toggle">
+      <arg name="key" type="s" direction="in"/>
+      <arg name="on" type="b" direction="in"/>
+      <arg type="aa{sv}" direction="out"/>
+    </method>
+    <method name="Visibility">
+      <arg name="shown" type="b" direction="in"/>
+    </method>
+  </interface>
+</node>

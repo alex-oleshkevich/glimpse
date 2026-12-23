@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-23 17:53+0100\n"
+"POT-Creation-Date: 2026-12-23 22:56+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -428,7 +428,7 @@ msgid "Back"
 msgstr ""
 
 #: crates/glimpse-launcher/blueprints/window.blp:33
-#: crates/glimpse-launcher/src/app.rs:632
+#: crates/glimpse-launcher/src/app.rs:672
 msgid "Search apps and commands"
 msgstr ""
 
@@ -444,12 +444,12 @@ msgstr ""
 msgid "Ctrl+K"
 msgstr ""
 
-#: crates/glimpse-launcher/src/app.rs:327
+#: crates/glimpse-launcher/src/app.rs:363
 msgid "Could not open the link"
 msgstr ""
 
-#: crates/glimpse-launcher/src/app.rs:519
-#: crates/glimpse-launcher/src/app.rs:530
+#: crates/glimpse-launcher/src/app.rs:555
+#: crates/glimpse-launcher/src/app.rs:566
 #: crates/glimpse-shot/src/gui/overlay.rs:1979
 msgid "Copied"
 msgstr ""
@@ -864,37 +864,38 @@ msgstr ""
 msgid "Could not switch to {window}"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:965
+#: crates/glimpse-launcher/src/host/mod.rs:995
 #: crates/glimpse-panel/src/applets/clock/popover.rs:30
 #: crates/glimpse-panel/src/applets/weather/render.rs:111
 #: crates/glimpse-widgets/blueprints/calendar.blp:43
 msgid "Today"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:966
+#: crates/glimpse-launcher/src/host/mod.rs:996
 #: crates/glimpse-widgets/blueprints/clipboard_popover.blp:44
 msgid "Recent"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:967
+#: crates/glimpse-launcher/src/host/mod.rs:997
 #: crates/glimpse-widgets/blueprints/calendar_popover.blp:46
 msgid "World clock"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:968
+#: crates/glimpse-launcher/src/host/mod.rs:998
 msgid "Suggestions"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:1054
+#: crates/glimpse-launcher/src/host/mod.rs:1086
 #: crates/glimpse-widgets/src/printing_popover/mod.rs:123
 msgid "Retry"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:1056
+#: crates/glimpse-launcher/src/host/mod.rs:1088
 msgid "Results from this plugin are missing"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:1064
+#: crates/glimpse-launcher/src/host/mod.rs:1096
+#: crates/glimpse-launcher/src/remote/plugin.rs:68
 msgid "{plugin} did not answer"
 msgstr ""
 

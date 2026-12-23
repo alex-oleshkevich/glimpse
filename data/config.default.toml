@@ -133,6 +133,8 @@ dim-dark = 0.5
 [lock.clock]
 date-format = "%A, %-d %B"
 
+[launcher.plugins]
+
 [places]
 trash = true
 network = true
