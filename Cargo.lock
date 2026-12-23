@@ -774,6 +774,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6f4e5af126dafd0741c2ad62d47f68b28602550102e5f0dd45c8a97fc8b49c29"
 
 [[package]]
+name = "emojis"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "589871e639330783bc20ad89d32ac1b049e02c273d96c907ca27478c8bc674a2"
+dependencies = [
+ "phf 0.13.1",
+]
+
+[[package]]
 name = "endi"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1525,8 +1534,10 @@ version = "0.19.1"
 dependencies = [
  "anyhow",
  "chrono",
+ "chrono-tz",
  "clap",
  "colorchoice-clap",
+ "emojis",
  "fend-core",
  "futures-util",
  "gettext-rs",
@@ -1544,11 +1555,16 @@ dependencies = [
  "gtk4",
  "gtk4-layer-shell",
  "nucleo-matcher",
+ "rand",
  "relm4",
+ "reqwest",
+ "serde",
+ "serde_json",
  "shadow-rs",
  "thiserror",
  "tokio",
  "tracing",
+ "uuid",
  "zbus",
 ]
 

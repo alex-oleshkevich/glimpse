@@ -2,7 +2,7 @@ use gettextrs::gettext;
 use glimpse_services::{Mpris, MprisPlayers, Playback, PlayerAction, PlayerStatus};
 
 use super::glimpse::CONFIRM;
-use super::{Lease, matching, settle, strings};
+use super::{Lease, Started, matching, settle, strings};
 use crate::host::{
     ActionSpec, ActivationId, Effect, Kind, Manifest, Outcome, Plugin, PluginId, Query, RowSpec,
     Scope, Sink,
@@ -13,11 +13,15 @@ pub const KEY: &str = "now-playing";
 
 pub struct Media {
     lease: Lease<Mpris>,
+    started: Started,
 }
 
 impl Media {
     pub fn new(lease: Lease<Mpris>) -> Self {
-        Self { lease }
+        Self {
+            lease,
+            started: Started::default(),
+        }
     }
 }
 
@@ -62,12 +66,21 @@ pub fn row(player: &PlayerStatus, playback: Playback) -> RowSpec {
             .chain(strings(&["music", "media", "play", "pause"]))
             .collect(),
         actions,
+        relevance: if playing { 90.0 } else { 40.0 },
         ..RowSpec::new(
             KEY,
             Kind::Menu,
             player.title.as_ref().unwrap_or(&player.identity).clone(),
         )
     }
+}
+
+pub fn start_rows(players: &MprisPlayers) -> Vec<RowSpec> {
+    current(players)
+        .filter(|player| matches!(player.playback, Playback::Playing | Playback::Paused))
+        .map(|player| row(player, player.playback))
+        .into_iter()
+        .collect()
 }
 
 pub fn action(id: &str) -> Option<PlayerAction> {
@@ -92,8 +105,12 @@ impl Plugin for Media {
     }
 
     async fn query(&self, query: Query, sink: Sink) {
-        if query.text.trim().is_empty() {
-            return sink.answer(&query, Vec::new());
+        if query.text.is_empty() {
+            let rows = match self.lease.ready().await {
+                Some(endpoint) => start_rows(&endpoint.snapshot()),
+                None => Vec::new(),
+            };
+            return self.started.answer(&query, &sink, rows);
         }
         let rows = match self.lease.ready().await {
             Some(endpoint) => current(&endpoint.snapshot())
@@ -121,7 +138,7 @@ impl Plugin for Media {
             } else {
                 Playback::Playing
             };
-            sink.update(Scope::Root, vec![row(&before, flipped)]);
+            sink.update(Scope::Root, vec![self.started.kept(row(&before, flipped))]);
         }
         let changes = endpoint.subscribe();
         let done = endpoint.control(before.id.clone(), action).await;
@@ -135,7 +152,10 @@ impl Plugin for Media {
             .await;
         }
         match current(&endpoint.snapshot()) {
-            Some(player) => sink.update(Scope::Root, vec![row(player, player.playback)]),
+            Some(player) => {
+                let row = self.started.kept(row(player, player.playback));
+                sink.update(Scope::Root, vec![row]);
+            }
             None => sink.remove(Scope::Root, vec![KEY.to_owned()]),
         }
         let outcome = match done {
@@ -147,7 +167,10 @@ impl Plugin for Media {
         sink.finish(activation, outcome);
     }
 
-    fn visibility(&self, shown: bool, _sink: Sink) {
+    fn visibility(&self, shown: bool, sink: Sink) {
+        if !shown {
+            self.started.hide(&sink);
+        }
         self.lease.shown(shown);
     }
 }

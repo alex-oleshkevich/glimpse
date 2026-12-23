@@ -1,11 +1,12 @@
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use gettextrs::gettext;
 use glimpse_dbus::DEADLINE;
 use glimpse_dbus::clipboard::{Clipboard1Proxy, ClipboardItem};
 
-use super::{READY, matching_or_all};
+use super::{READY, Started, matching_or_all};
 use crate::host::{
     ActionSpec, ActivationId, Effect, Kind, Manifest, Outcome, Plugin, PluginId, Query, RowSpec,
     Scope, Sink,
@@ -13,10 +14,13 @@ use crate::host::{
 
 pub const ID: PluginId = "clipboard";
 pub const PREFIX: &str = "\"";
+const START_ROWS: usize = 3;
 
 pub struct Clipboard {
     connection: zbus::Connection,
     history: Mutex<Option<Vec<ClipboardItem>>>,
+    visible: AtomicBool,
+    started: Started,
 }
 
 impl Clipboard {
@@ -24,6 +28,8 @@ impl Clipboard {
         Self {
             connection,
             history: Mutex::default(),
+            visible: AtomicBool::new(false),
+            started: Started::default(),
         }
     }
 
@@ -79,6 +85,7 @@ pub fn row(item: &ClipboardItem) -> RowSpec {
         ..ActionSpec::new("forget", gettext("Forget"), Effect::Run)
     };
     RowSpec {
+        relevance: 20.0,
         icon: Some(icon.to_owned()),
         accessory: item.pinned.then(|| gettext("Pinned")),
         actions: vec![
@@ -106,12 +113,17 @@ impl Plugin for Clipboard {
             icon: "edit-paste-symbolic".to_owned(),
             prefix: Some(PREFIX),
             priority: 55,
-            global: false,
+            global: true,
         }
     }
 
     async fn query(&self, query: Query, sink: Sink) {
-        if query.text.trim().is_empty() {
+        if query.text.is_empty() && self.visible.load(Ordering::Relaxed) {
+            let mut rows = self.rows().await;
+            rows.truncate(START_ROWS);
+            return self.started.answer(&query, &sink, rows);
+        }
+        if !query.text.starts_with(PREFIX) {
             return sink.answer(&query, Vec::new());
         }
         sink.answer(&query, shown(&query.text, self.rows().await));
@@ -167,8 +179,12 @@ impl Plugin for Clipboard {
         sink.finish(activation, outcome);
     }
 
-    fn visibility(&self, shown: bool, _sink: Sink) {
-        if !shown && let Ok(mut history) = self.history.lock() {
+    fn visibility(&self, shown: bool, sink: Sink) {
+        if !shown {
+            self.started.hide(&sink);
+        }
+        self.visible.store(shown, Ordering::Relaxed);
+        if let Ok(mut history) = self.history.lock() {
             *history = None;
         }
     }

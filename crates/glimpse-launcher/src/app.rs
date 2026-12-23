@@ -11,7 +11,7 @@ use glimpse_config::{
 };
 use glimpse_dbus::{Buses, DEADLINE, freedesktop_notifications::FreedesktopNotificationsProxy};
 use glimpse_widgets::{Styles, actions::ComponentActions, color_scheme};
-use gtk4::{accessible, gio, glib, graphene, prelude::*};
+use gtk4::{accessible, gdk, gio, glib, graphene, prelude::*};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use relm4::{ComponentParts, ComponentSender, SimpleComponent};
 use tokio::sync::{Notify, mpsc, oneshot};
@@ -455,6 +455,8 @@ impl App {
             keys::Command::Down => self.host.navigate(Step::Down),
             keys::Command::Left => self.host.navigate(Step::Left),
             keys::Command::Right => self.host.navigate(Step::Right),
+            keys::Command::PreviousGroup => self.host.navigate(Step::PreviousGroup),
+            keys::Command::NextGroup => self.host.navigate(Step::NextGroup),
             keys::Command::PageUp => self.host.navigate(Step::PageUp(self.step())),
             keys::Command::PageDown => self.host.navigate(Step::PageDown(self.step())),
             keys::Command::Nth(nth) => {
@@ -515,6 +517,18 @@ impl App {
             Some(Command::Copy(text)) => {
                 self.window.clipboard().set_text(&text);
                 self.message(gettext("Copied"), sender);
+            }
+            Some(Command::Secret(text)) => {
+                let secret = gdk::ContentProvider::new_union(&[
+                    gdk::ContentProvider::for_value(&text.to_value()),
+                    gdk::ContentProvider::for_bytes(
+                        glimpse_utils::SENSITIVE_HINT,
+                        &glib::Bytes::from_static(b"secret"),
+                    ),
+                ]);
+                if self.window.clipboard().set_content(Some(&secret)).is_ok() {
+                    self.message(gettext("Copied"), sender);
+                }
             }
             Some(Command::Status(message)) => self.message(message, sender),
             Some(Command::Notify(message)) => self.notify(message, ""),

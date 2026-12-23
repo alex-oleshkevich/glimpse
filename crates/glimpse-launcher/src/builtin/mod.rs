@@ -2,12 +2,17 @@ pub mod answers;
 pub mod apps;
 pub mod calculator;
 pub mod clipboard;
+pub mod clock;
+pub mod color;
 pub mod devices;
+pub mod emoji;
+pub mod generators;
 pub mod glimpse;
 pub mod launch;
 pub mod media;
 pub mod phone;
 pub mod places;
+pub mod rates;
 pub mod session;
 pub mod shell;
 pub mod toggles;
@@ -34,7 +39,9 @@ use gtk4::gio;
 use tokio::sync::{Notify, mpsc, oneshot, watch};
 use tokio::time::{Instant, timeout_at};
 
-use crate::host::{Envelope, Generation, Kind, Outcome, PluginHandle, Ranker, RowSpec, Sink};
+use crate::host::{
+    Envelope, Generation, Kind, Outcome, PluginHandle, Query, Ranker, RowSpec, Scope, Sink,
+};
 
 pub type Tokens = mpsc::UnboundedSender<oneshot::Sender<Option<String>>>;
 
@@ -70,10 +77,18 @@ pub fn plugins(
             )
         })
     };
+    let panel = glimpse_config::load(glimpse_config::Documents::ConfigAndPanel);
     vec![
-        PluginHandle::spawn(calculator::Calculator, events.clone()),
+        PluginHandle::spawn(calculator::Calculator::new(), events.clone()),
         PluginHandle::spawn(
-            apps::Apps::new(tokens.clone(), apps_changed),
+            clock::Clock::new(panel.as_ref().unwrap_or(config)),
+            events.clone(),
+        ),
+        PluginHandle::spawn(emoji::Emoji, events.clone()),
+        PluginHandle::spawn(generators::Generators, events.clone()),
+        PluginHandle::spawn(color::Color, events.clone()),
+        PluginHandle::spawn(
+            apps::Apps::new(tokens.clone(), apps_changed, connection.clone()),
             events.clone(),
         ),
         PluginHandle::spawn(glimpse::Glimpse::new(connection, live), events.clone()),
@@ -231,6 +246,38 @@ impl<S: Service> Lease<S> {
 
     fn shared(&self) -> MutexGuard<'_, Shared<S>> {
         self.shared.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[derive(Default)]
+pub struct Started(Mutex<Vec<(String, f32)>>);
+
+impl Started {
+    pub fn answer(&self, query: &Query, sink: &Sink, rows: Vec<RowSpec>) {
+        let mut sent = self.sent();
+        *sent = rows
+            .iter()
+            .map(|row| (row.key.clone(), row.relevance))
+            .collect();
+        sink.answer(query, rows);
+    }
+
+    pub fn kept(&self, mut row: RowSpec) -> RowSpec {
+        if let Some((_, relevance)) = self.sent().iter().find(|(key, _)| *key == row.key) {
+            row.relevance = *relevance;
+        }
+        row
+    }
+
+    pub fn hide(&self, sink: &Sink) {
+        let keys: Vec<String> = self.sent().drain(..).map(|(key, _)| key).collect();
+        if !keys.is_empty() {
+            sink.remove(Scope::Root, keys);
+        }
+    }
+
+    fn sent(&self) -> MutexGuard<'_, Vec<(String, f32)>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 

@@ -13,8 +13,10 @@ gtk-mcp = ["dep:gtk-mcp-agent"]
 [dependencies]
 anyhow.workspace = true
 chrono.workspace = true
+chrono-tz.workspace = true
 clap.workspace = true
 colorchoice-clap.workspace = true
+emojis.workspace = true
 fend-core.workspace = true
 futures-util.workspace = true
 gettext-rs.workspace = true
@@ -31,11 +33,16 @@ gtk-mcp-agent = { workspace = true, optional = true }
 gtk4.workspace = true
 gtk4-layer-shell.workspace = true
 nucleo-matcher.workspace = true
+rand.workspace = true
 relm4.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 shadow-rs.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+uuid.workspace = true
 zbus.workspace = true
 
 [dev-dependencies]

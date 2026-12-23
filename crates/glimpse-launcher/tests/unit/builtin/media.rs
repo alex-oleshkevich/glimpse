@@ -62,6 +62,11 @@ fn media_row_follows_the_current_player() {
     );
     assert_eq!(actions(&paused)[0], ("play-pause", "Play"));
 
+    assert_eq!((playing.relevance, paused.relevance), (90.0, 40.0));
+    assert_eq!(start_rows(&players).len(), 1);
+    players.players[0].playback = Playback::Stopped;
+    assert!(start_rows(&players).is_empty());
+
     players.players[0].title = None;
     assert_eq!(row(&players.players[0], Playback::Playing).title, "Player");
     players.players[0].current = false;

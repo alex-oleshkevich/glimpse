@@ -34,6 +34,11 @@ fn phone_rows_offer_ring_and_send_per_device() {
     assert_eq!(both.len(), 2);
     assert_eq!(both[1].title, "Send clipboard to Pixel");
 
+    assert_eq!(start_rows(state(true, false))[0].relevance, 60.0);
+    let mut offline = state(true, false);
+    offline.devices[0].reachable = false;
+    assert!(start_rows(offline).is_empty());
+
     assert!(rows(&state(false, false)).is_empty());
     assert_eq!(
         target("send:abc"),

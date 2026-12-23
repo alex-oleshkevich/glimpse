@@ -8,7 +8,7 @@ use glimpse_services::{
 };
 
 use super::glimpse::CONFIRM;
-use super::{Lease, file_uri, matching, settle, strings, toggle};
+use super::{Lease, Started, file_uri, matching, settle, strings, toggle};
 use crate::host::{
     ActionSpec, ActivationId, Effect, Kind, Manifest, Outcome, Plugin, PluginId, Query, RowSpec,
     Scope, Sink,
@@ -42,8 +42,9 @@ pub fn bluetooth_rows(state: &BluetoothState) -> Vec<RowSpec> {
         .devices
         .iter()
         .filter(|device| device.known())
-        .map(|device| {
-            toggle(
+        .map(|device| RowSpec {
+            relevance: 60.0,
+            ..toggle(
                 format!("bt:{}", device.id.as_str()),
                 device.name.clone(),
                 device.icon.icon_name(),
@@ -60,8 +61,9 @@ pub fn wifi_rows(state: &NetworkState) -> Vec<RowSpec> {
         .known
         .iter()
         .filter(|saved| saved.in_range || saved.active)
-        .map(|saved| {
-            toggle(
+        .map(|saved| RowSpec {
+            relevance: 60.0,
+            ..toggle(
                 format!("wifi:{}", saved.id.as_str()),
                 saved
                     .name
@@ -96,6 +98,7 @@ pub fn drive_rows(state: &RemovableState) -> Vec<RowSpec> {
                 icon: Some(removable_drive_icon(drive).to_owned()),
                 keywords: strings(&["drive", "USB"]),
                 actions,
+                relevance: 60.0,
                 ..RowSpec::new(
                     format!("drive:{}", drive.id.as_str()),
                     Kind::Menu,
@@ -104,6 +107,11 @@ pub fn drive_rows(state: &RemovableState) -> Vec<RowSpec> {
             }
         })
         .collect()
+}
+
+pub fn connected(mut rows: Vec<RowSpec>) -> Vec<RowSpec> {
+    rows.retain(|row| !matches!(row.kind, Kind::Toggle { on: false, .. }));
+    rows
 }
 
 fn republish(sink: &Sink, key: &str, rows: Vec<RowSpec>) {
@@ -150,6 +158,7 @@ pub struct Devices {
     network: Lease<Network>,
     bluetooth: Lease<Bluetooth>,
     removable: Lease<Removable>,
+    started: Started,
 }
 
 impl Devices {
@@ -162,6 +171,7 @@ impl Devices {
             network,
             bluetooth,
             removable,
+            started: Started::default(),
         }
     }
 
@@ -271,9 +281,6 @@ impl Plugin for Devices {
     }
 
     async fn query(&self, query: Query, sink: Sink) {
-        if query.text.trim().is_empty() {
-            return sink.answer(&query, Vec::new());
-        }
         let mut rows = Vec::new();
         if let Some(bluetooth) = self.bluetooth.ready().await {
             rows.extend(bluetooth_rows(&bluetooth.snapshot()));
@@ -283,6 +290,9 @@ impl Plugin for Devices {
         }
         if let Some(removable) = self.removable.ready().await {
             rows.extend(drive_rows(&removable.snapshot()));
+        }
+        if query.text.is_empty() {
+            return self.started.answer(&query, &sink, connected(rows));
         }
         sink.answer(&query, matching(&query.text, rows));
     }
@@ -304,7 +314,10 @@ impl Plugin for Devices {
         sink.finish(activation, outcome);
     }
 
-    fn visibility(&self, shown: bool, _sink: Sink) {
+    fn visibility(&self, shown: bool, sink: Sink) {
+        if !shown {
+            self.started.hide(&sink);
+        }
         self.network.shown(shown);
         self.bluetooth.shown(shown);
         self.removable.shown(shown);

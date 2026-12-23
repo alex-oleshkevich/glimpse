@@ -14,6 +14,19 @@ fn left_and_right_move_cells_only_in_an_empty_grid() {
 }
 
 #[test]
+fn control_up_and_down_step_between_groups() {
+    let control = ModifierType::CONTROL_MASK;
+    assert_eq!(
+        map(Key::Up, control, false, PageKind::List, false),
+        Some(Command::PreviousGroup)
+    );
+    assert_eq!(
+        map(Key::Down, control, false, PageKind::List, false),
+        Some(Command::NextGroup)
+    );
+}
+
+#[test]
 fn space_and_letters_type() {
     assert_eq!(map(Key::space, NONE, true, PageKind::List, false), None);
     assert_eq!(map(Key::a, NONE, true, PageKind::List, false), None);

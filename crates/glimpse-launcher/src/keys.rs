@@ -14,6 +14,8 @@ pub enum Command {
     Secondary,
     Actions,
     Nth(u8),
+    PreviousGroup,
+    NextGroup,
     Open,
     Escape,
     BackspaceEmpty,
@@ -35,6 +37,8 @@ pub fn map(
     let grid = matches!(page, PageKind::Grid { .. });
     match key {
         Key::Escape => Some(Command::Escape),
+        Key::Up | Key::KP_Up if control => Some(Command::PreviousGroup),
+        Key::Down | Key::KP_Down if control => Some(Command::NextGroup),
         Key::Up | Key::KP_Up => Some(Command::Up),
         Key::Down | Key::KP_Down => Some(Command::Down),
         Key::p | Key::P if control => Some(Command::Up),

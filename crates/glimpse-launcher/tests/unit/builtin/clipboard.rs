@@ -28,6 +28,7 @@ fn clipboard_rows_name_text_and_images() {
     let text = row(&item(4, "hello"));
     assert_eq!(text.key, "entry-4");
     assert_eq!(text.title, "hello");
+    assert_eq!(text.relevance, 20.0);
     assert_eq!(ids(&text), ["copy", "pin", "forget"]);
     assert!(text.actions[2].destructive);
 

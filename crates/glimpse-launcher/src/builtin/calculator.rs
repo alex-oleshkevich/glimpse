@@ -1,12 +1,44 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use gettextrs::gettext;
 
+use super::rates::Rates;
 use crate::host::{ActionSpec, Effect, Kind, Manifest, Plugin, Query, RowSpec, Sink};
 
 pub const DEADLINE: Duration = Duration::from_millis(100);
 
-pub struct Calculator;
+pub struct Calculator {
+    rates: Rates,
+}
+
+impl Calculator {
+    pub fn new() -> Self {
+        Self {
+            rates: Rates::new(),
+        }
+    }
+
+    async fn value(&self, expression: &str, missed: Arc<AtomicBool>) -> Option<String> {
+        let handler = self.rates.handler(missed);
+        let expression = expression.to_owned();
+        tokio::task::spawn_blocking(move || {
+            let mut context = fend_core::Context::new();
+            context.set_exchange_rate_handler_v2(handler);
+            evaluate(&expression, DEADLINE, &context)
+        })
+        .await
+        .ok()
+        .flatten()
+    }
+}
+
+impl Default for Calculator {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 struct Deadline(Instant);
 
@@ -25,11 +57,14 @@ pub fn expression(text: &str) -> Option<&str> {
     (!expression.is_empty()).then_some(expression)
 }
 
-pub fn evaluate(expression: &str, deadline: Duration) -> Option<String> {
-    let context = fend_core::Context::new();
+pub fn evaluate(
+    expression: &str,
+    deadline: Duration,
+    context: &fend_core::Context,
+) -> Option<String> {
     let result = fend_core::evaluate_preview_with_interrupt(
         expression,
-        &context,
+        context,
         &Deadline(Instant::now() + deadline),
     );
     let value = result.get_main_result();
@@ -77,11 +112,11 @@ impl Plugin for Calculator {
         let Some(expression) = expression(&query.text).map(str::to_owned) else {
             return sink.answer(&query, Vec::new());
         };
-        let asked = expression.clone();
-        let value = tokio::task::spawn_blocking(move || evaluate(&asked, DEADLINE))
-            .await
-            .ok()
-            .flatten();
+        let missed = Arc::new(AtomicBool::new(false));
+        let mut value = self.value(&expression, missed.clone()).await;
+        if missed.load(Ordering::Relaxed) && self.rates.ensure().await {
+            value = self.value(&expression, missed).await;
+        }
         let rows = value.map(|value| row(&expression, value));
         sink.answer(&query, rows.into_iter().collect());
     }

@@ -581,6 +581,13 @@ listrow.row--destructive progressbar.meter-row__bar progress {
     font-size: var(--gl-text-body);
 }
 
+.row__dot {
+    min-width: 0.45rem;
+    min-height: 0.45rem;
+    border-radius: 999px;
+    background-color: var(--gl-accent, #3584e4);
+}
+
 .row__subtitle {
     font-size: var(--gl-text-caption);
     color: var(--gl-muted);

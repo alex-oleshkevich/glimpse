@@ -49,7 +49,7 @@ entry; Tab opens a row that pushes a page, else moves to the Actions button when
 actions. Fixed structure lives in Blueprint, and styles live in the glimpse theme under the
 `launcher-` classes.
 
-Built-ins run in-process: the host sends the empty query once, at boot, and equal scores rank by
+Built-ins run in-process: the host sends the empty query at boot and on every show, and equal scores rank by
 relevance. Apps keeps desktop ids in `state_dir()/launcher/recent-apps`; shell history is memory
 only. A start asks the window for a token; a `Terminal=` entry starts through GIO in a scope.
 An in-process service mirror runs only while the launcher is shown; `toggles` holds the Network

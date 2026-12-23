@@ -1,5 +1,5 @@
 use gettextrs::gettext;
-use glimpse_widgets::{ActionRow, Row, RowTone, ToggleRow};
+use glimpse_widgets::{ActionRow, Row, RowTone, Swatch, ToggleRow, rgba};
 use gtk4::{gio, glib, prelude::*, subclass::prelude::*};
 
 use super::answer_row::AnswerRow;
@@ -7,16 +7,19 @@ use crate::host::{Empty, Kind, PluginId, RowKey, RowSpec, SectionView, Tone, Vie
 
 const SELECTED: &str = "row--selected";
 const TITLE_CHARS: i32 = 56;
+const HEADER: &str = "section__header";
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Item {
     Row(RowKey, char),
     Loading(PluginId),
+    Header(usize),
 }
 
 enum Line<'a> {
     Row(&'a RowSpec),
     Loading(&'a SectionView),
+    Header(&'a str),
 }
 
 mod imp {
@@ -176,15 +179,22 @@ impl ListPage {
         };
         widget.add_css_class(SELECTED);
         let adjustment = imp.scroller.vadjustment();
-        let bounds = widget
-            .compute_bounds(&*imp.list)
-            .filter(|bounds| bounds.height() > 0.0);
-        match (top, bounds) {
+        let bounds = |widget: &gtk4::Widget| {
+            widget
+                .compute_bounds(&*imp.list)
+                .filter(|bounds| bounds.height() > 0.0)
+        };
+        let padding = bounds(imp.list.upcast_ref()).map_or(0.0, |list| -list.y());
+        let header = widget
+            .prev_sibling()
+            .filter(|above| above.has_css_class(HEADER));
+        match (top, bounds(&widget)) {
             (true, _) => adjustment.set_value(0.0),
-            (false, Some(bounds)) => {
+            (false, Some(row)) => {
+                let first = header.as_ref().and_then(bounds).unwrap_or(row);
                 let (start, end) = (
-                    f64::from(bounds.y()),
-                    f64::from(bounds.y() + bounds.height()),
+                    f64::from(padding + first.y()),
+                    f64::from(padding + row.y() + row.height()),
                 );
                 if start < adjustment.value() {
                     adjustment.set_value(start);
@@ -210,6 +220,13 @@ impl ListPage {
             _ => None,
         };
         let widget = match (line, key) {
+            (Line::Header(_), _) => {
+                let label = gtk4::Label::new(None);
+                label.set_xalign(0.0);
+                label.add_css_class(HEADER);
+                label.add_css_class("section__title");
+                label.upcast()
+            }
             (Line::Loading(_), _) => {
                 let row = Row::new();
                 row.set_busy(true);
@@ -231,6 +248,7 @@ impl ListPage {
                 }
                 Kind::Menu | Kind::Status { .. } => {
                     let row = ActionRow::new();
+                    show_start(row.upcast_ref(), spec);
                     row.connect_activated(move |_| activate(key.clone()));
                     if spec.pushes() {
                         let chevron = gtk4::Image::from_icon_name("go-next-symbolic");
@@ -263,16 +281,23 @@ fn widen_title(widget: &gtk4::Widget) {
 
 fn lines(view: &View) -> Vec<(Item, Line<'_>)> {
     let mut lines = Vec::new();
+    let mut headers = 0;
     for section in &view.sections {
         if section.loading {
             lines.push((Item::Loading(section.plugin), Line::Loading(section)));
             continue;
+        }
+        if let Some(title) = &section.title {
+            lines.push((Item::Header(headers), Line::Header(title)));
+            headers += 1;
         }
         for row in &section.rows {
             let shape = match row.kind {
                 Kind::Toggle { .. } => 't',
                 Kind::Answer { .. } => 'n',
                 _ if row.pushes() => 'p',
+                _ if row.swatch.is_some() => 's',
+                _ if row.running => 'r',
                 _ => 'a',
             };
             let key = RowKey {
@@ -293,6 +318,11 @@ fn apply(widget: &gtk4::Widget, line: &Line) {
             }
         }
         Line::Row(spec) => apply_row(widget, spec),
+        Line::Header(title) => {
+            if let Some(label) = widget.downcast_ref::<gtk4::Label>() {
+                label.set_label(title);
+            }
+        }
     }
 }
 
@@ -341,6 +371,34 @@ fn apply_row(widget: &gtk4::Widget, spec: &RowSpec) {
             show_icon(row, spec.icon.as_deref());
             row.set_value(spec.accessory.as_deref());
         }
+    }
+}
+
+fn show_start(row: &Row, spec: &RowSpec) {
+    if let Some(color) = spec.swatch {
+        let swatch = Swatch::default();
+        swatch.set_valign(gtk4::Align::Center);
+        swatch.set_color(Some(rgba(color)));
+        row.set_start(&swatch);
+    } else if spec.running {
+        let icon = gtk4::Image::new();
+        icon.set_accessible_role(gtk4::AccessibleRole::Presentation);
+        icon.add_css_class("row__icon");
+        if let Some(gicon) = spec
+            .icon
+            .as_deref()
+            .and_then(|icon| gio::Icon::for_string(icon).ok())
+        {
+            icon.set_from_gicon(&gicon);
+        }
+        let dot = gtk4::Box::builder()
+            .halign(gtk4::Align::End)
+            .valign(gtk4::Align::End)
+            .css_classes(["row__dot"])
+            .build();
+        let overlay = gtk4::Overlay::builder().child(&icon).build();
+        overlay.add_overlay(&dot);
+        row.set_start(&overlay);
     }
 }
 

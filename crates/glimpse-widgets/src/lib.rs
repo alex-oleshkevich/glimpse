@@ -205,7 +205,7 @@ pub use workspace_list::{Window as WorkspaceWindow, Workspace, WorkspaceList};
 pub use workspace_name_popover::WorkspaceNamePopover;
 pub use workspace_section::WorkspaceSection;
 pub use workspaces_popover::WorkspacesPopover;
-pub use world_clock::{WorldClock, Zone};
+pub use world_clock::{WorldClock, Zone, day_note, phase};
 
 pub(crate) const TEXT_MAX_CHARS: usize = 128;
 pub(crate) const ASK_MAX_CHARS: usize = 512;

@@ -8,7 +8,8 @@ use glimpse_dbus::notifications::{NotificationsProvider, NotificationsProviderHa
 use glimpse_dbus::settings::{Mode, ModeProvider, ModeProviderHandle, ModeStatus};
 use tokio::task::JoinHandle;
 
-use super::{change_failed, matching_or_all, settle, toggle};
+use super::toggles::available;
+use super::{change_failed, matching, settle, toggle};
 use crate::host::{ActivationId, Manifest, Outcome, Plugin, PluginId, Query, RowSpec, Scope, Sink};
 
 pub const ID: PluginId = "glimpse";
@@ -62,14 +63,17 @@ impl Switch {
 }
 
 pub fn row(switch: Switch, on: Option<bool>) -> RowSpec {
-    toggle(
-        switch.key(),
-        switch.title(),
-        switch.icon(),
-        switch.keywords(),
-        on.unwrap_or(false),
-        on.is_none().then(|| gettext("Unavailable")),
-    )
+    RowSpec {
+        relevance: 30.0,
+        ..toggle(
+            switch.key(),
+            switch.title(),
+            switch.icon(),
+            switch.keywords(),
+            on.unwrap_or(false),
+            on.is_none().then(|| gettext("Unavailable")),
+        )
+    }
 }
 
 #[derive(Clone)]
@@ -242,7 +246,12 @@ impl Plugin for Glimpse {
     }
 
     async fn query(&self, query: Query, sink: Sink) {
-        sink.answer(&query, matching_or_all(&query.text, self.backends.rows()));
+        let rows = self.backends.rows();
+        let rows = match query.text.as_str() {
+            "" => available(rows),
+            text => matching(text, rows),
+        };
+        sink.answer(&query, rows);
     }
 
     async fn toggle(&self, activation: ActivationId, key: String, on: bool, sink: Sink) {

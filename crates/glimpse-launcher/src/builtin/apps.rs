@@ -1,24 +1,29 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use gettextrs::gettext;
 use gio_unix::{DesktopAppInfo, prelude::*};
+use glimpse_compositors::client::{CompositorProvider, Handle};
 use tokio::sync::{Notify, watch};
+use tokio::task::JoinHandle;
 
 use super::{Tokens, launch, remember, token};
 use crate::host::row::valid_key;
 use crate::host::{
-    ActionSpec, ActivationId, Effect, Kind, Manifest, Outcome, Plugin, Query, ROOT_ROWS_MAX,
+    ActionSpec, ActivationId, Effect, Group, Kind, Manifest, Outcome, Plugin, Query, ROOT_ROWS_MAX,
     Ranker, RowSpec, Scope, Sink, rank,
 };
 
 pub const RECENT: usize = 20;
+pub const START: usize = 10;
 
 type Index = watch::Receiver<Option<Arc<Vec<RowSpec>>>>;
 type Held = Arc<Mutex<Option<(Query, Sink)>>>;
 
 type Names = Arc<Mutex<HashMap<String, String>>>;
+type Classes = Arc<Mutex<HashMap<String, Option<String>>>>;
+type Open = Arc<Mutex<HashSet<String>>>;
 
 pub struct Apps {
     index: Index,
@@ -26,17 +31,25 @@ pub struct Apps {
     recent: Arc<Mutex<Vec<String>>>,
     start: Held,
     tokens: Tokens,
+    classes: Classes,
+    open: Open,
+    connection: zbus::Connection,
+    windows: Mutex<Option<(CompositorProvider, JoinHandle<()>)>>,
 }
 
 impl Apps {
-    pub fn new(tokens: Tokens, changed: Arc<Notify>) -> Self {
+    pub fn new(tokens: Tokens, changed: Arc<Notify>, connection: zbus::Connection) -> Self {
         let (publish, index) = watch::channel(None);
         let recent = Arc::new(Mutex::new(Vec::new()));
         let start = Held::default();
         let names = Names::default();
+        let classes = Classes::default();
+        let open = Open::default();
         tokio::spawn(follow(
             publish,
             names.clone(),
+            classes.clone(),
+            open.clone(),
             recent.clone(),
             start.clone(),
             changed,
@@ -47,6 +60,10 @@ impl Apps {
             recent,
             start,
             tokens,
+            classes,
+            open,
+            connection,
+            windows: Mutex::default(),
         }
     }
 
@@ -98,23 +115,48 @@ pub fn relevance(id: &str, recent: &[String]) -> f32 {
         .map_or(0.0, |index| RECENT.saturating_sub(index) as f32)
 }
 
-pub fn start_rows(index: &[RowSpec], recent: &[String]) -> Vec<RowSpec> {
-    let mut rows: Vec<RowSpec> = recent
+pub fn start_rows(index: &[RowSpec], recent: &[String], running: &HashSet<String>) -> Vec<RowSpec> {
+    recent
         .iter()
         .filter_map(|id| index.iter().find(|row| row.key == *id))
-        .cloned()
-        .collect();
-    let mut rest: Vec<&RowSpec> = index
-        .iter()
-        .filter(|row| !recent.contains(&row.key))
-        .collect();
-    rest.sort_by_cached_key(|row| row.title.to_lowercase());
-    rows.extend(rest.into_iter().take(RECENT).cloned());
-    rows.truncate(RECENT);
-    for row in &mut rows {
-        row.relevance = relevance(&row.key, recent);
+        .take(START)
+        .map(|row| start_row(row, recent, running))
+        .collect()
+}
+
+fn start_row(row: &RowSpec, recent: &[String], running: &HashSet<String>) -> RowSpec {
+    RowSpec {
+        relevance: relevance(&row.key, recent),
+        group: Some(Group::Recent),
+        running: running.contains(&row.key),
+        ..row.clone()
     }
-    rows
+}
+
+pub fn running(classes: &HashMap<String, Option<String>>, app_ids: &[String]) -> HashSet<String> {
+    classes
+        .iter()
+        .filter(|(id, class)| {
+            let stem = id.strip_suffix(".desktop").unwrap_or(id);
+            app_ids
+                .iter()
+                .any(|app| app.eq_ignore_ascii_case(stem) || class.as_ref() == Some(app))
+        })
+        .map(|(id, _)| id.clone())
+        .collect()
+}
+
+pub fn changed(
+    index: &[RowSpec],
+    recent: &[String],
+    before: &HashSet<String>,
+    after: &HashSet<String>,
+) -> Vec<RowSpec> {
+    index
+        .iter()
+        .filter(|row| before.contains(&row.key) != after.contains(&row.key))
+        .map(|row| start_row(row, recent, after))
+        .collect()
 }
 
 pub fn top(index: &[RowSpec], recent: &[String], text: &str) -> Vec<RowSpec> {
@@ -142,11 +184,55 @@ fn copied(recent: &Mutex<Vec<String>>) -> Vec<String> {
     recent.lock().map(|held| held.clone()).unwrap_or_default()
 }
 
-fn answer_start(start: &Held, index: &[RowSpec], recent: &[String]) {
+fn opened(open: &Mutex<HashSet<String>>) -> MutexGuard<'_, HashSet<String>> {
+    open.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn answer_start(start: &Held, index: &[RowSpec], recent: &[String], open: &Open) {
     if let Ok(held) = start.lock()
         && let Some((query, sink)) = held.as_ref()
     {
-        sink.answer(query, start_rows(index, recent));
+        let open = opened(open);
+        sink.answer(query, start_rows(index, recent, &open));
+    }
+}
+
+async fn follow_windows(
+    handle: Handle,
+    mut index: Index,
+    classes: Classes,
+    recent: Arc<Mutex<Vec<String>>>,
+    open: Open,
+    sink: Sink,
+) {
+    if index.wait_for(Option::is_some).await.is_err() {
+        return;
+    }
+    let mut updates = handle.subscribe();
+    loop {
+        let app_ids: Vec<String> = updates
+            .borrow_and_update()
+            .windows
+            .iter()
+            .filter_map(|window| window.app_id.clone())
+            .collect();
+        let after = classes
+            .lock()
+            .map(|classes| running(&classes, &app_ids))
+            .unwrap_or_default();
+        let held = index.borrow().clone();
+        if let Some(held) = held {
+            let recent = copied(&recent);
+            let mut open = opened(&open);
+            let rows = changed(&held, &recent, &open, &after);
+            *open = after;
+            if !rows.is_empty() {
+                sink.update(Scope::Root, rows);
+            }
+        }
+        if updates.changed().await.is_err() {
+            return;
+        }
     }
 }
 
@@ -184,19 +270,24 @@ async fn save(recent: &[String]) {
     }
 }
 
-fn index() -> Vec<RowSpec> {
+fn index() -> (Vec<RowSpec>, HashMap<String, Option<String>>) {
     gio::AppInfo::all()
         .into_iter()
         .filter_map(|info| {
             let info = info.downcast::<DesktopAppInfo>().ok()?;
-            row(&info.id()?, &info)
+            let row = row(&info.id()?, &info)?;
+            let class = info.startup_wm_class().map(String::from);
+            let held = (row.key.clone(), class);
+            Some((row, held))
         })
-        .collect()
+        .unzip()
 }
 
 async fn follow(
     publish: watch::Sender<Option<Arc<Vec<RowSpec>>>>,
     names: Names,
+    classes: Classes,
+    open: Open,
     recent: Arc<Mutex<Vec<String>>>,
     start: Held,
     changed: Arc<Notify>,
@@ -207,7 +298,10 @@ async fn follow(
     }
     loop {
         match tokio::task::spawn_blocking(index).await {
-            Ok(rows) => {
+            Ok((rows, found)) => {
+                if let Ok(mut classes) = classes.lock() {
+                    *classes = found;
+                }
                 if let Ok(mut names) = names.lock() {
                     names.extend(rows.iter().map(|row| (row.key.clone(), row.title.clone())));
                 }
@@ -215,7 +309,7 @@ async fn follow(
                 if publish.send(Some(rows.clone())).is_err() {
                     return;
                 }
-                answer_start(&start, &rows, &copied(&recent));
+                answer_start(&start, &rows, &copied(&recent), &open);
             }
             Err(error) => tracing::warn!(%error, "cannot index the applications"),
         }
@@ -239,7 +333,8 @@ impl Plugin for Apps {
         if query.scope == Scope::Root && query.text.is_empty() {
             if let Ok(mut held) = self.start.lock() {
                 if let Some(index) = self.index.borrow().as_ref() {
-                    sink.answer(&query, start_rows(index, &self.recent()));
+                    let open = opened(&self.open);
+                    sink.answer(&query, start_rows(index, &self.recent(), &open));
                 }
                 *held = Some((query, sink));
             }
@@ -254,12 +349,13 @@ impl Plugin for Apps {
             .await
             .ok()
             .and_then(|held| held.clone());
-        let rows = ready
-            .map(|index| {
-                let recent = self.recent.lock().unwrap_or_else(PoisonError::into_inner);
-                top(&index, &recent, &query.text)
-            })
+        let mut rows = ready
+            .map(|index| top(&index, &self.recent(), &query.text))
             .unwrap_or_default();
+        let open = opened(&self.open);
+        for row in &mut rows {
+            row.running = open.contains(&row.key);
+        }
         sink.answer(&query, rows);
     }
 
@@ -270,6 +366,7 @@ impl Plugin for Apps {
         let name = self.name(&key);
         let token = token(&self.tokens).await;
         let (recent, index, start) = (self.recent.clone(), self.index.clone(), self.start.clone());
+        let open = self.open.clone();
         let launched = tokio::spawn(async move {
             if launch::open(key.clone(), token).await.is_err() {
                 let message = gettext("Could not open {app}").replace("{app}", &name);
@@ -285,11 +382,36 @@ impl Plugin for Apps {
             save(&recent).await;
             let index = index.borrow().clone();
             if let Some(index) = index {
-                answer_start(&start, &index, &recent);
+                answer_start(&start, &index, &recent, &open);
             }
             sink.finish(activation, Outcome::Hide);
         });
         let _ = launched.await;
+    }
+
+    fn visibility(&self, shown: bool, sink: Sink) {
+        let Ok(mut windows) = self.windows.lock() else {
+            return;
+        };
+        if shown {
+            windows.get_or_insert_with(|| {
+                let provider = CompositorProvider::start(self.connection.clone());
+                let task = tokio::spawn(follow_windows(
+                    Handle(provider.handle()),
+                    self.index.clone(),
+                    self.classes.clone(),
+                    self.recent.clone(),
+                    self.open.clone(),
+                    sink,
+                ));
+                (provider, task)
+            });
+        } else {
+            if let Some((_, task)) = windows.take() {
+                task.abort();
+            }
+            opened(&self.open).clear();
+        }
     }
 }
 

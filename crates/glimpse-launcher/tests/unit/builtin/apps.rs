@@ -46,23 +46,43 @@ fn hidden_entries_have_no_row_and_a_path_icon_is_kept() {
 }
 
 #[test]
-fn the_start_list_is_recent_apps_then_the_rest_a_to_z() {
-    let mut index: Vec<RowSpec> = (0..30).map(app).collect();
-    index.reverse();
-    index.swap(3, 21);
-    let recent = ["App 17.desktop", "gone.desktop", "App 03.desktop"].map(String::from);
-    let rows = start_rows(&index, &recent);
-    let mut expected = vec!["App 17".to_owned(), "App 03".to_owned()];
-    expected.extend(
-        (0..20)
-            .filter(|number| ![3, 17].contains(number))
-            .map(|number| format!("App {number:02}"))
-            .take(18),
-    );
+fn the_start_list_is_at_most_ten_recent_apps() {
+    let index: Vec<RowSpec> = (0..30).map(app).collect();
+    let recent: Vec<String> = (0..15).rev().map(|number| app(number).key).collect();
+    let none = HashSet::new();
+
+    let rows = start_rows(&index, &recent, &none);
+    let expected: Vec<String> = (5..15).rev().map(|number| app(number).title).collect();
     assert_eq!(titles(&rows), expected);
-    let relevance: Vec<f32> = rows.iter().map(|row| row.relevance).collect();
-    assert_eq!(&relevance[..3], [20.0, 18.0, 0.0]);
-    assert!(relevance[2..].iter().all(|value| *value == 0.0));
+    assert!(rows.iter().all(|row| row.group == Some(Group::Recent)));
+    assert_eq!(rows[0].relevance, 20.0);
+
+    assert_eq!(start_rows(&index, &recent[..3], &none).len(), 3);
+    assert!(start_rows(&index, &[], &none).is_empty());
+}
+
+#[test]
+fn a_window_marks_its_app_running_until_it_closes() {
+    let classes = HashMap::from([
+        ("org.Example.App.desktop".to_owned(), None),
+        ("code.desktop".to_owned(), Some("Code-OSS".to_owned())),
+        ("other.desktop".to_owned(), None),
+    ]);
+    let open = running(
+        &classes,
+        &["org.example.app".to_owned(), "Code-OSS".to_owned()],
+    );
+    assert_eq!(
+        open,
+        HashSet::from(["org.Example.App.desktop", "code.desktop"].map(String::from))
+    );
+
+    let index = vec![RowSpec::new("code.desktop", Kind::Menu, "Code")];
+    let closed = changed(&index, &[], &open, &HashSet::new());
+    assert_eq!(closed.len(), 1);
+    assert!(!closed[0].running);
+    assert_eq!(closed[0].group, Some(Group::Recent));
+    assert!(changed(&index, &[], &open, &open).is_empty());
 }
 
 #[test]

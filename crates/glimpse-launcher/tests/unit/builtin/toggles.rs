@@ -83,6 +83,8 @@ fn wifi_row_reads_the_radio() {
     let row = wifi_row(&network(None));
     assert_eq!(row.key, "wi-fi");
     assert_eq!(row.title, "Wi-Fi");
+    assert_eq!(row.relevance, 30.0);
+    assert!(available(vec![row.clone()]).is_empty());
     assert_eq!(toggle(&row), (false, false, Some("Unavailable")));
     let row = wifi_row(&network(Some(Radio {
         enabled: true,

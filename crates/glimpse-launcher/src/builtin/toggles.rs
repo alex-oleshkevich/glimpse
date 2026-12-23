@@ -16,7 +16,7 @@ use tokio::sync::watch;
 use zbus::proxy::CacheProperties;
 
 use super::glimpse::CONFIRM;
-use super::{Lease, READY, change_failed, matching, settle, strings, toggle};
+use super::{Lease, READY, Started, change_failed, matching, settle, strings, toggle};
 use crate::host::{
     ActionSpec, ActivationId, Effect, Kind, Manifest, Outcome, Plugin, PluginId, Query, RowSpec,
     Scope, Sink,
@@ -89,14 +89,17 @@ impl Setting {
 }
 
 fn toggle_row(setting: Setting, on: bool, reason: Option<String>) -> RowSpec {
-    toggle(
-        setting.key(),
-        setting.title(),
-        setting.icon(),
-        setting.keywords(),
-        on,
-        reason,
-    )
+    RowSpec {
+        relevance: 30.0,
+        ..toggle(
+            setting.key(),
+            setting.title(),
+            setting.icon(),
+            setting.keywords(),
+            on,
+            reason,
+        )
+    }
 }
 
 fn is_on(row: &RowSpec) -> bool {
@@ -175,6 +178,11 @@ pub fn profile_row(active: &str, available: &[String]) -> RowSpec {
     }
 }
 
+pub fn available(mut rows: Vec<RowSpec>) -> Vec<RowSpec> {
+    rows.retain(|row| matches!(row.kind, Kind::Toggle { reason: None, .. }));
+    rows
+}
+
 async fn release_all(idle: &IdleProviderHandle) -> Result<(), IdleProviderError> {
     for id in hold_ids_to_release(&idle.snapshot().inhibitors, None) {
         release_result(idle.release(id).await)?;
@@ -202,6 +210,7 @@ pub struct Toggles {
     audio: Lease<Audio>,
     idle: IdleProvider,
     bus: Option<zbus::Connection>,
+    started: Started,
 }
 
 impl Toggles {
@@ -218,6 +227,7 @@ impl Toggles {
             audio,
             idle,
             bus,
+            started: Started::default(),
         }
     }
 
@@ -313,9 +323,6 @@ impl Plugin for Toggles {
     }
 
     async fn query(&self, query: Query, sink: Sink) {
-        if query.text.trim().is_empty() {
-            return sink.answer(&query, Vec::new());
-        }
         let mut rows = Vec::new();
         if let Some(network) = self.network.ready().await {
             rows.push(wifi_row(&network.snapshot()));
@@ -328,6 +335,9 @@ impl Plugin for Toggles {
             let state = audio.snapshot();
             rows.push(mute_row(&state, AudioDirection::Output));
             rows.push(mute_row(&state, AudioDirection::Input));
+        }
+        if query.text.is_empty() {
+            return self.started.answer(&query, &sink, available(rows));
         }
         if !matching(&query.text, vec![profile_row("balanced", &[])]).is_empty()
             && let Some((active, available)) = self.profile().await
@@ -384,7 +394,10 @@ impl Plugin for Toggles {
         sink.finish(activation, outcome);
     }
 
-    fn visibility(&self, shown: bool, _sink: Sink) {
+    fn visibility(&self, shown: bool, sink: Sink) {
+        if !shown {
+            self.started.hide(&sink);
+        }
         self.network.shown(shown);
         self.bluetooth.shown(shown);
         self.audio.shown(shown);

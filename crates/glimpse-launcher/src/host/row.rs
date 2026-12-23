@@ -40,6 +40,13 @@ pub enum Tone {
     Error,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Group {
+    Today,
+    Recent,
+    Clocks,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct RowSpec {
     pub key: String,
@@ -52,6 +59,9 @@ pub struct RowSpec {
     pub section: Option<String>,
     pub actions: Vec<ActionSpec>,
     pub relevance: f32,
+    pub group: Option<Group>,
+    pub running: bool,
+    pub swatch: Option<[u8; 3]>,
 }
 
 impl RowSpec {
@@ -67,6 +77,9 @@ impl RowSpec {
             section: None,
             actions: Vec::new(),
             relevance: 0.0,
+            group: None,
+            running: false,
+            swatch: None,
         }
     }
 
@@ -104,6 +117,7 @@ pub enum Effect {
     Run,
     Push { title: String },
     Copy(String),
+    Secret(String),
     Open(String),
 }
 
@@ -185,6 +199,9 @@ pub fn admit(row: RowSpec) -> Result<RowSpec, Rejected> {
         } else {
             0.0
         },
+        group: row.group,
+        running: row.running,
+        swatch: row.swatch,
     })
 }
 
@@ -217,6 +234,7 @@ fn action(action: ActionSpec) -> Option<ActionSpec> {
             title: capped(&title, TEXT_MAX),
         },
         Effect::Copy(text) => Effect::Copy(text.chars().take(COPY_MAX).collect()),
+        Effect::Secret(text) => Effect::Secret(text.chars().take(COPY_MAX).collect()),
         Effect::Run => Effect::Run,
     };
     Some(ActionSpec {

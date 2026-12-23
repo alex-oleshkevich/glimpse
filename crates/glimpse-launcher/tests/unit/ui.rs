@@ -153,7 +153,6 @@ fn the_answer_row_writes_only_a_changed_value() {
     row.set_value("4");
     let label = row
         .first_child()
-        .and_then(|icon| icon.next_sibling())
         .and_then(|column| column.first_child())
         .and_downcast::<gtk4::Label>()
         .expect("value label");

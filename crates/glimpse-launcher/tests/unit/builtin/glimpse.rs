@@ -190,6 +190,8 @@ fn an_unavailable_switch_is_off_with_a_reason() {
     );
     assert_eq!(row.key, "night-light");
     assert_eq!(row.section, None);
+    assert_eq!(row.relevance, 30.0);
+    assert!(available(vec![row]).is_empty());
 }
 
 #[tokio::test]

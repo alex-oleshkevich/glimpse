@@ -1,4 +1,4 @@
-use super::{Effect, Kind, Rejected, RowSpec, admit, valid_key};
+use super::{Effect, Group, Kind, Rejected, RowSpec, admit, valid_key};
 use crate::host::ActionSpec;
 
 fn menu(key: &str, title: &str) -> RowSpec {
@@ -93,4 +93,19 @@ fn an_answer_without_a_value_is_rejected() {
         "=",
     );
     assert_eq!(admit(row), Err(Rejected::Kind));
+}
+
+#[test]
+fn group_running_and_swatch_survive_admission() {
+    let row = admit(RowSpec {
+        group: Some(Group::Recent),
+        running: true,
+        swatch: Some([255, 136, 0]),
+        ..menu("app", "App")
+    })
+    .expect("admitted");
+    assert_eq!(
+        (row.group, row.running, row.swatch),
+        (Some(Group::Recent), true, Some([255, 136, 0]))
+    );
 }

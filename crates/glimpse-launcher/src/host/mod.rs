@@ -3,7 +3,7 @@ pub mod plugin;
 pub mod rank;
 pub mod row;
 
-use std::cmp::Reverse;
+use std::cmp::{Ordering, Reverse};
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
@@ -17,11 +17,12 @@ pub use plugin::{
 };
 pub use rank::Ranker;
 pub use row::{
-    ActionSpec, Effect, Filter, Kind, PageKind, PageSpec, RowSpec, Tone, admit, admit_page,
+    ActionSpec, Effect, Filter, Group, Kind, PageKind, PageSpec, RowSpec, Tone, admit, admit_page,
     admit_text,
 };
 
 pub const ROOT_ROWS_MAX: usize = 50;
+pub const SUGGESTIONS_MAX: usize = 8;
 const STACK_MAX: usize = 8;
 const SPIN_AFTER: Duration = Duration::from_millis(250);
 const SECTION_AFTER: Duration = Duration::from_secs(1);
@@ -103,6 +104,7 @@ pub struct Tick {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
     Copy(String),
+    Secret(String),
     Open(String),
     Status(String),
     Notify(String),
@@ -118,6 +120,8 @@ pub enum Step {
     PageUp(usize),
     PageDown(usize),
     Nth(u8),
+    PreviousGroup,
+    NextGroup,
 }
 
 struct Level {
@@ -129,6 +133,9 @@ struct Level {
     selected: Option<RowKey>,
     navigated: bool,
     displayed: Vec<RowKey>,
+    sections: Vec<usize>,
+    prefixed: bool,
+    asked: u64,
     answered: HashSet<PluginId>,
     pending: HashSet<PluginId>,
     spinning: bool,
@@ -149,6 +156,9 @@ impl Level {
             selected: None,
             navigated: false,
             displayed: Vec::new(),
+            sections: Vec::new(),
+            prefixed: false,
+            asked: 0,
             answered: HashSet::new(),
             pending: HashSet::new(),
             spinning: false,
@@ -209,7 +219,7 @@ impl Host {
 
     fn ask_start(&mut self) {
         for id in targets(&self.plugins, &self.stack[0], "") {
-            if self.start_done.contains(&id) {
+            if self.start_done.contains(&id) || self.stack[0].pending.contains(id) {
                 continue;
             }
             let activation = ActivationId(self.next());
@@ -237,10 +247,16 @@ impl Host {
     }
 
     pub fn shown(&mut self, query: Option<&str>) {
+        self.generation.0 += 1;
         for plugin in &self.plugins {
             plugin.visibility(true, self.generation);
         }
-        self.search(query.unwrap_or_default());
+        self.start_done.clear();
+        let query = query.unwrap_or_default();
+        self.search(query);
+        if !query.is_empty() {
+            self.ask_start();
+        }
     }
 
     pub fn hidden(&mut self) {
@@ -259,17 +275,23 @@ impl Host {
         self.stack[0] = Level::new(Scope::Root, START);
         self.rows.clear();
         self.toggles.clear();
-        self.ask_start();
     }
 
     pub fn search(&mut self, text: &str) {
         let top = self.stack.len() - 1;
+        let level = &self.stack[top];
+        let text = level
+            .owner
+            .filter(|_| level.prefixed)
+            .and_then(|owner| self.unprefixed(owner, text))
+            .unwrap_or(text);
         let start = top == 0 && text.is_empty();
         let id = if start { START } else { QueryId(self.next()) };
         let generation = self.generation;
         let targets = targets(&self.plugins, &self.stack[top], text);
         let activations: Vec<(ActivationId, PluginId)> = targets
             .iter()
+            .filter(|_| !start)
             .map(|plugin| (ActivationId(self.next()), *plugin))
             .collect();
         let level = &mut self.stack[top];
@@ -285,6 +307,7 @@ impl Host {
         level.spinning = false;
         level.waiting = false;
         level.activations.clone_from(&activations);
+        level.asked = self.counter;
         for plugin in &self.plugins {
             let plugin_id = plugin.manifest.id;
             let target = activations.iter().find(|(_, id)| *id == plugin_id);
@@ -310,6 +333,9 @@ impl Host {
         }
         if !level.pending.is_empty() {
             level.timers = arm(&self.ticks, generation, id);
+        }
+        if start {
+            self.ask_start();
         }
     }
 
@@ -353,6 +379,20 @@ impl Host {
                 }
                 index
             }
+            Step::PreviousGroup => level
+                .sections
+                .iter()
+                .rev()
+                .filter(|&&first| first <= at)
+                .nth(1)
+                .copied()
+                .unwrap_or(at),
+            Step::NextGroup => level
+                .sections
+                .iter()
+                .find(|&&first| first > at)
+                .copied()
+                .unwrap_or(at),
         };
         let moved = current != Some(target);
         level.navigated = true;
@@ -361,7 +401,7 @@ impl Host {
     }
 
     pub fn apply(&mut self, envelope: Envelope) -> (Option<()>, Option<Command>) {
-        let live = matches!(envelope.event, Event::Publish { .. });
+        let live = matches!(envelope.event, Event::Publish { query, .. } if query != Some(START));
         if !live && envelope.generation != self.generation {
             if let Event::Finished {
                 outcome: Outcome::Failed(message),
@@ -456,6 +496,7 @@ impl Host {
         }
         match chosen.effect {
             Effect::Copy(text) => (None, Some(Command::Copy(text))),
+            Effect::Secret(text) => (None, Some(Command::Secret(text))),
             Effect::Open(uri) => (None, Some(Command::Open(uri))),
             Effect::Run | Effect::Push { .. } => {
                 let activation = ActivationId(self.next());
@@ -495,7 +536,11 @@ impl Host {
         if self.stack.len() < 2 {
             return None;
         }
+        let prefixed = self.top().prefixed;
         self.drop_top();
+        if prefixed {
+            self.search("");
+        }
         Some(())
     }
 
@@ -507,12 +552,14 @@ impl Host {
             .page
             .as_ref()
             .is_some_and(|page| page.filter == Filter::Host);
-        let mut incoming: Vec<(RowKey, RowSpec)> = Vec::new();
+        let start = level.page.is_none() && text.is_empty();
+        let typed = level.page.is_none() && !text.is_empty();
+        let mut chunks: Vec<(u32, Vec<(RowKey, RowSpec)>)> = Vec::new();
         let mut loading = Vec::new();
         for plugin in &self.plugins {
             let id = plugin.manifest.id;
             if let Some(status) = level.failed.get(id) {
-                incoming.push((key(id, &status.key), status.clone()));
+                chunks.push((0, vec![(key(id, &status.key), status.clone())]));
                 continue;
             }
             let held = bucket(&self.start_rows, &self.rows, id, level);
@@ -543,6 +590,8 @@ impl Host {
                     loading: true,
                 });
             }
+            let best = rows.first().map_or(0, |(score, _)| *score);
+            let mut chunk = Vec::new();
             for (_, row) in rows {
                 let mut row = row.clone();
                 let row_key = key(id, &row.key);
@@ -553,40 +602,97 @@ impl Host {
                     *on = *requested;
                     *busy = true;
                 }
-                incoming.push((row_key, row));
+                chunk.push((row_key, row));
             }
+            chunks.push((best, chunk));
+        }
+        if typed {
+            chunks.sort_by_key(|(best, _)| Reverse(*best));
+        }
+        let mut incoming: Vec<(RowKey, RowSpec)> =
+            chunks.into_iter().flat_map(|(_, chunk)| chunk).collect();
+        if start {
+            incoming.sort_by(|(_, row), (_, other)| {
+                grouped(row).cmp(&grouped(other)).then_with(|| {
+                    if row.group.is_none() {
+                        other.relevance.total_cmp(&row.relevance)
+                    } else {
+                        Ordering::Equal
+                    }
+                })
+            });
+            let mut suggested = 0;
+            incoming.retain(|(_, row)| {
+                suggested += usize::from(row.group.is_none());
+                row.group.is_some() || suggested <= SUGGESTIONS_MAX
+            });
+        } else if typed {
+            incoming.sort_by_key(|(_, row)| !answers(row));
         }
         let keys: Vec<RowKey> = incoming.iter().map(|(key, _)| key.clone()).collect();
-        let order = order::place(
+        let mut order = order::place(
             &level.displayed,
             &keys,
             level.selected.as_ref(),
             level.navigated,
         );
+        let mut specs: HashMap<RowKey, RowSpec> = incoming.into_iter().collect();
+        if start {
+            order.sort_by_key(|key| specs.get(key).map(grouped));
+        } else if typed {
+            let mut plugins: Vec<PluginId> = Vec::new();
+            for key in &order {
+                if !specs.get(key).is_some_and(answers) && !plugins.contains(&key.plugin) {
+                    plugins.push(key.plugin);
+                }
+            }
+            order.sort_by_key(|key| {
+                if specs.get(key).is_some_and(answers) {
+                    None
+                } else {
+                    plugins.iter().position(|plugin| *plugin == key.plugin)
+                }
+            });
+        }
         let selected = match (&level.selected, level.navigated) {
             (Some(selected), true) if order.contains(selected) => Some(selected.clone()),
             (Some(selected), true) => order::neighbor(&level.displayed, &order, selected),
             _ => order.first().cloned(),
         };
-        let mut specs: HashMap<RowKey, RowSpec> = incoming.into_iter().collect();
         let mut sections: Vec<SectionView> = Vec::new();
-        for row_key in &order {
+        let mut firsts = Vec::new();
+        let mut last = None;
+        for (at, row_key) in order.iter().enumerate() {
             let Some(row) = specs.remove(row_key) else {
                 continue;
             };
+            let header = if start {
+                Some(group_title(row.group))
+            } else if typed {
+                self.plugin(row_key.plugin)
+                    .filter(|_| !answers(&row))
+                    .map(|plugin| plugin.manifest.title.clone())
+            } else {
+                row.section.clone()
+            };
             match sections.last_mut() {
-                Some(section)
-                    if section.plugin == row_key.plugin && section.title == row.section =>
-                {
+                Some(section) if section.plugin == row_key.plugin && last == header => {
                     section.rows.push(row)
                 }
-                _ => sections.push(SectionView {
-                    plugin: row_key.plugin,
-                    title: row.section.clone(),
-                    rows: vec![row],
-                    loading: false,
-                }),
+                _ => {
+                    let continued = start && last == header;
+                    if !continued {
+                        firsts.push(at);
+                    }
+                    sections.push(SectionView {
+                        plugin: row_key.plugin,
+                        title: header.clone().filter(|_| !continued),
+                        rows: vec![row],
+                        loading: false,
+                    });
+                }
             }
+            last = header;
         }
         let empty = match (sections.is_empty() && loading.is_empty(), text.is_empty()) {
             (false, _) => Empty::None,
@@ -624,6 +730,7 @@ impl Host {
         };
         let level = &mut self.stack[top];
         level.displayed = order;
+        level.sections = firsts;
         level.selected = selected;
         view
     }
@@ -684,6 +791,11 @@ impl Host {
         (index == self.stack.len() - 1).then_some(())
     }
 
+    fn unprefixed<'a>(&self, plugin: PluginId, text: &'a str) -> Option<&'a str> {
+        let prefix = self.plugin(plugin)?.manifest.prefix?;
+        text.strip_prefix(prefix).map(str::trim_start)
+    }
+
     fn push(
         &mut self,
         from: PluginId,
@@ -698,12 +810,20 @@ impl Host {
             }
             return None;
         }
+        let remainder = (self.stack.len() == 1 && activation.0 <= self.stack[0].asked)
+            .then(|| self.unprefixed(from, &self.stack[0].text))
+            .flatten()
+            .map(str::to_owned);
         self.top_mut().activations.clear();
         let id = PageId(self.next());
         let scope = Scope::Page(id);
         let mut level = Level::new(scope, QueryId(self.next()));
         level.owner = Some(from);
         level.page = Some(admit_page(page));
+        if let Some(text) = remainder {
+            level.text = text;
+            level.prefixed = true;
+        }
         let mut bucket = Vec::new();
         merge(&mut bucket, rows, None, true);
         self.rows.insert((from, scope), bucket);
@@ -829,6 +949,23 @@ fn key(plugin: PluginId, key: &str) -> RowKey {
     RowKey {
         plugin,
         key: key.to_owned(),
+    }
+}
+
+fn grouped(row: &RowSpec) -> (bool, Option<Group>) {
+    (row.group.is_none(), row.group)
+}
+
+fn answers(row: &RowSpec) -> bool {
+    matches!(row.kind, Kind::Answer { .. })
+}
+
+fn group_title(group: Option<Group>) -> String {
+    match group {
+        Some(Group::Today) => gettext("Today"),
+        Some(Group::Recent) => gettext("Recent"),
+        Some(Group::Clocks) => gettext("World clock"),
+        None => gettext("Suggestions"),
     }
 }
 

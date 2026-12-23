@@ -1,4 +1,4 @@
-use chrono::{DateTime, TimeZone, Utc};
+use chrono::{DateTime, TimeDelta, TimeZone, Utc};
 use glimpse_dbus::weather::{
     Condition, CurrentWeather, GeoCoordinates, PlaceWeather, UnitSystem, WeatherStatus,
 };
@@ -69,6 +69,7 @@ fn weather_row_reads_the_here_place() {
         }
     );
     assert_eq!(row.title, "Partly cloudy · Berlin");
+    assert_eq!(row.relevance, 50.0);
     assert!(weather_row(&weather(false, vec![berlin])).is_none());
     let row = weather_row(&weather(true, vec![paris])).unwrap();
     assert_eq!(row.title, "Partly cloudy · Paris");
@@ -115,9 +116,9 @@ fn agenda_rows_keep_today_in_start_order() {
         },
         event("tomorrow", at(16, 9), at(16, 10)),
     ];
-    let today = NaiveDate::from_ymd_opt(2026, 6, 15).unwrap();
+    let now = at(15, 8).with_timezone(&Local);
 
-    let rows = agenda_rows(&events, today, "%H:%M");
+    let rows = agenda_rows(&events, now, "%H:%M");
 
     let accessories: Vec<_> = rows.iter().map(|row| row.accessory.as_deref()).collect();
     assert_eq!(accessories, [Some("All day"), Some("09:00–10:00")]);
@@ -126,4 +127,23 @@ fn agenda_rows_keep_today_in_start_order() {
         [ActionSpec::new("join", "Join meeting", Effect::Open(url))]
     );
     assert_eq!(span(&events[2], "%H:%M"), "All day");
+}
+
+#[test]
+fn agenda_rows_are_the_next_three_ongoing_or_later_today() {
+    let time = |hour, minute| at(15, hour) + TimeDelta::minutes(minute);
+    let events = [
+        event("ended", time(9, 0), time(9, 30)),
+        event("ongoing", time(10, 30), time(11, 30)),
+        event("two", time(14, 0), time(15, 0)),
+        event("three", time(15, 0), time(16, 0)),
+        event("four", time(16, 0), time(17, 0)),
+    ];
+
+    let rows = agenda_rows(&events, time(11, 0).with_timezone(&Local), "%H:%M");
+
+    let titles: Vec<&str> = rows.iter().map(|row| row.title.as_str()).collect();
+    assert_eq!(titles, ["ongoing", "two", "three"]);
+    assert!(rows.iter().all(|row| row.group == Some(Group::Today)));
+    assert!(agenda_rows(&events, time(18, 0).with_timezone(&Local), "%H:%M").is_empty());
 }

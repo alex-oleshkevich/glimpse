@@ -1,7 +1,7 @@
 use gettextrs::gettext;
 use glimpse_services::{Kdeconnect, KdeconnectAction, KdeconnectDeviceId, KdeconnectState};
 
-use super::{Lease, matching, strings};
+use super::{Lease, Started, matching, strings};
 use crate::host::{
     ActionSpec, ActivationId, Effect, Kind, Manifest, Outcome, Plugin, PluginId, Query, RowSpec,
     Sink,
@@ -11,11 +11,15 @@ pub const ID: PluginId = "phone";
 
 pub struct Phone {
     lease: Lease<Kdeconnect>,
+    started: Started,
 }
 
 impl Phone {
     pub fn new(lease: Lease<Kdeconnect>) -> Self {
-        Self { lease }
+        Self {
+            lease,
+            started: Started::default(),
+        }
     }
 }
 
@@ -24,6 +28,7 @@ fn entry(key: String, title: String, icon: &str, action: ActionSpec) -> RowSpec 
         icon: Some(icon.to_owned()),
         keywords: strings(&["phone", "find my phone", "KDE Connect"]),
         actions: vec![action],
+        relevance: 60.0,
         ..RowSpec::new(key, Kind::Menu, title)
     }
 }
@@ -52,6 +57,11 @@ pub fn rows(state: &KdeconnectState) -> Vec<RowSpec> {
     rows
 }
 
+pub fn start_rows(mut state: KdeconnectState) -> Vec<RowSpec> {
+    state.devices.retain(|device| device.reachable);
+    rows(&state)
+}
+
 pub fn target(key: &str) -> Option<(KdeconnectDeviceId, KdeconnectAction)> {
     let (verb, id) = key.split_once(':')?;
     let action = match verb {
@@ -75,8 +85,14 @@ impl Plugin for Phone {
     }
 
     async fn query(&self, query: Query, sink: Sink) {
-        if query.text.trim().is_empty() {
-            return sink.answer(&query, Vec::new());
+        if query.text.is_empty() {
+            let rows = self
+                .lease
+                .ready()
+                .await
+                .map(|endpoint| start_rows(endpoint.snapshot()))
+                .unwrap_or_default();
+            return self.started.answer(&query, &sink, rows);
         }
         let rows = self
             .lease
@@ -110,7 +126,10 @@ impl Plugin for Phone {
         sink.finish(activation, outcome);
     }
 
-    fn visibility(&self, shown: bool, _sink: Sink) {
+    fn visibility(&self, shown: bool, sink: Sink) {
+        if !shown {
+            self.started.hide(&sink);
+        }
         self.lease.shown(shown);
     }
 }

@@ -1,4 +1,4 @@
-use chrono::{Local, NaiveDate, TimeDelta};
+use chrono::{DateTime, Local, TimeDelta};
 use gettextrs::gettext;
 use glimpse_dbus::calendar::{CalendarEvent, CalendarProvider};
 use glimpse_dbus::weather::{
@@ -6,7 +6,9 @@ use glimpse_dbus::weather::{
 };
 
 use super::{hashed_key, matching, strings};
-use crate::host::{ActionSpec, Effect, Kind, Manifest, Plugin, PluginId, Query, RowSpec, Sink};
+use crate::host::{
+    ActionSpec, Effect, Group, Kind, Manifest, Plugin, PluginId, Query, RowSpec, Sink,
+};
 
 pub const ID: PluginId = "answers";
 
@@ -27,6 +29,7 @@ pub fn weather_row(state: &WeatherProviderState) -> Option<RowSpec> {
     }
     Some(RowSpec {
         keywords: strings(&["weather", "forecast", "temperature"]),
+        relevance: 50.0,
         ..RowSpec::new(
             "weather",
             Kind::Answer {
@@ -38,7 +41,8 @@ pub fn weather_row(state: &WeatherProviderState) -> Option<RowSpec> {
     })
 }
 
-pub fn agenda_rows(events: &[CalendarEvent], today: NaiveDate, clock: &str) -> Vec<RowSpec> {
+pub fn agenda_rows(events: &[CalendarEvent], now: DateTime<Local>, clock: &str) -> Vec<RowSpec> {
+    let today = now.date_naive();
     let mut todays: Vec<&CalendarEvent> = events
         .iter()
         .filter(|event| {
@@ -49,11 +53,13 @@ pub fn agenda_rows(events: &[CalendarEvent], today: NaiveDate, clock: &str) -> V
             };
             event.start.with_timezone(&Local).date_naive() <= today
                 && today <= last.with_timezone(&Local).date_naive()
+                && (event.end > now || event.start >= now)
         })
         .collect();
     todays.sort_by_key(|event| event.start);
     todays
         .into_iter()
+        .take(3)
         .map(|event| agenda_row(event, clock))
         .collect()
 }
@@ -76,6 +82,7 @@ fn agenda_row(event: &CalendarEvent, clock: &str) -> RowSpec {
     RowSpec {
         icon: Some("x-office-calendar-symbolic".to_owned()),
         accessory: Some(span(event, clock)),
+        group: Some(Group::Today),
         keywords: strings(&["today", "calendar", "agenda"]),
         actions: join.into_iter().chain(open).collect(),
         ..RowSpec::new(
@@ -110,10 +117,9 @@ impl Answers {
     fn rows(&self) -> Vec<RowSpec> {
         let weather = weather_row(&self.weather.handle().subscribe().borrow());
         let clock = glimpse_config::clock(glimpse_config::twelve_hour());
-        let today = Local::now().date_naive();
         let agenda = agenda_rows(
             &self.calendar.handle().subscribe().borrow().events,
-            today,
+            Local::now(),
             clock,
         );
         weather.into_iter().chain(agenda).collect()
@@ -133,7 +139,11 @@ impl Plugin for Answers {
     }
 
     async fn query(&self, query: Query, sink: Sink) {
-        sink.answer(&query, matching(&query.text, self.rows()));
+        let rows = self.rows();
+        if query.text.is_empty() {
+            return sink.answer(&query, rows);
+        }
+        sink.answer(&query, matching(&query.text, rows));
     }
 }
 

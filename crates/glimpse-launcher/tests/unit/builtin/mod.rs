@@ -1,9 +1,10 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use glimpse_services::{Ctx, Input, NoConfig};
+use tokio::sync::mpsc;
 
 use super::*;
-use crate::host::Kind;
+use crate::host::{ActivationId, Envelope, Event, Generation, Kind, QueryId};
 
 struct Silent;
 
@@ -105,4 +106,41 @@ fn a_file_uri_escapes_the_path() {
         file_uri(Path::new("/home/u/My Docs")),
         "file:///home/u/My%20Docs"
     );
+}
+
+#[test]
+fn hiding_removes_the_start_rows_once() {
+    let (events, mut published) = mpsc::unbounded_channel();
+    let sink = Sink::new("test", Generation(0), events);
+    let query = Query {
+        id: QueryId(0),
+        scope: Scope::Root,
+        text: String::new(),
+        activation: ActivationId(0),
+    };
+    let row = RowSpec {
+        relevance: 90.0,
+        ..RowSpec::new("a", Kind::Menu, "A")
+    };
+    let started = Started::default();
+
+    started.answer(&query, &sink, vec![row.clone()]);
+    let paused = RowSpec {
+        relevance: 40.0,
+        ..row
+    };
+    assert_eq!(started.kept(paused).relevance, 90.0);
+    started.hide(&sink);
+    started.hide(&sink);
+
+    let _answer = published.try_recv().expect("the answer");
+    let Ok(Envelope {
+        event: Event::Publish { scope, remove, .. },
+        ..
+    }) = published.try_recv()
+    else {
+        panic!("a removal");
+    };
+    assert_eq!((scope, remove), (Scope::Root, vec!["a".to_owned()]));
+    assert!(published.try_recv().is_err());
 }

@@ -457,13 +457,29 @@ async fn start_rows_land_while_hidden_and_show_without_a_query() {
     rig.answer(0, start, vec![menu("a"), menu("b")]);
     rig.host.shown(None);
     settle().await;
-    let queries = rig
-        .calls(0)
-        .iter()
-        .filter(|call| matches!(call, Call::Query(..)))
-        .count();
-    assert_eq!(queries, 1);
+    assert_eq!(rig.empty_queries(0), 2);
     assert_eq!(order(&rig.host.view()), ["a", "b"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_start_answer_from_an_earlier_show_is_dropped() {
+    let mut rig = Rig::new(&["one"]);
+    rig.host.shown(None);
+    let late = rig.envelope(
+        0,
+        Event::Publish {
+            scope: Scope::Root,
+            query: Some(START),
+            rows: vec![menu("released")],
+            remove: Vec::new(),
+            done: true,
+        },
+    );
+    rig.host.hidden();
+    rig.host.apply(late);
+    rig.host.shown(None);
+    assert!(order(&rig.host.view()).is_empty());
+    assert_eq!(rig.host.view().empty, Empty::None);
 }
 
 #[tokio::test(start_paused = true)]
@@ -473,28 +489,18 @@ async fn typing_and_hiding_keep_the_start_list() {
     let start = rig.last_query(0);
     rig.answer(0, start, vec![menu("a"), menu("b")]);
     rig.host.shown(None);
+    settle().await;
     rig.host.search("x");
     settle().await;
     let typed = rig.last_query(0);
     rig.answer(0, typed, vec![menu("x")]);
     rig.host.hidden();
+    settle().await;
+    assert_eq!(rig.empty_queries(0), 2);
     rig.host.shown(None);
     settle().await;
-    assert_eq!(rig.empty_queries(0), 1);
+    assert_eq!(rig.empty_queries(0), 3);
     assert_eq!(order(&rig.host.view()), ["a", "b"]);
-}
-
-#[tokio::test(start_paused = true)]
-async fn an_aborted_start_query_is_sent_again_on_hide_only_where_unanswered() {
-    let mut rig = Rig::new(&["one", "two"]);
-    rig.answer(0, START, Vec::new());
-    rig.host.shown(Some("fire"));
-    settle().await;
-    assert_eq!((rig.empty_queries(0), rig.empty_queries(1)), (0, 0));
-    rig.host.hidden();
-    settle().await;
-    assert_eq!((rig.empty_queries(0), rig.empty_queries(1)), (0, 1));
-    assert_eq!(rig.last_query(1), START);
 }
 
 #[tokio::test(start_paused = true)]
@@ -975,4 +981,236 @@ async fn pages_outcomes_and_row_lists_are_capped() {
     })
     .expect("admitted");
     assert_eq!((row.keywords.len(), row.actions.len()), (16, 8));
+}
+
+fn grouped_row(key: &str, group: Option<Group>, relevance: f32) -> RowSpec {
+    RowSpec {
+        group,
+        relevance,
+        ..menu(key)
+    }
+}
+
+fn headers(view: &View) -> Vec<Option<&str>> {
+    view.sections
+        .iter()
+        .map(|section| section.title.as_deref())
+        .collect()
+}
+
+fn selected(view: &View) -> &str {
+    &view.selected.as_ref().expect("selected").key
+}
+
+fn step(rig: &mut Rig, step: Step) -> View {
+    let _ = rig.host.navigate(step);
+    rig.host.view()
+}
+
+#[tokio::test(start_paused = true)]
+async fn start_groups_keep_their_order_and_head_their_first_section() {
+    let mut rig = Rig::new(&["one", "two"]);
+    rig.host.shown(None);
+    settle().await;
+    rig.answer(
+        0,
+        START,
+        vec![
+            grouped_row("s", None, 1.0),
+            grouped_row("c", Some(Group::Clocks), 0.0),
+            grouped_row("t", Some(Group::Today), 0.0),
+        ],
+    );
+    let view = rig
+        .answer(
+            1,
+            START,
+            vec![
+                grouped_row("r", Some(Group::Recent), 0.0),
+                grouped_row("t2", Some(Group::Today), 0.0),
+            ],
+        )
+        .expect("view");
+    assert_eq!(order(&view), ["t", "t2", "r", "c", "s"]);
+    assert_eq!(
+        headers(&view),
+        [
+            Some("Today"),
+            None,
+            Some("Recent"),
+            Some("World clock"),
+            Some("Suggestions"),
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn suggestions_are_the_eight_most_relevant_and_enter_reaches_their_plugin() {
+    let ids = ["a", "b", "c", "d", "e"];
+    let mut rig = Rig::new(&ids);
+    rig.host.shown(None);
+    settle().await;
+    for (plugin, id) in ids.iter().enumerate() {
+        let count: u8 = if plugin < 2 { 3 } else { 2 };
+        let rows = (0..count)
+            .map(|n| RowSpec {
+                actions: vec![ActionSpec::new("open", "Open", Effect::Run)],
+                ..grouped_row(&format!("{id}{n}"), None, f32::from(n))
+            })
+            .collect();
+        rig.answer(plugin, START, rows);
+    }
+    let view = rig.host.view();
+    assert_eq!(
+        order(&view),
+        ["a2", "b2", "a1", "b1", "c1", "d1", "e1", "a0"]
+    );
+    rig.host.select(key("b", "b2")).expect("shown");
+    rig.host.activate(None);
+    settle().await;
+    assert!(matches!(rig.calls(1).last(), Some(Call::Activate(_))));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_late_start_answer_joins_its_group_and_the_first_row_stays_selected() {
+    let mut rig = Rig::new(&["one", "two"]);
+    rig.host.shown(None);
+    settle().await;
+    rig.answer(1, START, vec![grouped_row("s", None, 0.0)]);
+    assert_eq!(selected(&rig.host.view()), "s");
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    let view = rig
+        .answer(0, START, vec![grouped_row("t", Some(Group::Today), 0.0)])
+        .expect("view");
+    assert_eq!(order(&view), ["t", "s"]);
+    assert_eq!(selected(&view), "t");
+}
+
+#[tokio::test(start_paused = true)]
+async fn typed_results_are_one_titled_section_per_plugin_by_best_score() {
+    let mut rig = Rig::new(&["one", "two", "three"]);
+    rig.host.shown(Some("fi"));
+    settle().await;
+    let query = rig.last_query(0);
+    rig.answer(0, query, vec![RowSpec::new("x", Kind::Menu, "a wifi")]);
+    let view = rig
+        .answer(
+            1,
+            query,
+            vec![grouped_row("files", Some(Group::Recent), 0.0), menu("fish")],
+        )
+        .expect("view");
+    assert_eq!(headers(&view), [Some("two"), Some("one")]);
+    rig.host.navigate(Step::Down);
+    let view = rig.answer(2, query, vec![menu("fig")]).expect("view");
+    assert_eq!(headers(&view), [Some("two"), Some("one"), Some("three")]);
+    let view = rig.answer(1, query, vec![menu("final")]).expect("view");
+    assert_eq!(headers(&view), [Some("two"), Some("one"), Some("three")]);
+    assert_eq!(order(&view), ["files", "fish", "final", "x", "fig"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_answer_row_is_first_headerless_selected_and_copies() {
+    let mut rig = Rig::new(&["apps", "calculator"]);
+    rig.host.shown(Some("2+2"));
+    settle().await;
+    let query = rig.last_query(0);
+    rig.answer(0, query, vec![menu("2+2 app")]);
+    let answer = RowSpec::new(
+        "answer",
+        Kind::Answer {
+            value: "4".into(),
+            copy: String::new(),
+        },
+        "2+2",
+    );
+    let view = rig.answer(1, query, vec![answer]).expect("view");
+    assert_eq!(headers(&view), [None, Some("apps")]);
+    assert_eq!(selected(&view), "answer");
+    assert_eq!(rig.host.activate(None).1, Some(Command::Copy("4".into())));
+}
+
+#[tokio::test(start_paused = true)]
+async fn group_steps_move_between_section_starts_and_stop_at_the_ends() {
+    let mut rig = Rig::new(&["one", "two"]);
+    rig.host.shown(Some("r"));
+    settle().await;
+    let query = rig.last_query(0);
+    rig.answer(0, query, vec![menu("r1"), menu("r2")]);
+    rig.answer(1, query, vec![menu("r3"), menu("r4")]);
+    assert_eq!(selected(&step(&mut rig, Step::PreviousGroup)), "r1");
+    assert_eq!(selected(&step(&mut rig, Step::NextGroup)), "r3");
+    assert_eq!(selected(&step(&mut rig, Step::NextGroup)), "r3");
+    assert_eq!(selected(&step(&mut rig, Step::PreviousGroup)), "r1");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_pushed_page_is_sectioned_by_its_rows() {
+    let mut rig = Rig::new(&["one"]);
+    rig.host.shown(None);
+    settle().await;
+    let opened = rig.host.stack[0].activations[0].0;
+    let sectioned = |key: &str, section: &str| RowSpec {
+        section: Some(section.into()),
+        ..menu(key)
+    };
+    let view = pushed(
+        &mut rig,
+        opened,
+        page(PageKind::List, "P"),
+        vec![
+            sectioned("a", "A"),
+            sectioned("b", "A"),
+            sectioned("c", "C"),
+        ],
+    );
+    assert_eq!(headers(&view), [Some("A"), Some("C")]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_prefixed_query_page_takes_the_rest_as_filter_and_pops_to_an_empty_root() {
+    let emoji = Probe {
+        prefix: Some(":"),
+        global: false,
+        ..probe("emoji", 50)
+    };
+    let mut rig = Rig::with(vec![emoji, probe("apps", 40)]);
+    rig.host.shown(None);
+    settle().await;
+    rig.answer(1, START, vec![menu("app")]);
+    rig.host.search(":fire");
+    settle().await;
+    let activation = rig.host.stack[0].activations[0].0;
+    let view = pushed(
+        &mut rig,
+        activation,
+        page(PageKind::Grid { columns: 8 }, "Emoji"),
+        vec![menu("fire"), menu("water")],
+    );
+    assert_eq!(view.text, "fire");
+    assert_eq!(order(&view), ["fire"]);
+    rig.host.search(":water");
+    let view = rig.host.view();
+    assert_eq!(view.text, "water");
+    assert_eq!(order(&view), ["water"]);
+    let view = rig.host.pop().map(|()| rig.host.view()).expect("popped");
+    assert_eq!(view.text, "");
+    assert_eq!(order(&view), ["app"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_unanswered_start_query_is_asked_again_once_the_root_is_empty() {
+    let mut rig = Rig::new(&["one"]);
+    settle().await;
+    rig.host.shown(Some("x"));
+    settle().await;
+    assert_eq!(rig.empty_queries(0), 1);
+    rig.host.search("");
+    settle().await;
+    assert_eq!(rig.empty_queries(0), 2);
+    rig.host.search("y");
+    settle().await;
+    rig.host.search("");
+    settle().await;
+    assert_eq!(rig.empty_queries(0), 3);
 }

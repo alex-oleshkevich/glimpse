@@ -156,6 +156,9 @@ fn saved_networks_in_range_are_toggles() {
     );
     assert!(on(&rows[0]));
     assert!(!on(&rows[1]));
+    let start = connected(rows.clone());
+    assert_eq!(start.len(), 1);
+    assert_eq!(start[0].relevance, 60.0);
     assert_eq!(rows[2].title, "Wi-Fi network");
 }
 

@@ -7,6 +7,7 @@ use nucleo_matcher::{Config, Matcher, Utf32Str};
 use super::row::RowSpec;
 
 const KEYWORD_PENALTY: u32 = 2;
+const EXACT_BONUS: u32 = 2;
 
 pub struct Ranker {
     matcher: Matcher,
@@ -34,18 +35,20 @@ impl Ranker {
 
     pub fn score(&mut self, query: &str, row: &RowSpec) -> Option<u32> {
         let pattern = Pattern::parse(query, CaseMatching::Smart, Normalization::Smart);
-        let title = self.text(&pattern, &row.title);
+        let title = self.text(&pattern, query, &row.title);
         let keywords = row
             .keywords
             .iter()
-            .filter_map(|keyword| self.text(&pattern, keyword))
+            .filter_map(|keyword| self.text(&pattern, query, keyword))
             .max()
             .map(|score| score / KEYWORD_PENALTY);
         title.max(keywords)
     }
 
-    fn text(&mut self, pattern: &Pattern, text: &str) -> Option<u32> {
-        pattern.score(Utf32Str::new(text, &mut self.buffer), &mut self.matcher)
+    fn text(&mut self, pattern: &Pattern, query: &str, text: &str) -> Option<u32> {
+        let score = pattern.score(Utf32Str::new(text, &mut self.buffer), &mut self.matcher)?;
+        let exact = text.eq_ignore_ascii_case(query.trim());
+        Some(if exact { score * EXACT_BONUS } else { score })
     }
 }
 
