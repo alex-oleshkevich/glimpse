@@ -72,7 +72,8 @@ impl Page {
     pub fn ready(self) -> bool {
         matches!(
             self,
-            Self::Appearance
+            Self::Sound
+                | Self::Appearance
                 | Self::Wallpaper
                 | Self::Lock
                 | Self::Notifications
@@ -285,7 +286,7 @@ pub fn load(
         Page::Network => launch::<network::Network>((), sender),
         Page::Bluetooth => launch::<bluetooth::Bluetooth>(sample.adapters, sender),
         Page::Displays => launch::<displays::Displays>((), sender),
-        Page::Sound => launch::<sound::Sound>((), sender),
+        Page::Sound => launch_bound::<sound::Sound>(store, sender),
         Page::Power => launch_kept::<power::Power>((), sender),
         Page::Color => launch::<color::Color>(sample.compositor, sender),
         Page::Appearance => launch_bound::<appearance::Appearance>(store, sender),
@@ -323,6 +324,71 @@ fn reveal(combo: &adw::ComboRow, target: &impl IsA<gtk4::Widget>, shown: fn(u32)
 fn pick_from(row: &adw::ComboRow, names: &[&str]) {
     row.set_model(Some(&choices(names)));
     row.set_visible(names.len() > 1);
+}
+
+fn offer(row: &adw::ComboRow, names: &[String], selected: Option<usize>) {
+    let same = row
+        .model()
+        .and_downcast::<gtk4::StringList>()
+        .is_some_and(|held| {
+            held.n_items() as usize == names.len()
+                && (0..).zip(names).all(|(at, name)| {
+                    held.string(at)
+                        .is_some_and(|text| text.as_str() == name.as_str())
+                })
+        });
+    if !same {
+        if row.list_factory().is_none() {
+            row.set_list_factory(Some(&whole_names(row)));
+        }
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        row.set_model(Some(&choices(&names)));
+    }
+    row.set_selected(selected.map_or(gtk4::INVALID_LIST_POSITION, |at| at as u32));
+}
+
+fn whole_names(row: &adw::ComboRow) -> gtk4::SignalListItemFactory {
+    let factory = gtk4::SignalListItemFactory::new();
+    let row = row.downgrade();
+    factory.connect_setup(move |_, item| {
+        if let Some(item) = item.downcast_ref::<gtk4::ListItem>()
+            && let Some(row) = row.upgrade()
+        {
+            let label = gtk4::Label::builder()
+                .xalign(0.0)
+                .wrap(true)
+                .max_width_chars(40)
+                .build();
+            let mark = gtk4::Image::from_icon_name("object-select-symbolic");
+            gtk4::ClosureExpression::with_callback(
+                [
+                    row.property_expression_weak("selected-item"),
+                    item.property_expression_weak("item"),
+                ],
+                |values| {
+                    let object = |at: usize| values[at].get::<Option<gtk4::glib::Object>>().ok();
+                    object(1) == object(2)
+                },
+            )
+            .bind(&mark, "visible", gtk4::Widget::NONE);
+            let line = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
+            line.append(&label);
+            line.append(&mark);
+            item.set_child(Some(&line));
+        }
+    });
+    factory.connect_bind(|_, item| {
+        if let Some(item) = item.downcast_ref::<gtk4::ListItem>()
+            && let Some(name) = item.item().and_downcast::<gtk4::StringObject>()
+            && let Some(label) = item
+                .child()
+                .and_then(|line| line.first_child())
+                .and_downcast::<gtk4::Label>()
+        {
+            label.set_label(&name.string());
+        }
+    });
+    factory
 }
 
 fn choices(names: &[&str]) -> gtk4::StringList {

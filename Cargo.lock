@@ -1698,6 +1698,7 @@ dependencies = [
  "glib-build-tools",
  "glimpse-config",
  "glimpse-dbus",
+ "glimpse-services",
  "glimpse-utils",
  "gtk4",
  "libadwaita",

@@ -497,7 +497,18 @@ fn live(user: &str, system: &str) -> Live {
         std::fs::create_dir_all(root).expect("creates");
         std::fs::write(root.join("config.toml"), text).expect("writes");
     }
-    unsafe { std::env::set_var("XDG_CONFIG_HOME", dir.path().join("home")) };
+    let nothing = dir.path().join("nothing");
+    let nowhere = format!("unix:path={}", nothing.display());
+    for (name, value) in [
+        ("XDG_CONFIG_HOME", dir.path().join("home").as_os_str()),
+        ("XDG_CONFIG_DIRS", nothing.as_os_str()),
+        ("PULSE_SERVER", nothing.as_os_str()),
+        ("DBUS_SESSION_BUS_ADDRESS", nowhere.as_ref()),
+        ("DBUS_SYSTEM_BUS_ADDRESS", nowhere.as_ref()),
+        ("GSETTINGS_BACKEND", "memory".as_ref()),
+    ] {
+        unsafe { std::env::set_var(name, value) };
+    }
     glimpse_config::init(Some(own.clone()));
     let harness = Harness::start(Sample {
         on: false,
@@ -730,6 +741,7 @@ fn refusing_to_give_a_location_turns_the_switch_back_on() {
 fn only_finished_pages_are_listed_and_searched() {
     let live = live(CONFIG, "");
     let ready = [
+        Page::Sound,
         Page::Appearance,
         Page::Wallpaper,
         Page::Lock,
@@ -924,4 +936,29 @@ fn a_single_change_is_saved_without_waiting() {
     blur.set_active(!blur.is_active());
     wait(200);
     assert!(live.text().contains(&line), "{}", live.text());
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_page_without_config_has_nothing_to_reset_even_when_the_file_is_broken() {
+    let live = live("[appearance\n", "");
+    live.harness.send(Input::Open(Page::Sound, None));
+    assert!(
+        live.harness
+            .find(|_: &adw::Banner| true)
+            .is_some_and(|banner| { banner.title() == "Sound is not available" })
+    );
+    live.harness.send(Input::Reset);
+    let mut texts = Vec::new();
+    descend(live.harness.app.widget().upcast_ref(), &mut |widget| {
+        if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+            texts.push(label.text().to_string());
+        }
+        true
+    });
+    assert!(
+        texts
+            .iter()
+            .any(|text| text.starts_with("Nothing to reset"))
+    );
 }

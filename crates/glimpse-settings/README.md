@@ -1,6 +1,6 @@
 # glimpse-settings
 
-The settings app. Pages in `Page::ready` edit the user's `config.toml`; the others run on sample data
+The settings app. Pages in `Page::ready` change the real system; the others run on sample data
 and show only with `--sample`, which saves nothing.
 
 - **`Store` is the only path to the file.** An edit is checked against the merged config first, so a value
@@ -22,9 +22,15 @@ and show only with `--sample`, which saves nothing.
   display, panel or tab. A page that owns lists implements `Kept`, which resets them as data.
 - **A choice of one is hidden.** `pick_from` fills a device picker and shows it only with two or more.
 - **A row that belongs to a list is an `Item`** shown through `List`. Fixed rows stay in the blueprint.
-- **A value the user drags is never bound with `#[watch]`.** It is set from code while `quiet` is on,
-  or the widget and the model chase each other.
-- **Tests that build the window never touch a session bus.**
+- **Building a page touches nothing.** Search and Changed Settings build every page, so services, buses and the
+  microphone start when a page is first mapped. The input level runs only while Sound is mapped.
+- **A page backed by a service is loaded with `launch_bound`**, even with no key bound. Otherwise Reset would send
+  the old widget values to the system.
+- **A slider sends through `Latest`**: one command in flight, then the newest value. The service replies before it
+  publishes, so the sent value stays on screen until the new state arrives.
+- **A value set from code never sends**: the row blocks the signal, or `quiet` is on.
+- **Tests that build the window never touch a bus, the sound server or the user's files.** `live()` points them all
+  elsewhere.
 
 A second launch hands its arguments to the running window through a plain `gio::Application`: relm4's
 `run` never returns in a process that is not the primary one. `--sample` and `--config-dir` always open

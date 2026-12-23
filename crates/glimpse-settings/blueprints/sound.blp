@@ -5,9 +5,20 @@ Adw.ToolbarView root {
   [top]
   Adw.HeaderBar {}
 
-  content: Adw.PreferencesPage {
+  [top]
+  Adw.Banner unavailable {
+    title: _("Sound is not available");
+  }
+
+  content: Adw.PreferencesPage content {
     Adw.PreferencesGroup {
       title: _("Output");
+
+      Adw.ActionRow no_output {
+        title: _("No Output Device");
+        sensitive: false;
+        visible: false;
+      }
 
       Adw.ComboRow output {
         title: _("Output Device");
@@ -21,14 +32,11 @@ Adw.ToolbarView root {
         title: _("Configuration");
 
         model: Gtk.StringList {
-          strings [
-            _("Analog Stereo"),
-            _("Digital Stereo (HDMI)"),
-          ]
+          strings []
         };
       }
 
-      Adw.ActionRow {
+      Adw.ActionRow volume_row {
         title: _("Volume");
 
         [prefix]
@@ -50,7 +58,7 @@ Adw.ToolbarView root {
 
           adjustment: Gtk.Adjustment {
             lower: 0;
-            upper: 150;
+            upper: 100;
             value: 62;
             step-increment: 1;
             page-increment: 10;
@@ -66,7 +74,7 @@ Adw.ToolbarView root {
         }
       }
 
-      Adw.ActionRow {
+      Adw.ActionRow balance_row {
         title: _("Balance");
 
         Gtk.Scale balance {
@@ -103,6 +111,12 @@ Adw.ToolbarView root {
     Adw.PreferencesGroup {
       title: _("Input");
 
+      Adw.ActionRow no_input {
+        title: _("No Input Device");
+        sensitive: false;
+        visible: false;
+      }
+
       Adw.ComboRow input {
         title: _("Input Device");
 
@@ -111,12 +125,12 @@ Adw.ToolbarView root {
         };
       }
 
-      Adw.ActionRow {
+      Adw.ActionRow gain_row {
         title: _("Volume");
 
         [prefix]
         Gtk.ToggleButton input_mute {
-          icon-name: "audio-volume-high-symbolic";
+          icon-name: "audio-input-microphone-symbolic";
           tooltip-text: _("Mute");
           valign: center;
 
@@ -145,14 +159,13 @@ Adw.ToolbarView root {
         }
       }
 
-      Adw.ActionRow {
+      Adw.ActionRow level_row {
         title: _("Input Level");
 
         Gtk.LevelBar level {
           width-request: 220;
           hexpand: true;
           valign: center;
-          value: 0.3;
         }
       }
     }
@@ -181,23 +194,6 @@ Adw.ToolbarView root {
       Adw.SwitchRow boost {
         title: _("Allow Volume Above 100 %");
         subtitle: _("Can distort the sound");
-        active: true;
-      }
-
-      Adw.ComboRow {
-        title: _("Alert Sound");
-
-        model: Gtk.StringList {
-          strings [
-            _("None"),
-            _("Click"),
-            _("String"),
-            _("Swing"),
-            _("Hum"),
-          ]
-        };
-
-        selected: 1;
       }
     }
   };

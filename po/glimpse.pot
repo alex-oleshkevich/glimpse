@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-23 17:50+0100\n"
+"POT-Creation-Date: 2026-12-23 17:51+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -662,14 +662,14 @@ msgid "That was not a valid value."
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/audio/indicator.rs:367
-#: crates/glimpse-settings/blueprints/sound.blp:10
+#: crates/glimpse-settings/blueprints/sound.blp:15
 #: crates/glimpse-widgets/blueprints/audio_popover.blp:24
 #: crates/glimpse-widgets/blueprints/shot_capture_page.blp:123
 msgid "Output"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/audio/indicator.rs:368
-#: crates/glimpse-settings/blueprints/sound.blp:104
+#: crates/glimpse-settings/blueprints/sound.blp:112
 #: crates/glimpse-widgets/blueprints/audio_popover.blp:54
 msgid "Input"
 msgstr ""
@@ -1373,7 +1373,6 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/network/indicator.rs:39
 #: crates/glimpse-settings/blueprints/keyboard.blp:134
-#: crates/glimpse-settings/blueprints/sound.blp:192
 #: crates/glimpse-settings/blueprints/wallpaper.blp:138
 #: crates/glimpse-settings/blueprints/wifi_hidden.blp:40
 #: crates/glimpse-settings/src/pages/wifi.rs:241
@@ -3663,7 +3662,7 @@ msgid "Tunnels and bridges glimpse leaves alone"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/network.blp:79
-#: crates/glimpse-settings/blueprints/sound.blp:21
+#: crates/glimpse-settings/blueprints/sound.blp:32
 msgid "Configuration"
 msgstr ""
 
@@ -4511,27 +4510,27 @@ msgstr ""
 msgid "Change these in config.kdl"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/sound.blp:13
+#: crates/glimpse-settings/blueprints/sound.blp:10
+msgid "Sound is not available"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/sound.blp:18
+msgid "No Output Device"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/sound.blp:24
 msgid "Output Device"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/sound.blp:25
-msgid "Analog Stereo"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/sound.blp:26
-msgid "Digital Stereo (HDMI)"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/sound.blp:32
-#: crates/glimpse-settings/blueprints/sound.blp:64
-#: crates/glimpse-settings/blueprints/sound.blp:115
-#: crates/glimpse-settings/blueprints/sound.blp:143
+#: crates/glimpse-settings/blueprints/sound.blp:40
+#: crates/glimpse-settings/blueprints/sound.blp:72
+#: crates/glimpse-settings/blueprints/sound.blp:129
+#: crates/glimpse-settings/blueprints/sound.blp:157
 msgid "Volume"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/sound.blp:37
-#: crates/glimpse-settings/blueprints/sound.blp:120
+#: crates/glimpse-settings/blueprints/sound.blp:45
+#: crates/glimpse-settings/blueprints/sound.blp:134
 #: crates/glimpse-settings/src/item.rs:209
 #: crates/glimpse-widgets/blueprints/audio_popover.blp:35
 #: crates/glimpse-widgets/blueprints/audio_popover.blp:65
@@ -4541,57 +4540,41 @@ msgstr ""
 msgid "Mute"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/sound.blp:70
-#: crates/glimpse-settings/blueprints/sound.blp:92
+#: crates/glimpse-settings/blueprints/sound.blp:78
+#: crates/glimpse-settings/blueprints/sound.blp:100
 msgid "Balance"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/sound.blp:98
+#: crates/glimpse-settings/blueprints/sound.blp:106
 msgid "Test Speakers…"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/sound.blp:107
+#: crates/glimpse-settings/blueprints/sound.blp:115
+msgid "No Input Device"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/sound.blp:121
 msgid "Input Device"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/sound.blp:149
+#: crates/glimpse-settings/blueprints/sound.blp:163
 msgid "Input Level"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/sound.blp:162
-#: crates/glimpse-settings/blueprints/sound.blp:207
+#: crates/glimpse-settings/blueprints/sound.blp:175
+#: crates/glimpse-settings/blueprints/sound.blp:203
 msgid "App Volumes"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/sound.blp:182
+#: crates/glimpse-settings/blueprints/sound.blp:195
 msgid "Allow Volume Above 100 %"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/sound.blp:183
+#: crates/glimpse-settings/blueprints/sound.blp:196
 msgid "Can distort the sound"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/sound.blp:188
-msgid "Alert Sound"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/sound.blp:193
-msgid "Click"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/sound.blp:194
-msgid "String"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/sound.blp:195
-msgid "Swing"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/sound.blp:196
-msgid "Hum"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/sound.blp:216
+#: crates/glimpse-settings/blueprints/sound.blp:212
 msgid "Apps appear here while they play sound"
 msgstr ""
 
@@ -4645,7 +4628,7 @@ msgid "Use a Different Wallpaper Here"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/wallpaper.blp:59
-#: crates/glimpse-settings/src/pages/mod.rs:412
+#: crates/glimpse-settings/src/pages/mod.rs:478
 msgid "Pictures"
 msgstr ""
 
@@ -4803,7 +4786,7 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/window.blp:62
 #: crates/glimpse-settings/src/pages/datetime.rs:267
-#: crates/glimpse-settings/src/pages/mod.rs:517
+#: crates/glimpse-settings/src/pages/mod.rs:583
 msgid "No Results"
 msgstr ""
 
@@ -5200,16 +5183,16 @@ msgstr ""
 msgid "The screen could not be locked"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:224
+#: crates/glimpse-settings/src/pages/mod.rs:225
 msgid "Your configuration has an error"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:225
+#: crates/glimpse-settings/src/pages/mod.rs:226
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:10
 msgid "Open File"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:228
+#: crates/glimpse-settings/src/pages/mod.rs:229
 msgid "Your configuration is read-only"
 msgstr ""
 
@@ -5553,12 +5536,50 @@ msgstr ""
 msgid "Press the keys. Esc cancels, Backspace clears"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/sound.rs:236
+#: crates/glimpse-settings/src/pages/sound.rs:150
+#: crates/glimpse-settings/src/pages/sound.rs:152
+msgid "Analog Stereo"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/sound.rs:153
+msgid "Digital Stereo (HDMI)"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/sound.rs:424
+msgid "The output device was not changed"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/sound.rs:425
+msgid "The input device was not changed"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/sound.rs:450
+msgid "The configuration was not changed"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/sound.rs:465
+#: crates/glimpse-settings/src/pages/sound.rs:476
+msgid "The sound was not muted or unmuted"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/sound.rs:562
+msgid "The balance was not changed"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/sound.rs:563
+msgid "The volume was not changed"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/sound.rs:730
 msgid "Playing on the left speaker"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/sound.rs:237
+#: crates/glimpse-settings/src/pages/sound.rs:735
 msgid "Playing on the right speaker"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/sound.rs:757
+msgid "The test sound was not played"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/wallpaper.rs:287

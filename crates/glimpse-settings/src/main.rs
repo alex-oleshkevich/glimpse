@@ -6,6 +6,7 @@ mod cli;
 mod errors;
 mod ip;
 mod item;
+mod live;
 mod pages;
 mod search;
 mod store;
