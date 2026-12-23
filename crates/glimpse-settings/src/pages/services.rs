@@ -418,15 +418,19 @@ impl Services {
             ui.latitude.set_text(&latitude.to_string());
             ui.longitude.set_text(&longitude.to_string());
         }
-        let (latitude, longitude) = (ui.latitude.clone(), ui.longitude.clone());
+        let (latitude, longitude) = (ui.latitude.downgrade(), ui.longitude.downgrade());
         let read = move || {
-            let latitude = degrees(&latitude.text(), 90.0)?;
-            Some((latitude, degrees(&longitude.text(), 180.0)?))
+            let latitude = degrees(&latitude.upgrade()?.text(), 90.0)?;
+            Some((latitude, degrees(&longitude.upgrade()?.text(), 180.0)?))
         };
         ui.accept.set_sensitive(read().is_some());
         for entry in [&ui.latitude, &ui.longitude] {
-            let (accept, read) = (ui.accept.clone(), read.clone());
-            entry.connect_changed(move |_| accept.set_sensitive(read().is_some()));
+            let (accept, read) = (ui.accept.downgrade(), read.clone());
+            entry.connect_changed(move |_| {
+                if let Some(accept) = accept.upgrade() {
+                    accept.set_sensitive(read().is_some());
+                }
+            });
         }
         let store = Rc::downgrade(&self.store);
         ui.connect_closed(move |_| {

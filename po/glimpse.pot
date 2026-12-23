@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-23 13:32+0100\n"
+"POT-Creation-Date: 2026-12-23 17:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -278,7 +278,7 @@ msgstr ""
 
 #: crates/glimpse-agents/src/session.rs:56
 #: crates/glimpse-panel/src/applets/exec/mod.rs:391
-#: crates/glimpse-settings/src/pages/services.rs:499
+#: crates/glimpse-settings/src/pages/services.rs:503
 #: crates/glimpse-widgets/blueprints/session_popover.blp:38
 #: crates/glimpse-widgets/blueprints/session_sheet.blp:161
 msgid "Restart"
@@ -688,7 +688,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: crates/glimpse-panel/src/applets/audio/render.rs:82
-#: crates/glimpse-panel/src/applets/audio/render/tests.rs:91
+#: crates/glimpse-panel/src/applets/audio/render/tests.rs:95
 #: crates/glimpse-widgets/src/widget_demo_popover/imp.rs:61
 msgid "Muted"
 msgstr ""
@@ -700,7 +700,7 @@ msgid "{percent}%"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/audio/render.rs:150
-#: crates/glimpse-panel/src/applets/audio/render/tests.rs:206
+#: crates/glimpse-panel/src/applets/audio/render/tests.rs:210
 msgid "Unknown application"
 msgstr ""
 
@@ -2904,7 +2904,7 @@ msgstr ""
 #: crates/glimpse-settings/blueprints/wifi.blp:244
 #: crates/glimpse-settings/src/pages/displays.rs:580
 #: crates/glimpse-settings/src/pages/network.rs:248
-#: crates/glimpse-settings/src/pages/services.rs:471
+#: crates/glimpse-settings/src/pages/services.rs:475
 #: crates/glimpse-settings/src/pages/wallpaper.rs:446
 #: crates/glimpse-widgets/src/display_list/mod.rs:157
 msgid "Off"
@@ -4161,7 +4161,7 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/privacy.blp:25
 #: crates/glimpse-settings/src/pages/displays.rs:579
-#: crates/glimpse-settings/src/pages/services.rs:471
+#: crates/glimpse-settings/src/pages/services.rs:475
 #: crates/glimpse-settings/src/pages/wallpaper.rs:446
 msgid "On"
 msgstr ""
@@ -5477,27 +5477,27 @@ msgstr ""
 msgid "Calendar Updates"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/services.rs:475
+#: crates/glimpse-settings/src/pages/services.rs:479
 msgid "Your screenshots folder"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/services.rs:484
+#: crates/glimpse-settings/src/pages/services.rs:488
 msgid "Stopped unexpectedly"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/services.rs:493
+#: crates/glimpse-settings/src/pages/services.rs:497
 msgid "Running"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/services.rs:494
+#: crates/glimpse-settings/src/pages/services.rs:498
 msgid "Not Running"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/services.rs:504
+#: crates/glimpse-settings/src/pages/services.rs:508
 msgid "No services found"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/services.rs:518
+#: crates/glimpse-settings/src/pages/services.rs:522
 msgid "No calendars"
 msgstr ""
 
