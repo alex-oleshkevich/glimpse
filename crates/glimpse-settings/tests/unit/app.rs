@@ -86,6 +86,20 @@ impl Harness {
         self.find(|button: &gtk::Button| button.label().is_some_and(|text| text == label))
             .unwrap_or_else(|| panic!("no button {label}"))
     }
+
+    fn undo(&self) {
+        let mut undo = None;
+        descend(self.app.widget().upcast_ref(), &mut |widget| {
+            if let Some(button) = widget.downcast_ref::<gtk::Button>()
+                && button.label().is_some_and(|label| label == "Undo")
+            {
+                undo = Some(button.clone());
+            }
+            true
+        });
+        undo.expect("a way back").emit_clicked();
+        wait(250);
+    }
 }
 
 #[test]
@@ -164,17 +178,7 @@ fn reset_restores_a_page_and_undo_brings_the_change_back() {
     row.set_active(true);
     harness.send(Input::Reset);
     assert!(!row.is_active());
-    let mut undo = None;
-    descend(harness.app.widget().upcast_ref(), &mut |widget| {
-        if let Some(button) = widget.downcast_ref::<gtk::Button>()
-            && button.label().is_some_and(|label| label == "Undo")
-        {
-            undo = Some(button.clone());
-        }
-        true
-    });
-    undo.expect("a way back").emit_clicked();
-    wait(250);
+    harness.undo();
     assert!(row.is_active());
 }
 
@@ -1212,4 +1216,38 @@ fn a_shortcut_is_added_replaced_removed_and_brought_back() {
     wait(400);
     let dialog = harness.dialog().expect("a dialog");
     assert_eq!(dialog.title(), "Take a Screenshot");
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn fonts_and_the_pointer_are_changed_reset_and_brought_back() {
+    use gtk::pango::FontDescription;
+    let harness = Harness::new();
+    harness.send(Input::Open(Page::Appearance, None));
+    let compositor = harness.app.model().compositor.clone();
+    let pointer = || compositor.value("pointer.size");
+    let before = pointer();
+    let size: adw::ComboRow = harness.row("Pointer Size");
+    let text: adw::ComboRow = harness.row("Text Size");
+    let font: gtk::FontDialogButton = harness.find(|_| true).expect("a font button");
+    let shown = |row: &adw::ComboRow| {
+        let item = row.selected_item().and_downcast::<gtk::StringObject>();
+        item.expect("a choice").string()
+    };
+    let first = font.font_desc();
+    assert_eq!(shown(&text), "Default");
+
+    size.set_selected(2);
+    text.set_selected(3);
+    font.set_font_desc(&FontDescription::from_string("Serif 13"));
+    wait(250);
+    let large = Some(glimpse_compositors::model::Setting::Number(48.0));
+    assert_eq!((shown(&size).as_str(), pointer()), ("Large", large.clone()));
+
+    harness.send(Input::Reset);
+    assert_eq!((shown(&text).as_str(), pointer()), ("Default", before));
+    assert_eq!(font.font_desc(), first);
+    harness.undo();
+    assert_eq!((shown(&text).as_str(), pointer()), ("Larger", large));
+    assert_eq!(font.font_desc().expect("a font").to_str(), "Serif 13");
 }

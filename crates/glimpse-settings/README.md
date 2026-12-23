@@ -15,6 +15,9 @@ and show only with `--sample`, which saves nothing.
   shows the translation from `xkeyboard-config`.
 - **A captured shortcut is the key's first symbol without modifiers, Latin if any layout has one**, because niri compares
   that one. Media keys get back the `XF86` prefix that GDK leaves out.
+- **Fonts, icons and the pointer are GSettings keys (`themes.rs`)**, on an in-memory backend in sample mode. The pointer
+  is also saved for niri, which has its own; the row shows niri's.
+- **The app always uses the Adwaita icons**, because other themes lack some of the names it needs.
 - **`[geolocation]` is written and reset as one table**; part of it is an invalid file.
 - **Every number row stays inside the range the schema accepts.**
 - **A page is one blueprint and one relm4 component.** `ui!` loads the blueprint as a relm4 widget

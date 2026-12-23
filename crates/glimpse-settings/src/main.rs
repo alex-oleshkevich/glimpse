@@ -14,6 +14,7 @@ mod pages;
 mod rows;
 mod search;
 mod store;
+mod themes;
 mod ui;
 mod units;
 mod xkb;
@@ -69,7 +70,12 @@ fn run(cli: Cli) -> Result<()> {
         .application_id(id)
         .flags(flags)
         .build();
-    app.connect_startup(|_| ui::load_styles());
+    app.connect_startup(|_| {
+        ui::load_styles();
+        if let Some(settings) = gtk4::Settings::default() {
+            settings.set_gtk_icon_theme_name(Some("Adwaita"));
+        }
+    });
     app.connect_command_line(|app, line| {
         if let Ok(cli) = Cli::try_parse_from(line.arguments())
             && let Some(page) = cli.page

@@ -170,6 +170,62 @@ Adw.ToolbarView root {
         }
       }
     }
+
+    Adw.PreferencesGroup fonts {
+      title: _("Fonts");
+
+      Adw.ActionRow interface_row {
+        title: _("Interface Font");
+        activatable-widget: interface;
+
+        Gtk.FontDialogButton interface {
+          valign: center;
+          dialog: Gtk.FontDialog {};
+        }
+      }
+
+      Adw.ActionRow document_row {
+        title: _("Document Font");
+        activatable-widget: document;
+
+        Gtk.FontDialogButton document {
+          valign: center;
+          dialog: Gtk.FontDialog {};
+        }
+      }
+
+      Adw.ActionRow monospace_row {
+        title: _("Monospace Font");
+        activatable-widget: monospace;
+
+        Gtk.FontDialogButton monospace {
+          valign: center;
+          dialog: Gtk.FontDialog {};
+        }
+      }
+
+      Adw.ComboRow text_size {
+        title: _("Text Size");
+      }
+    }
+
+    Adw.PreferencesGroup icons {
+      title: _("Icons and Pointer");
+
+      Adw.ComboRow icon_theme {
+        title: _("Icon Theme");
+        use-markup: false;
+      }
+
+      Adw.ComboRow pointer_theme {
+        title: _("Pointer Theme");
+        use-markup: false;
+      }
+
+      Adw.ComboRow pointer_size {
+        title: _("Pointer Size");
+      }
+    }
   };
 }
 
