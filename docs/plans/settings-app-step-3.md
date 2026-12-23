@@ -110,9 +110,9 @@ pub fn show(numbers: &[(String, usize)]);
 | `[night-light] start-time`, `end-time` | `HH:MM` | none |
 | `[night-light] transition-minutes` | minutes | 15 |
 
-**New dependency, approved:** `kdl` 6.7.1 (Apache-2.0, Rust 1.95, our floor) with the `v1` feature, only in
-`glimpse-compositor-niri`. It adds `kdl`, `miette` and `miette-derive` to `Cargo.lock`. Measured on this machine's
-`config.kdl`: it reads the file, prints it back byte for byte, and niri parses what it writes.
+**New dependency:** `kdl` 4.7.1 (Apache-2.0) without default features, only in `glimpse-compositor-niri`. It adds six
+packages to `Cargo.lock`: `kdl`, `miette`, `miette-derive`, `thiserror` 1, `thiserror-impl` 1 and `unicode-width` 0.1.
+The approved plan named 6.7.1; see Deviations 1.
 
 ## Changed
 
@@ -330,4 +330,21 @@ On your desk, with the laptop and the Dell:
 
 ## Deviations
 
-(none yet)
+1. **`kdl` 4.7.1 instead of 6.7.1 with `v1`.** The plan said 6.7.1 adds three packages; it adds nine, because its `v1`
+   feature carries 4.7.1 inside. 4.7.1 alone reads and writes the format niri uses, so trap 21 cannot happen.
+2. **The trait has two more methods**, `outputs_undo` and `display_changes`: the undo has to be on disk before anything
+   changes, and only a separate signal reports a display that is off. The provider, not the backend, waits for the result
+   and restores after a failure.
+3. **The new methods answer `Unsupported` by default**, so Hyprland's provider changed by one line. `Output` has a
+   default, which the literals elsewhere use for the new fields.
+4. **New files:** `glimpse-compositors/src/{outputs,provider/layouts}.rs`, `glimpse-settings/src/pages/displays/`
+   (the display model, Night Light, sample data). New suites are under `tests/unit/`.
+5. **Two equal monitors need no check of ours** (AC 19), see 11.
+6. **Rotation and variable refresh rate are not compared after Apply.** niri does not report them in every state.
+7. **The undo is also sent for a display that is gone.** niri keeps the unconfirmed mode for its return otherwise.
+8. **`docs` site:** the compositor provider page lists the new methods, because other providers are written from it.
+9. **`live.rs` `follow` takes the configuration**, so brightness uses the user's minimum and `ddc` setting.
+10. **`arrangement.rs` got one guard:** a drag ends when a display comes or goes, because the held index would be out of range.
+11. **Two reviewed claims were wrong** and changed nothing: niri finds the block of a plugged display from its connector
+    (`src/niri.rs:1821`), and it un-names the second of two equal monitors itself (`src/backend/tty.rs:1046`).
+12. **`glimpse-services` uses `Output::built_in`** instead of its own copy, so a `DSI` panel counts as built in there too.
