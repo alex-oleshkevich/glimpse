@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-23 17:49+0100\n"
+"POT-Creation-Date: 2026-12-23 17:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -4473,7 +4473,7 @@ msgid "Select, then press the keys"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/shortcut.blp:48
-#: crates/glimpse-settings/src/item.rs:244
+#: crates/glimpse-settings/src/item.rs:255
 msgid "Not Set"
 msgstr ""
 
@@ -4532,7 +4532,7 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/sound.blp:37
 #: crates/glimpse-settings/blueprints/sound.blp:120
-#: crates/glimpse-settings/src/item.rs:205
+#: crates/glimpse-settings/src/item.rs:209
 #: crates/glimpse-widgets/blueprints/audio_popover.blp:35
 #: crates/glimpse-widgets/blueprints/audio_popover.blp:65
 #: crates/glimpse-widgets/blueprints/widget_demo_popover.blp:215
@@ -5021,15 +5021,15 @@ msgstr ""
 msgid "Choose a Picture"
 msgstr ""
 
-#: crates/glimpse-settings/src/item.rs:127
+#: crates/glimpse-settings/src/item.rs:130
 msgid "Move Up"
 msgstr ""
 
-#: crates/glimpse-settings/src/item.rs:130
+#: crates/glimpse-settings/src/item.rs:133
 msgid "Move Down"
 msgstr ""
 
-#: crates/glimpse-settings/src/item.rs:284
+#: crates/glimpse-settings/src/item.rs:297
 msgid "More Actions"
 msgstr ""
 

@@ -1,3 +1,6 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
 use adw::prelude::*;
 use gettextrs::gettext;
 use gtk4::{gdk, gio};
@@ -152,6 +155,7 @@ pub enum Event {
 #[derive(Debug)]
 pub struct Row {
     item: Item,
+    touched: Rc<Cell<bool>>,
     icon: gtk::Image,
 }
 
@@ -207,25 +211,32 @@ impl FactoryComponent for Row {
                 #[watch]
                 set_visible: self.item.port.is_some(),
                 #[watch]
+                #[block_signal(muted)]
                 set_active: self.item.port.is_some_and(|port| port.muted),
                 #[watch]
                 set_icon_name: speaker(self.item.port.unwrap_or_default()),
-                connect_toggled[sender, index] => move |button| {
+                connect_toggled[sender, index, touched = self.touched.clone()] => move |button| {
+                    touched.set(true);
                     let _ = sender.output(Event::Mute(index.current_index(), button.is_active()));
-                },
+                } @muted,
             },
             add_suffix = &gtk::Scale {
                 set_width_request: 220,
                 set_hexpand: true,
                 set_valign: gtk::Align::Center,
-                set_range: (0.0, NORMAL),
+                #[watch]
+                #[block_signal(moved)]
+                set_range: (0.0, self.item.port.unwrap_or_default().volume.max(NORMAL)),
+                #[watch]
+                #[block_signal(moved)]
                 set_value: self.item.port.unwrap_or_default().volume,
                 update_property: &[gtk::accessible::Property::Label(&self.item.title)],
                 #[watch]
                 set_visible: self.item.port.is_some(),
-                connect_value_changed[sender, index] => move |scale| {
+                connect_value_changed[sender, index, touched = self.touched.clone()] => move |scale| {
+                    touched.set(true);
                     let _ = sender.output(Event::Volume(index.current_index(), scale.value()));
-                },
+                } @moved,
             },
             add_suffix = &adw::Spinner {
                 #[watch]
@@ -271,12 +282,14 @@ impl FactoryComponent for Row {
                 #[watch]
                 set_visible: self.item.switch.is_some(),
                 #[watch]
+                #[block_signal(switched)]
                 set_active: self.item.switch.unwrap_or_default(),
-                connect_active_notify[sender, index] => move |switch| {
+                connect_active_notify[sender, index, touched = self.touched.clone()] => move |switch| {
+                    touched.set(true);
                     if switch.is_visible() {
                         let _ = sender.output(Event::Switch(index.current_index(), switch.is_active()));
                     }
-                },
+                } @switched,
             },
             add_suffix = &gtk::MenuButton {
                 set_valign: gtk::Align::Center,
@@ -301,7 +314,11 @@ impl FactoryComponent for Row {
         let icon = gtk::Image::new();
         icon.set_accessible_role(gtk::AccessibleRole::Presentation);
         icon.set_icon_name(item.icon);
-        Self { item, icon }
+        Self {
+            item,
+            touched: Rc::default(),
+            icon,
+        }
     }
 
     fn init_widgets(
@@ -403,7 +420,7 @@ impl List {
             let same_shape = rows.get(at).map(|row| row.item.shape() == item.shape());
             match same_shape {
                 Some(true) => {
-                    if rows[at].item != item
+                    if (rows[at].touched.replace(false) || rows[at].item != item)
                         && let Some(row) = rows.get_mut(at)
                     {
                         row.icon.set_icon_name(item.icon);
