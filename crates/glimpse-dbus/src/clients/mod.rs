@@ -171,6 +171,7 @@ pub use follower::{
 pub mod freedesktop_notifications;
 pub mod geoclue;
 pub mod gtk_actions;
+pub mod hostname1;
 pub mod idle;
 pub mod kdeconnect;
 pub mod login1;

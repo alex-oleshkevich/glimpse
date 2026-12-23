@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Glimpse Settings
+Comment=Change how your glimpse desktop looks and behaves
+Icon=me.aresa.Glimpse.SettingsApp
+Exec=glimpse-settings
+TryExec=glimpse-settings
+Terminal=false
+StartupNotify=true
+Categories=Settings;DesktopSettings;GTK;
+Keywords=preferences;wallpaper;appearance;lock;notifications;

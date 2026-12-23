@@ -1,0 +1,206 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      Adw.ActionRow {
+        title: _("Default Apps");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'defaults_dialog'";
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+
+      Adw.ActionRow {
+        title: _("Start at Login");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'startup_dialog'";
+
+        Gtk.Label startup_count {
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+  };
+}
+
+Adw.Dialog defaults_dialog {
+  title: _("Default Apps");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.ComboRow {
+          title: _("Web");
+
+          model: Gtk.StringList {
+            strings [
+              "Firefox",
+              "Chromium",
+            ]
+          };
+        }
+
+        Adw.ComboRow {
+          title: _("Mail");
+
+          model: Gtk.StringList {
+            strings [
+              "Thunderbird",
+            ]
+          };
+        }
+
+        Adw.ComboRow {
+          title: _("Files");
+
+          model: Gtk.StringList {
+            strings [
+              "Files",
+            ]
+          };
+        }
+
+        Adw.ComboRow {
+          title: _("Terminal");
+
+          model: Gtk.StringList {
+            strings [
+              "Ghostty",
+              "Console",
+            ]
+          };
+        }
+
+        Adw.ComboRow {
+          title: _("Text");
+
+          model: Gtk.StringList {
+            strings [
+              "Text Editor",
+              "Zed",
+            ]
+          };
+        }
+
+        Adw.ComboRow {
+          title: _("Music");
+
+          model: Gtk.StringList {
+            strings [
+              "Spotify",
+            ]
+          };
+        }
+
+        Adw.ComboRow {
+          title: _("Video");
+
+          model: Gtk.StringList {
+            strings [
+              "Showtime",
+              "mpv",
+            ]
+          };
+        }
+
+        Adw.ComboRow {
+          title: _("Photos");
+
+          model: Gtk.StringList {
+            strings [
+              "Loupe",
+            ]
+          };
+        }
+
+        Adw.ComboRow {
+          title: _("PDF");
+
+          model: Gtk.StringList {
+            strings [
+              "Papers",
+            ]
+          };
+        }
+      }
+
+      Adw.PreferencesGroup {
+        title: _("When You Connect");
+
+        Adw.ComboRow {
+          title: _("Memory Card");
+
+          model: Gtk.StringList {
+            strings [
+              _("Ask"),
+              _("Open Folder"),
+              _("Do Nothing"),
+            ]
+          };
+        }
+
+        Adw.ComboRow {
+          title: _("USB Drive");
+
+          model: Gtk.StringList {
+            strings [
+              _("Ask"),
+              _("Open Folder"),
+              _("Do Nothing"),
+            ]
+          };
+
+          selected: 1;
+        }
+      }
+    };
+  };
+}
+
+Adw.Dialog startup_dialog {
+  title: _("Start at Login");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup startup {
+        [header-suffix]
+        Gtk.Button add {
+          icon-name: "list-add-symbolic";
+          tooltip-text: _("Add App");
+          valign: center;
+
+          styles [
+            "flat",
+          ]
+        }
+      }
+    };
+  };
+}

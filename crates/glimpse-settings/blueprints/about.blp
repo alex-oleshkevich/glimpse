@@ -1,0 +1,86 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      Gtk.Box {
+        orientation: vertical;
+        spacing: 6;
+
+        Gtk.Image {
+          icon-name: "me.aresa.Glimpse-symbolic";
+          pixel-size: 96;
+          accessible-role: presentation;
+        }
+
+        Gtk.Label {
+          label: "Glimpse";
+
+          styles [
+            "title-1",
+          ]
+        }
+
+        Gtk.Label version {
+          styles [
+            "dimmed",
+          ]
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.EntryRow name {
+        title: _("Device Name");
+
+        styles [
+          "no-reset",
+        ]
+
+        show-apply-button: true;
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("System");
+
+      Adw.ActionRow compositor {
+        title: _("Compositor");
+        subtitle-selectable: true;
+
+        styles [
+          "property",
+        ]
+      }
+
+      Adw.ActionRow model {
+        title: _("Hardware Model");
+        subtitle-selectable: true;
+
+        styles [
+          "property",
+        ]
+      }
+
+      Adw.ActionRow system {
+        title: _("Operating System");
+        subtitle-selectable: true;
+
+        styles [
+          "property",
+        ]
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.ButtonRow copy {
+        title: _("Copy Details");
+        start-icon-name: "edit-copy-symbolic";
+      }
+    }
+  };
+}
