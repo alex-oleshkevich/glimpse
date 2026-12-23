@@ -1,23 +1,16 @@
-use std::fs;
-use std::io::{self, Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use glimpse_compositors::contract::Error;
 use glimpse_compositors::model::{Mode, OutputLayout, Transform};
-use kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue, NodeKey};
+use kdl::{KdlEntry, KdlNode, KdlValue};
 use serde_json::{Value, json};
 
-use super::{WireLogical, WireOutput, failed};
+use super::files::{self, argument, child, parse, remove, set};
+use super::{WireLogical, WireOutput};
 
 pub const FILE: &str = "glimpse/outputs.kdl";
 pub const UNKNOWN: &str = "Unknown";
 const HEADER: &str = "// Written by Glimpse when display settings are kept.\n\n";
-const LARGEST: u64 = 1 << 20;
-const DEEPEST: usize = 9;
-
-pub fn config_path() -> Option<PathBuf> {
-    dirs::config_dir().map(|dir| dir.join("niri/config.kdl"))
-}
 
 #[derive(Debug, Default)]
 pub struct Blocks {
@@ -26,75 +19,16 @@ pub struct Blocks {
 }
 
 pub fn read(config: &Path) -> Result<Blocks, Error> {
+    let ours = files::real(&config.with_file_name(FILE));
     let mut blocks = Blocks::default();
-    if config.exists() {
-        collect(config, &config.with_file_name(FILE), DEEPEST, &mut blocks)?;
-    }
-    Ok(blocks)
-}
-
-pub fn load(path: &Path) -> Result<String, Error> {
-    let unreadable = |error: io::Error| failed(format!("{}: {error}", path.display()));
-    let mut text = String::new();
-    let file = match fs::File::open(path) {
-        Ok(file) => file,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(text),
-        Err(error) => return Err(unreadable(error)),
-    };
-    let length = file
-        .take(LARGEST + 1)
-        .read_to_string(&mut text)
-        .map_err(unreadable)?;
-    match length as u64 > LARGEST {
-        true => Err(failed(format!("{} is too large", path.display()))),
-        false => Ok(text),
-    }
-}
-
-fn collect(path: &Path, ours: &Path, depth: usize, blocks: &mut Blocks) -> Result<(), Error> {
-    let document =
-        parse(&load(path)?).map_err(|error| failed(format!("{}: {error}", path.display())))?;
-    for node in document.nodes() {
+    for (path, node) in files::nodes(config)? {
         match node.name().value() {
-            "output" => blocks.nodes.push(node.clone()),
-            "include" if depth > 1 => {
-                let Some(target) = argument(node, 0).and_then(KdlValue::as_string) else {
-                    continue;
-                };
-                let target = resolve(target, path);
-                if blocks.nodes.is_empty() && real(&target) == real(ours) {
-                    blocks.included = true;
-                }
-                collect(&target, ours, depth - 1, blocks)?;
-            }
+            "include" => blocks.included |= blocks.nodes.is_empty() && path == ours,
+            "output" => blocks.nodes.push(node),
             _ => {}
         }
     }
-    Ok(())
-}
-
-fn resolve(target: &str, from: &Path) -> PathBuf {
-    let target = Path::new(target);
-    match (target.strip_prefix("~"), dirs::home_dir()) {
-        (Ok(rest), Some(home)) => home.join(rest),
-        _ => from.with_file_name("").join(target),
-    }
-}
-
-fn real(path: &Path) -> PathBuf {
-    match (path.canonicalize(), path.parent(), path.file_name()) {
-        (Ok(path), ..) => path,
-        (_, Some(dir), Some(name)) => real(dir).join(name),
-        _ => path.to_owned(),
-    }
-}
-
-fn parse(text: &str) -> Result<KdlDocument, Error> {
-    text.parse().map_err(failed)
-}
-
-fn argument(node: &KdlNode, key: impl Into<NodeKey>) -> Option<&KdlValue> {
-    node.get(key).map(KdlEntry::value)
+    Ok(blocks)
 }
 
 impl WireOutput {
@@ -140,10 +74,6 @@ pub fn on_demand(block: &KdlNode) -> Option<bool> {
     let vrr = child(block, "variable-refresh-rate")?;
     let on_demand = argument(vrr, "on-demand").and_then(KdlValue::as_bool);
     Some(on_demand.unwrap_or_default())
-}
-
-fn child<'a>(block: &'a KdlNode, name: &str) -> Option<&'a KdlNode> {
-    block.children()?.get(name)
 }
 
 pub fn kind(action: &Value) -> Option<&str> {
@@ -328,12 +258,7 @@ pub fn merged(
         }
     }
 
-    let mut document = KdlDocument::new();
-    *document.nodes_mut() = fresh;
-    document.fmt();
-    let text = document.to_string();
-    parse(&text)?;
-    Ok(format!("{HEADER}{text}"))
+    files::render(HEADER, fresh)
 }
 
 fn edit(block: &mut KdlNode, output: &WireOutput, entry: Option<&OutputLayout>) {
@@ -386,34 +311,6 @@ fn edit(block: &mut KdlNode, output: &WireOutput, entry: Option<&OutputLayout>) 
         Some(false) => remove(values, "variable-refresh-rate"),
         _ => {}
     }
-}
-
-fn remove(values: &mut KdlDocument, name: &str) {
-    values
-        .nodes_mut()
-        .retain(|node| node.name().value() != name);
-}
-
-fn set<const N: usize>(values: &mut KdlDocument, name: &str, entries: [KdlEntry; N]) {
-    remove(values, name);
-    let mut node = KdlNode::new(name);
-    entries.into_iter().for_each(|entry| node.push(entry));
-    values.nodes_mut().push(node);
-}
-
-pub fn write(path: &Path, text: &str) -> io::Result<()> {
-    let target = path.canonicalize().unwrap_or_else(|_| path.to_owned());
-    let dir = target
-        .parent()
-        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
-    fs::create_dir_all(dir)?;
-    if fs::metadata(&target).is_ok_and(|metadata| metadata.permissions().readonly()) {
-        return Err(io::ErrorKind::PermissionDenied.into());
-    }
-    let mut file = tempfile::NamedTempFile::new_in(dir)?;
-    file.write_all(text.as_bytes())?;
-    file.as_file().sync_all()?;
-    file.persist(&target).map(drop).map_err(|error| error.error)
 }
 
 #[cfg(test)]

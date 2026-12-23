@@ -1,4 +1,5 @@
 mod event;
+mod files;
 mod outputs;
 #[cfg(test)]
 mod testing;
@@ -75,7 +76,7 @@ impl Niri {
 
     pub fn from_env() -> Option<Self> {
         let socket = std::env::var_os("NIRI_SOCKET").filter(|socket| !socket.is_empty())?;
-        Some(Self::at(PathBuf::from(socket)).configured(outputs::config_path()))
+        Some(Self::at(PathBuf::from(socket)).configured(files::config_path()))
     }
 
     async fn wire_outputs(&self) -> Result<Vec<WireOutput>, Error> {
@@ -376,9 +377,9 @@ impl Backend for Niri {
         let file = path.clone();
         let (included, previous) = tokio::task::spawn_blocking(move || {
             let blocks = outputs::read(&config)?;
-            let previous = outputs::load(&path)?;
+            let previous = files::load(&path)?;
             let text = outputs::merged(&blocks, &previous, &present, &layout)?;
-            outputs::write(&path, &text).map_err(failed)?;
+            files::write(&path, &text).map_err(failed)?;
             Ok::<_, Error>((blocks.included, previous))
         })
         .await
@@ -389,7 +390,7 @@ impl Backend for Niri {
 
         let reloaded = tokio::time::timeout(LOAD_DEADLINE, loads.next()).await;
         if loaded == Ok(Some(true)) && reloaded == Ok(Some(false)) {
-            tokio::task::spawn_blocking(move || outputs::write(&file, &previous))
+            tokio::task::spawn_blocking(move || files::write(&file, &previous))
                 .await
                 .map_err(failed)?
                 .map_err(failed)?;

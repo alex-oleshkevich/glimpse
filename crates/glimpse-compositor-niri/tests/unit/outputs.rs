@@ -1,3 +1,5 @@
+use std::fs;
+
 use super::*;
 
 fn wire(value: Value) -> WireOutput {
@@ -38,17 +40,8 @@ fn entry(connector: &str, change: impl FnOnce(&mut OutputLayout)) -> OutputLayou
 }
 
 fn configured(files: &[(&str, &str)]) -> Blocks {
-    let dir = tempfile::tempdir().expect("a temporary directory");
-    for (name, text) in files {
-        let path = dir.path().join(name);
-        fs::create_dir_all(path.parent().expect("a directory")).expect("a directory");
-        fs::write(
-            path,
-            text.replace("$DIR", &dir.path().display().to_string()),
-        )
-        .expect("a file");
-    }
-    read(&dir.path().join("config.kdl")).expect("a configuration")
+    let (_dir, config) = files::testing::config(files);
+    read(&config).expect("a configuration")
 }
 
 #[test]
@@ -84,7 +77,7 @@ fn the_include_counts_only_above_every_output_block() {
 #[test]
 fn a_file_that_includes_itself_ends() {
     let blocks = configured(&[("config.kdl", "include \"config.kdl\"\noutput \"DP-1\"")]);
-    assert_eq!(blocks.nodes.len(), DEEPEST);
+    assert_eq!(blocks.nodes.len(), 9);
 }
 
 #[test]
@@ -295,13 +288,13 @@ fn a_file_that_cannot_be_written_is_an_error_and_a_link_stays_a_link() {
     let dir = tempfile::tempdir().expect("a temporary directory");
     let blocked = dir.path().join("blocked");
     fs::write(&blocked, "").expect("a file in the way");
-    assert!(write(&blocked.join("outputs.kdl"), "text").is_err());
+    assert!(files::write(&blocked.join("outputs.kdl"), "text").is_err());
 
     let real = dir.path().join("real.kdl");
     let link = dir.path().join("link.kdl");
     fs::write(&real, "old").expect("a file");
     std::os::unix::fs::symlink(&real, &link).expect("a link");
-    write(&link, "new").expect("a written file");
+    files::write(&link, "new").expect("a written file");
     assert!(link.is_symlink());
     assert_eq!(fs::read_to_string(&real).expect("a file"), "new");
 }
