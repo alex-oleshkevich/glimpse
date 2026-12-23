@@ -555,7 +555,7 @@ fn outputs_of(state: &Mirrored) -> Vec<OutputInfo> {
         .map(|output| OutputInfo {
             connector: output.connector.clone(),
             label: label_of(output),
-            built_in: built_in(&output.connector),
+            built_in: output.built_in(),
             focused: state.focus.output.as_ref() == Some(&output.connector),
             make: output.make.clone(),
             model: output.model.clone(),
@@ -588,11 +588,6 @@ fn casts_of(state: &Mirrored) -> Vec<CastInfo> {
             active: cast.active,
         })
         .collect()
-}
-
-fn built_in(connector: &str) -> bool {
-    let connector = connector.to_ascii_lowercase();
-    connector.starts_with("edp-") || connector.starts_with("lvds-")
 }
 
 fn label_of(output: &Output) -> Option<String> {

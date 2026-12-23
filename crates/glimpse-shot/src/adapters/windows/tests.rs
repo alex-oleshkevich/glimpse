@@ -91,10 +91,6 @@ fn layout(active: bool) -> ShotLayout {
         outputs: vec![Output {
             connector: "eDP-1".to_owned(),
             enabled: true,
-            description: None,
-            make: None,
-            model: None,
-            mode: None,
             logical: Some(Logical {
                 x: -1440,
                 y: 0,
@@ -102,6 +98,7 @@ fn layout(active: bool) -> ShotLayout {
                 height: 1440,
                 scale: 1.25,
             }),
+            ..Output::default()
         }],
         workspaces: vec![Workspace {
             id: WorkspaceId(8),

@@ -118,6 +118,7 @@ rustPlatform.buildRustPackage {
     mkdir -p "$out/share/applications"
     msgfmt --desktop --template data/me.aresa.Glimpse.Shot.desktop -d po -o "$out/share/applications/me.aresa.Glimpse.Shot.desktop"
     msgfmt --desktop --template data/me.aresa.Glimpse.Lens.desktop -d po -o "$out/share/applications/me.aresa.Glimpse.Lens.desktop"
+    msgfmt --desktop --template data/me.aresa.Glimpse.SettingsApp.desktop -d po -o "$out/share/applications/me.aresa.Glimpse.SettingsApp.desktop"
     msgfmt --desktop --template data/me.aresa.Glimpse.Lens.Ruler.desktop -d po -o "$out/share/applications/me.aresa.Glimpse.Lens.Ruler.desktop"
     msgfmt --desktop --template data/me.aresa.Glimpse.Lens.Picker.desktop -d po -o "$out/share/applications/me.aresa.Glimpse.Lens.Picker.desktop"
     msgfmt --desktop --template data/me.aresa.Glimpse.Shot.Annotate.desktop -d po -o "$out/share/applications/me.aresa.Glimpse.Shot.Annotate.desktop"

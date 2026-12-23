@@ -1,0 +1,244 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      Gtk.Overlay {
+        halign: center;
+
+        Adw.Bin canvas {
+          width-request: 320;
+          height-request: 180;
+          overflow: hidden;
+
+          styles [
+            "card",
+          ]
+
+          Gtk.Overlay {
+            [overlay]
+            Gtk.Picture preview {
+              alternative-text: _("Current wallpaper");
+
+              accessibility {
+                label: _("Current wallpaper");
+              }
+            }
+          }
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.ComboRow display {
+        title: _("Display");
+
+        styles [
+          "no-reset",
+        ]
+
+        model: Gtk.StringList {
+          strings []
+        };
+      }
+
+      Adw.SwitchRow separate {
+        title: _("Use a Different Wallpaper Here");
+
+        styles [
+          "no-reset",
+        ]
+      }
+    }
+
+    Adw.PreferencesGroup pictures {
+      title: _("Pictures");
+
+      [header-suffix]
+      Gtk.Button add {
+        label: _("Add Picture…");
+        valign: center;
+
+        styles [
+          "flat",
+        ]
+      }
+
+      Gtk.FlowBox gallery {
+        selection-mode: single;
+        homogeneous: true;
+        min-children-per-line: 2;
+        max-children-per-line: 3;
+        column-spacing: 12;
+        row-spacing: 12;
+      }
+    }
+
+    Adw.PreferencesGroup dark_options {
+      Adw.ActionRow dark_picture {
+        title: _("Picture in Dark Style");
+        activatable: true;
+
+        Gtk.Button dark_picture_clear {
+          icon-name: "edit-clear-symbolic";
+          tooltip-text: _("Use the Same Picture");
+          valign: center;
+
+          styles [
+            "flat",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "folder-open-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+
+    Adw.PreferencesGroup options {
+      Adw.ComboRow fit {
+        title: _("Fit");
+
+        model: Gtk.StringList {
+          strings [
+            _("Cover"),
+            _("Contain"),
+            _("Fill"),
+            _("Center"),
+          ]
+        };
+      }
+
+      Adw.ActionRow color_row {
+        title: _("Background Color");
+
+        Gtk.ColorDialogButton color {
+          valign: center;
+
+          dialog: Gtk.ColorDialog {
+            with-alpha: false;
+          };
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Effects");
+
+      Adw.ComboRow transition {
+        title: _("Transition");
+
+        model: Gtk.StringList {
+          strings [
+            _("None"),
+            _("Fade"),
+          ]
+        };
+
+        selected: 1;
+      }
+
+      Adw.SpinRow duration {
+        title: _("Duration");
+        subtitle: _("Milliseconds");
+
+        adjustment: Gtk.Adjustment {
+          lower: 0;
+          upper: 5000;
+          value: 500;
+          step-increment: 100;
+          page-increment: 500;
+        };
+      }
+
+      Adw.ActionRow {
+        title: _("Overview Background");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'backdrop_dialog'";
+
+        Gtk.Label backdrop_value {
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+  };
+}
+
+Adw.Dialog backdrop_dialog {
+  title: _("Overview Background");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.SwitchRow backdrop {
+          title: _("Separate Background in the Overview");
+          active: true;
+        }
+      }
+
+      Adw.PreferencesGroup backdrop_options {
+        Adw.ActionRow {
+          title: _("Blur");
+
+          Gtk.Scale backdrop_blur {
+            width-request: 220;
+            hexpand: true;
+            valign: center;
+            digits: 0;
+
+            adjustment: Gtk.Adjustment {
+              lower: 0;
+              upper: 128;
+              value: 24;
+              step-increment: 1;
+              page-increment: 10;
+            };
+
+            accessibility {
+              label: _("Blur");
+            }
+          }
+        }
+
+        Adw.ActionRow backdrop_picture {
+          title: _("Picture");
+          activatable: true;
+
+          Gtk.Button backdrop_picture_clear {
+            icon-name: "edit-clear-symbolic";
+            tooltip-text: _("Use the Wallpaper");
+            valign: center;
+
+            styles [
+              "flat",
+            ]
+          }
+
+          Gtk.Image {
+            icon-name: "folder-open-symbolic";
+            accessible-role: presentation;
+          }
+        }
+      }
+    };
+  };
+}

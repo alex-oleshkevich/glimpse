@@ -59,6 +59,7 @@ xgettext --language=Desktop --join-existing --sort-by-file \
     --msgid-bugs-address="https://github.com/alex-oleshkevich/glimpse/issues" \
     -o "$out" data/me.aresa.Glimpse.Shot.desktop \
     data/me.aresa.Glimpse.Lens.desktop \
+    data/me.aresa.Glimpse.SettingsApp.desktop \
     data/me.aresa.Glimpse.Lens.Ruler.desktop \
     data/me.aresa.Glimpse.Shot.Annotate.desktop \
     data/me.aresa.Glimpse.Lens.Picker.desktop

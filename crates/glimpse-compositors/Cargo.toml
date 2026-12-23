@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+glimpse-config.workspace = true
 glimpse-dbus.workspace = true
 glimpse-utils.workspace = true
 futures-util.workspace = true
@@ -16,3 +17,4 @@ zbus.workspace = true
 
 [dev-dependencies]
 glimpse-dbus = { workspace = true, features = ["testing"] }
+tempfile.workspace = true

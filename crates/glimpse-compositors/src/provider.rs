@@ -17,9 +17,14 @@ use crate::contract::{BUS_NAME, Error, Item, OBJECT_PATH, key};
 use crate::event::{Event, Resync};
 use crate::merge;
 use crate::model::{
-    Cast, Focus, KeyboardLayouts, Output, Snapshot, Window, WindowId, Workspace, WorkspaceId,
+    Cast, Focus, KeyboardLayouts, Output, OutputMode, Snapshot, Transform, Window, WindowId,
+    Workspace, WorkspaceId,
 };
+use crate::outputs;
 use crate::sanitize::NAME_CAP;
+
+mod layouts;
+use layouts::{Action, Layouts};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ServeError {
@@ -56,6 +61,10 @@ pub async fn run<B: Backend>(probe: bool, backend: Option<B>, missing: &'static 
         tracing::error!("{missing}");
         return ExitCode::FAILURE;
     };
+    let Some(runtime) = glimpse_config::runtime_dir() else {
+        tracing::error!("XDG_RUNTIME_DIR is not set");
+        return ExitCode::FAILURE;
+    };
     let connection = match Connection::session().await {
         Ok(connection) => connection,
         Err(error) => {
@@ -63,7 +72,7 @@ pub async fn run<B: Backend>(probe: bool, backend: Option<B>, missing: &'static 
             return ExitCode::FAILURE;
         }
     };
-    let ended = serve(connection, backend).await;
+    let ended = serve(connection, backend, runtime.join("outputs-revert.json")).await;
     if matches!(ended, ServeError::BusClosed) {
         tracing::info!(%ended, "provider stopped");
     } else {
@@ -72,18 +81,22 @@ pub async fn run<B: Backend>(probe: bool, backend: Option<B>, missing: &'static 
     ExitCode::from(ended.exit_code())
 }
 
-pub async fn serve<B: Backend>(connection: Connection, backend: B) -> ServeError {
+pub async fn serve<B: Backend>(
+    connection: Connection,
+    backend: B,
+    revert_file: PathBuf,
+) -> ServeError {
     let backend = Arc::new(backend);
     let (events, served) = match start(&*backend).await {
         Ok(started) => started,
         Err(error) => return ServeError::Backend(error),
     };
     let (updates, state) = watch::channel(served);
-    let (keyboard, commands) = mpsc::channel(16);
+    let (commands, requests) = mpsc::channel(16);
     let object = Object {
         backend: backend.clone(),
         state,
-        keyboard,
+        commands,
     };
     let exported = match Exported::start(
         connection.clone(),
@@ -106,8 +119,11 @@ pub async fn serve<B: Backend>(connection: Connection, backend: B) -> ServeError
         Ok(object) => object,
         Err(error) => return ServeError::Bus(error),
     };
+    let displays = backend.display_changes(&connection).await;
     let ended = tokio::select! {
-        () = follow(&object, &*backend, events, &updates, commands) => ServeError::Ended,
+        () = follow(&object, &*backend, (events, displays), &updates, requests, revert_file) => {
+            ServeError::Ended
+        }
         () = exported.closed() => ServeError::BusClosed,
     };
     exported.shutdown().await;
@@ -118,6 +134,7 @@ pub async fn serve<B: Backend>(connection: Connection, backend: B) -> ServeError
 struct Served {
     snapshot: Snapshot,
     session_lock_restore: Option<bool>,
+    outputs_pending_until: u64,
 }
 
 async fn start<B: Backend>(backend: &B) -> Result<(BoxStream<'static, Event>, Served), Error> {
@@ -125,6 +142,7 @@ async fn start<B: Backend>(backend: &B) -> Result<(BoxStream<'static, Event>, Se
     let served = Served {
         snapshot: backend.snapshot().await?,
         session_lock_restore: backend.session_lock_restore().await?,
+        outputs_pending_until: 0,
     };
     Ok((events, served))
 }
@@ -132,14 +150,18 @@ async fn start<B: Backend>(backend: &B) -> Result<(BoxStream<'static, Event>, Se
 async fn follow<B: Backend>(
     object: &InterfaceRef<Object<B>>,
     backend: &B,
-    mut events: BoxStream<'static, Event>,
+    (mut events, mut displays): (BoxStream<'static, Event>, BoxStream<'static, ()>),
     updates: &watch::Sender<Served>,
-    mut commands: mpsc::Receiver<KeyboardCommand>,
+    mut requests: mpsc::Receiver<Command>,
+    revert_file: PathBuf,
 ) {
     let mut pending = (false, false);
     let mut signals = Signals::default();
+    let mut layouts = Layouts::start(object, backend, updates, revert_file, &mut signals).await;
     loop {
+        layouts.tend(&mut signals).await;
         let due = signals.due();
+        let revert = layouts.until();
         tokio::select! {
             event = events.next() => {
                 let Some(event) = event else { break };
@@ -151,8 +173,22 @@ async fn follow<B: Backend>(
                     tracing::warn!(%error, "compositor change signal failed");
                 }
             }
-            command = commands.recv() => {
-                let Some(command) = command else { break };
+            Some(()) = displays.next() => {
+                let event = Event::Resync(Resync::Outputs);
+                update(object, backend, event, updates, &mut pending, &mut signals).await;
+            }
+            () = tokio::time::sleep_until(revert.unwrap_or_else(Instant::now)), if revert.is_some() => {
+                layouts.revert(&mut signals).await;
+            }
+            request = requests.recv() => {
+                let (action, reply) = match request {
+                    None => break,
+                    Some(Command::Outputs(action, reply)) => {
+                        let _ = reply.send(layouts.run(action, &mut signals).await);
+                        continue;
+                    }
+                    Some(Command::Keyboard(action, reply)) => (action, reply),
+                };
                 for _ in 0..64 {
                     match events.next().now_or_never() {
                         Some(Some(event)) => update(object, backend, event, updates, &mut pending, &mut signals).await,
@@ -161,11 +197,11 @@ async fn follow<B: Backend>(
                     }
                 }
                 pending = (true, true);
-                let result = keyboard_command(object, backend, command.action, &mut events, updates, &mut signals).await;
+                let result = keyboard_command(object, backend, action, &mut events, updates, &mut signals).await;
                 if result.is_ok() {
                     pending = (false, false);
                 }
-                let _ = command.reply.send(result);
+                let _ = reply.send(result);
             }
         }
     }
@@ -177,9 +213,11 @@ enum KeyboardAction {
     Step(bool),
 }
 
-struct KeyboardCommand {
-    action: KeyboardAction,
-    reply: oneshot::Sender<Result<Option<u32>, Error>>,
+type Reply<T> = oneshot::Sender<Result<T, Error>>;
+
+enum Command {
+    Keyboard(KeyboardAction, Reply<Option<u32>>),
+    Outputs(Action, Reply<()>),
 }
 
 async fn keyboard_command<B: Backend>(
@@ -348,6 +386,7 @@ fn title_only(before: &Served, after: &Served) -> bool {
         && old.keyboard == new.keyboard
         && old.casts == new.casts
         && before.session_lock_restore == after.session_lock_restore
+        && before.outputs_pending_until == after.outputs_pending_until
 }
 
 async fn refetch_keyboard<B: Backend>(backend: &B, next: &mut Served) -> bool {
@@ -414,6 +453,12 @@ fn changed(before: &Served, after: &Served) -> HashMap<&'static str, Value<'stat
     {
         changed.insert("SessionLockRestore", Value::from(restore));
     }
+    if before.outputs_pending_until != after.outputs_pending_until {
+        changed.insert(
+            "OutputsPendingUntil",
+            Value::from(after.outputs_pending_until),
+        );
+    }
     changed
 }
 
@@ -436,7 +481,7 @@ async fn publish<B: Backend>(
 struct Object<B> {
     backend: Arc<B>,
     state: watch::Receiver<Served>,
-    keyboard: mpsc::Sender<KeyboardCommand>,
+    commands: mpsc::Sender<Command>,
 }
 
 #[zbus::interface(name = "me.aresa.Glimpse.Session.Compositor1")]
@@ -514,6 +559,11 @@ impl<B: Backend> Object<B> {
             })
     }
 
+    #[zbus(property)]
+    fn outputs_pending_until(&self) -> u64 {
+        self.state.borrow().outputs_pending_until
+    }
+
     async fn focus_workspace(&self, id: u64) -> Result<(), Error> {
         let id = self.workspace(id)?;
         self.backend.focus_workspace(id).await
@@ -543,13 +593,13 @@ impl<B: Backend> Object<B> {
     }
 
     async fn switch_keyboard_layout(&self, index: u32) -> Result<(), Error> {
-        self.keyboard_command(KeyboardAction::Switch(index))
+        self.command(|reply| Command::Keyboard(KeyboardAction::Switch(index), reply))
             .await
             .map(|_| ())
     }
 
     async fn step_keyboard_layout(&self, forward: bool) -> Result<u32, Error> {
-        self.keyboard_command(KeyboardAction::Step(forward))
+        self.command(|reply| Command::Keyboard(KeyboardAction::Step(forward), reply))
             .await?
             .ok_or_else(|| {
                 Error::Failed("the compositor did not report the selected layout".to_owned())
@@ -566,7 +616,31 @@ impl<B: Backend> Object<B> {
             },
             "output",
         )?;
-        self.backend.set_output_enabled(connector, enabled).await
+        self.command(|reply| Command::Outputs(Action::Enable(connector, enabled), reply))
+            .await
+    }
+
+    async fn apply_outputs(&self, layout: Vec<Item>) -> Result<(), Error> {
+        let layout = layout
+            .iter()
+            .map(outputs::decode)
+            .collect::<Result<_, _>>()?;
+        self.command(|reply| Command::Outputs(Action::Apply(layout), reply))
+            .await
+    }
+
+    async fn confirm_outputs(&self) -> Result<(), Error> {
+        self.command(|reply| Command::Outputs(Action::Confirm, reply))
+            .await
+    }
+
+    async fn revert_outputs(&self) -> Result<(), Error> {
+        self.command(|reply| Command::Outputs(Action::Revert, reply))
+            .await
+    }
+
+    async fn outputs_included(&self) -> Result<bool, Error> {
+        self.backend.outputs_included().await
     }
 
     async fn power_off_monitors(&self) -> Result<(), Error> {
@@ -610,15 +684,14 @@ impl<B: Backend> Object<B> {
 }
 
 impl<B: Backend> Object<B> {
-    async fn keyboard_command(&self, action: KeyboardAction) -> Result<Option<u32>, Error> {
+    async fn command<T>(&self, command: impl FnOnce(Reply<T>) -> Command) -> Result<T, Error> {
+        let ended = || Error::Unavailable("the compositor event stream ended".to_owned());
         let (reply, result) = oneshot::channel();
-        self.keyboard
-            .send(KeyboardCommand { action, reply })
+        self.commands
+            .send(command(reply))
             .await
-            .map_err(|_| Error::Unavailable("the compositor event stream ended".to_owned()))?;
-        result
-            .await
-            .map_err(|_| Error::Unavailable("the compositor event stream ended".to_owned()))?
+            .map_err(|_| ended())?;
+        result.await.map_err(|_| ended())?
     }
 
     fn known(&self, found: impl FnOnce(&Snapshot) -> bool, what: &str) -> Result<(), Error> {
@@ -644,15 +717,15 @@ impl<B: Backend> Object<B> {
     }
 }
 
-fn some(value: impl Into<Value<'static>>) -> Option<Value<'static>> {
+pub(crate) fn some(value: impl Into<Value<'static>>) -> Option<Value<'static>> {
     Some(value.into())
 }
 
-fn maybe(value: Option<impl Into<Value<'static>>>) -> Option<Value<'static>> {
+pub(crate) fn maybe(value: Option<impl Into<Value<'static>>>) -> Option<Value<'static>> {
     value.map(Into::into)
 }
 
-fn item<const N: usize>(entries: [(&str, Option<Value<'static>>); N]) -> Item {
+pub(crate) fn item<const N: usize>(entries: [(&str, Option<Value<'static>>); N]) -> Item {
     entries
         .into_iter()
         .filter_map(|(key, value)| Some((key.to_owned(), OwnedValue::try_from(value?).ok()?)))
@@ -682,6 +755,7 @@ fn output(output: &Output) -> Item {
         (key::DESCRIPTION, maybe(output.description.clone())),
         (key::MAKE, maybe(output.make.clone())),
         (key::MODEL, maybe(output.model.clone())),
+        (key::SERIAL, maybe(output.serial.clone())),
         (
             key::MODE,
             maybe(
@@ -702,6 +776,24 @@ fn output(output: &Output) -> Item {
                 )
             })),
         ),
+        (
+            key::MODES,
+            some(
+                output
+                    .modes
+                    .iter()
+                    .map(|OutputMode { mode, preferred }| {
+                        (mode.width, mode.height, mode.refresh_mhz, *preferred)
+                    })
+                    .collect::<Vec<_>>(),
+            ),
+        ),
+        (key::CUSTOM_MODE, some(output.custom_mode)),
+        (
+            key::TRANSFORM,
+            maybe(output.transform.map(Transform::as_str)),
+        ),
+        (key::VRR, maybe(output.vrr)),
     ])
 }
 

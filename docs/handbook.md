@@ -207,8 +207,10 @@ part of `just verify`, so a string marked wrongly fails the build.
   or the compositor's IPC socket. Subprocesses cannot be mocked, break under sandboxing, and parse
   output that is not a stable interface.
 - **A glimpse process writes runtime state under `$XDG_RUNTIME_DIR/glimpse/` and nothing else.**
-  Never `$XDG_CONFIG_HOME`, never the user's home, never `/tmp`. Two exceptions, both under
-  `glimpse-config`'s `state_dir()`: an exec applet's data and the geolocation cache.
+  Never `$XDG_CONFIG_HOME`, never the user's home, never `/tmp`. Exceptions: an
+  exec applet's data and the geolocation cache, both under `glimpse-config`'s `state_dir()`, and what the
+  user changes in `glimpse-settings`: `config.toml`, `~/.config/autostart`, `mimeapps.list` and
+  `~/.config/niri/glimpse/outputs.kdl`, which the niri provider writes. Never the compositor's own files.
 - **Treat text from other applications as hostile.** Tray titles, notification summaries and bodies,
   MPRIS metadata and SSIDs are attacker-controlled and unbounded. Cap length, ellipsize, and
   sanitize markup before any of it reaches a label.

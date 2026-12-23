@@ -1,24 +1,30 @@
 use std::collections::HashMap;
 use std::path::Path;
+use std::time::Duration;
 
 use futures_util::stream::{self, BoxStream};
 use futures_util::{FutureExt, StreamExt};
-use glimpse_dbus::{Changes, Follow, Provider, ProviderError, ProviderHandle, Snapshots, call};
+use glimpse_dbus::{
+    Changes, Follow, Provider, ProviderError, ProviderHandle, Snapshots, call, call_within,
+};
 use tokio::sync::watch;
 use zbus::proxy::CacheProperties;
 use zbus::zvariant::OwnedValue;
 
 use crate::contract::{BUS_NAME, Capability, Error, Item, key};
 use crate::model::{
-    Cast, Focus, KeyboardLayouts, Logical, Mode, Output, Rect, Window, WindowId, Workspace,
-    WorkspaceId,
+    Cast, Focus, KeyboardLayouts, Logical, Mode, Output, OutputLayout, OutputMode, Rect, Transform,
+    Window, WindowId, Workspace, WorkspaceId,
 };
+use crate::outputs;
 use crate::sanitize::{
     NAME_CAP, capped_app_id_str, capped_edid_str, capped_name_str, capped_title_str, sanitize,
 };
 
 mod keyboard;
 pub use keyboard::{KeyboardBarrier, KeyboardUpdate};
+
+const LAYOUT_DEADLINE: Duration = Duration::from_secs(15);
 
 #[zbus::proxy(
     interface = "me.aresa.Glimpse.Session.Compositor1",
@@ -44,6 +50,8 @@ pub trait Compositor1 {
     fn casts(&self) -> zbus::Result<Vec<Item>>;
     #[zbus(property)]
     fn session_lock_restore(&self) -> zbus::Result<bool>;
+    #[zbus(property)]
+    fn outputs_pending_until(&self) -> zbus::Result<u64>;
 
     fn focus_workspace(&self, id: u64) -> zbus::Result<()>;
     fn step_workspace(&self, forward: bool) -> zbus::Result<()>;
@@ -53,6 +61,10 @@ pub trait Compositor1 {
     fn switch_keyboard_layout(&self, index: u32) -> zbus::Result<()>;
     fn step_keyboard_layout(&self, forward: bool) -> zbus::Result<u32>;
     fn set_output_enabled(&self, connector: &str, enabled: bool) -> zbus::Result<()>;
+    fn apply_outputs(&self, layout: Vec<Item>) -> zbus::Result<()>;
+    fn confirm_outputs(&self) -> zbus::Result<()>;
+    fn revert_outputs(&self) -> zbus::Result<()>;
+    fn outputs_included(&self) -> zbus::Result<bool>;
     fn power_off_monitors(&self) -> zbus::Result<()>;
     fn stop_screencast(&self, session: u64) -> zbus::Result<()>;
     fn screenshot_window(&self, id: u64, path: &str) -> zbus::Result<()>;
@@ -70,6 +82,7 @@ pub struct CompositorState {
     pub keyboard: KeyboardLayouts,
     pub casts: Vec<Cast>,
     pub session_lock_restore: Option<bool>,
+    pub outputs_pending_until: u64,
     pub unavailable: Option<String>,
 }
 
@@ -83,6 +96,7 @@ pub struct Properties {
     keyboard: Item,
     casts: Vec<Item>,
     session_lock_restore: Option<bool>,
+    outputs_pending_until: u64,
 }
 
 impl Follow for CompositorState {
@@ -124,7 +138,7 @@ impl Snapshots for CompositorState {
     }
 
     async fn changes(proxy: &Self::Proxy) -> zbus::Result<Changes<Self::Snapshot>> {
-        let streams: [BoxStream<'static, zbus::Result<()>>; 7] = [
+        let streams: [BoxStream<'static, zbus::Result<()>>; 8] = [
             refreshed(proxy.receive_outputs_changed().await),
             refreshed(proxy.receive_workspaces_changed().await),
             refreshed(proxy.receive_windows_changed().await),
@@ -132,6 +146,7 @@ impl Snapshots for CompositorState {
             refreshed(proxy.receive_keyboard_changed().await),
             refreshed(proxy.receive_casts_changed().await),
             refreshed(proxy.receive_session_lock_restore_changed().await),
+            refreshed(proxy.receive_outputs_pending_until_changed().await),
         ];
         let proxy = proxy.clone();
         Ok(stream::select_all(streams)
@@ -164,6 +179,7 @@ impl Snapshots for CompositorState {
             },
             casts: raw.casts.iter().filter_map(cast).collect(),
             session_lock_restore: raw.session_lock_restore,
+            outputs_pending_until: raw.outputs_pending_until,
             unavailable: None,
         })
     }
@@ -194,10 +210,11 @@ fn assemble(proxy: &Compositor1Proxy<'_>) -> zbus::Result<Properties> {
         keyboard: proxy.cached_keyboard()?.unwrap_or_default(),
         casts: proxy.cached_casts()?.unwrap_or_default(),
         session_lock_restore: proxy.cached_session_lock_restore()?,
+        outputs_pending_until: proxy.cached_outputs_pending_until()?.unwrap_or_default(),
     })
 }
 
-fn get<T: TryFrom<OwnedValue>>(item: &Item, key: &str) -> Option<T> {
+pub(crate) fn get<T: TryFrom<OwnedValue>>(item: &Item, key: &str) -> Option<T> {
     T::try_from(item.get(key)?.try_clone().ok()?).ok()
 }
 
@@ -220,11 +237,27 @@ fn output(item: &Item) -> Option<Output> {
         description: text(item, key::DESCRIPTION, capped_name_str),
         make: text(item, key::MAKE, capped_edid_str),
         model: text(item, key::MODEL, capped_edid_str),
+        serial: text(item, key::SERIAL, capped_edid_str),
         mode: get(item, key::MODE).map(|(width, height, refresh_mhz)| Mode {
             width,
             height,
             refresh_mhz,
         }),
+        modes: get::<Vec<(u32, u32, u32, bool)>>(item, key::MODES)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(width, height, refresh_mhz, preferred)| OutputMode {
+                mode: Mode {
+                    width,
+                    height,
+                    refresh_mhz,
+                },
+                preferred,
+            })
+            .collect(),
+        custom_mode: get(item, key::CUSTOM_MODE).unwrap_or_default(),
+        transform: get::<String>(item, key::TRANSFORM).and_then(|name| Transform::parse(&name)),
+        vrr: get(item, key::VRR),
         logical: get(item, key::LOGICAL).map(|(x, y, width, height, scale)| Logical {
             x,
             y,
@@ -357,6 +390,26 @@ impl Handle {
 
     pub async fn set_output_enabled(&self, connector: &str, enabled: bool) -> Result<(), Error> {
         call(self.0.proxy().await?.set_output_enabled(connector, enabled)).await
+    }
+
+    pub async fn apply_outputs(&self, layout: &[OutputLayout]) -> Result<(), Error> {
+        let layout = layout.iter().map(outputs::encode).collect();
+        let proxy = self.0.proxy().await?;
+        call_within(LAYOUT_DEADLINE, proxy.apply_outputs(layout)).await
+    }
+
+    pub async fn confirm_outputs(&self) -> Result<(), Error> {
+        let proxy = self.0.proxy().await?;
+        call_within(LAYOUT_DEADLINE, proxy.confirm_outputs()).await
+    }
+
+    pub async fn revert_outputs(&self) -> Result<(), Error> {
+        let proxy = self.0.proxy().await?;
+        call_within(LAYOUT_DEADLINE, proxy.revert_outputs()).await
+    }
+
+    pub async fn outputs_included(&self) -> Result<bool, Error> {
+        call(self.0.proxy().await?.outputs_included()).await
     }
 
     pub async fn power_off_monitors(&self) -> Result<(), Error> {

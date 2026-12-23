@@ -1,0 +1,72 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.Dialog root {
+  title: _("Add VPN");
+  content-width: 460;
+  content-height: 640;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      show-start-title-buttons: false;
+      show-end-title-buttons: false;
+
+      [start]
+      Gtk.Button cancel {
+        label: _("Cancel");
+      }
+
+      [end]
+      Gtk.Button accept {
+        label: _("Add");
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.ButtonRow import {
+          title: _("Import from File…");
+          start-icon-name: "document-open-symbolic";
+        }
+      }
+
+      Adw.PreferencesGroup {
+        title: _("WireGuard");
+
+        Adw.EntryRow name {
+          title: _("Name");
+        }
+
+        Adw.EntryRow address {
+          title: _("Address");
+        }
+
+        Adw.PasswordEntryRow key {
+          title: _("Private Key");
+        }
+      }
+
+      Adw.PreferencesGroup {
+        title: _("Peer");
+
+        Adw.EntryRow endpoint {
+          title: _("Endpoint");
+        }
+
+        Adw.EntryRow public {
+          title: _("Public Key");
+        }
+
+        Adw.EntryRow allowed {
+          title: _("Allowed IPs");
+          text: "0.0.0.0/0, ::/0";
+        }
+      }
+    };
+  };
+}

@@ -102,6 +102,12 @@ fn a_model_with_the_edid_trailing_space_is_trimmed() {
     .expect("wire output");
 
     assert_eq!(output.into_model().model.as_deref(), Some("ATNA60CL10-0"));
+
+    let nameless: WireOutput =
+        serde_json::from_value(json!({ "name": "DP-1", "make": "Unknown", "model": "Unknown" }))
+            .expect("wire output");
+    let nameless = nameless.into_model();
+    assert_eq!((nameless.make, nameless.model), (None, None));
 }
 
 #[tokio::test]
@@ -261,11 +267,11 @@ fn every_target_serializes_to_the_action_niri_expects() {
     );
 
     assert_eq!(
-        output_request("eDP-1", true),
+        output_request("eDP-1", &json!("On")),
         json!({ "Output": { "output": "eDP-1", "action": "On" } })
     );
     assert_eq!(
-        output_request("eDP-1", false),
+        output_request("eDP-1", &json!("Off")),
         json!({ "Output": { "output": "eDP-1", "action": "Off" } })
     );
 
@@ -847,4 +853,131 @@ async fn a_refused_event_stream_is_refused() {
     };
 
     assert!(is_refused(&failure, "denied"));
+}
+
+struct Session {
+    server: FakeNiri,
+    config: tempfile::TempDir,
+    sent: Arc<Mutex<Vec<(String, Value)>>>,
+}
+
+impl Session {
+    fn start(config: &str, loads: &'static [bool]) -> Self {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        std::fs::write(dir.path().join("config.kdl"), config).expect("a configuration");
+        let sent: Arc<Mutex<Vec<(String, Value)>>> = Arc::default();
+        let sink = sent.clone();
+        let server = FakeNiri::spawn(move |request| match request {
+            "\"Outputs\"" => reply("Outputs", outputs()),
+            "\"EventStream\"" => loads
+                .iter()
+                .map(|loaded| json!({ "ConfigLoaded": { "failed": !loaded } }).to_string())
+                .collect(),
+            request => {
+                let request: Value = serde_json::from_str(request).expect("a request");
+                let output = request["Output"]["output"].as_str().expect("an output");
+                sink.lock()
+                    .expect("requests")
+                    .push((output.to_owned(), request["Output"]["action"].clone()));
+                reply("OutputConfigChanged", json!("Applied"))
+            }
+        });
+        Self {
+            server,
+            config: dir,
+            sent,
+        }
+    }
+
+    fn niri(&self) -> Niri {
+        Niri::at(&self.server.socket).configured(Some(self.config.path().join("config.kdl")))
+    }
+
+    fn saved(&self) -> String {
+        std::fs::read_to_string(self.config.path().join(super::outputs::FILE)).unwrap_or_default()
+    }
+
+    fn sent(&self) -> Vec<(String, Value)> {
+        std::mem::take(&mut *self.sent.lock().expect("requests"))
+    }
+}
+
+const INCLUDE: &str = "include optional=true \"glimpse/outputs.kdl\"\n";
+const ON_DEMAND: &str = "output \"Samsung Display Corp. ATNA60CL10-0 Unknown\" {
+    variable-refresh-rate on-demand=true
+}
+";
+
+fn rotated() -> Vec<OutputLayout> {
+    vec![OutputLayout {
+        connector: "eDP-1".to_owned(),
+        transform: Some(glimpse_compositors::model::Transform::Rotated90),
+        ..OutputLayout::default()
+    }]
+}
+
+#[tokio::test]
+async fn a_layout_and_its_undo_name_the_block_in_force() {
+    let session = Session::start(ON_DEMAND, &[]);
+    let niri = session.niri();
+    let name = "Samsung Display Corp. ATNA60CL10-0 Unknown".to_owned();
+    let turned = |to: &str| (name.clone(), json!({ "Transform": { "transform": to } }));
+
+    let undo = niri.outputs_undo(rotated()).await.expect("an undo");
+    niri.apply_outputs(rotated()).await.expect("a layout");
+    assert_eq!(session.sent(), [turned("90")]);
+
+    let second = niri.outputs_undo(rotated()).await.expect("an undo");
+    niri.restore_outputs(second).await.expect("a restore");
+    assert_eq!(session.sent(), [turned("90")]);
+    niri.restore_outputs(undo.clone()).await.expect("a restore");
+    assert_eq!(session.sent(), [turned("Normal")]);
+
+    let mut events = EventState::new(niri.unreported.clone());
+    for (loaded, kept) in [
+        (r#"{"ConfigLoaded":{"failed":true}}"#, 1),
+        (r#"{"ConfigLoaded":{"failed":false}}"#, 0),
+    ] {
+        events.decode(loaded).await;
+        assert_eq!(niri.unreported.lock().len(), kept);
+    }
+
+    let other = FakeNiri::silent();
+    Niri::at(&other.socket)
+        .restore_outputs(undo)
+        .await
+        .expect("nothing to do for another run");
+    assert!(session.sent().is_empty());
+}
+
+#[tokio::test]
+async fn an_idle_on_demand_refresh_rate_counts_as_on() {
+    let supported = |session: &Session| {
+        let mut output: WireOutput =
+            serde_json::from_value(outputs()["eDP-1"].clone()).expect("an output");
+        output.vrr_supported = true;
+        let niri = session.niri();
+        async move { niri.vrr(&output, &niri.blocks().await) }
+    };
+    assert_eq!(supported(&Session::start(ON_DEMAND, &[])).await, Some(true));
+    assert_eq!(supported(&Session::start("", &[])).await, Some(false));
+}
+
+#[tokio::test]
+async fn a_kept_layout_is_written_whether_or_not_niri_reads_it() {
+    for (config, included) in [("", false), (INCLUDE, true)] {
+        let session = Session::start(config, &[true, true]);
+        let niri = session.niri();
+        assert_eq!(niri.outputs_included().await, Ok(included));
+        niri.save_outputs(rotated()).await.expect("a saved layout");
+        assert!(session.saved().contains("transform \"90\""));
+    }
+}
+
+#[tokio::test]
+async fn a_layout_niri_rejects_leaves_the_file_as_it_was() {
+    let session = Session::start(INCLUDE, &[true, false]);
+    let niri = session.niri();
+    assert!(niri.save_outputs(rotated()).await.is_err());
+    assert_eq!(session.saved(), "");
 }
