@@ -1695,6 +1695,7 @@ dependencies = [
  "clap",
  "futures-util",
  "gettext-rs",
+ "gio-unix",
  "glib-build-tools",
  "glimpse-config",
  "glimpse-dbus",

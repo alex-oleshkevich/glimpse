@@ -79,6 +79,7 @@ impl Page {
                 | Self::Lock
                 | Self::Notifications
                 | Self::Services
+                | Self::Apps
                 | Self::Datetime
                 | Self::About
         )
@@ -301,7 +302,7 @@ pub fn load(
         Page::Mouse => launch::<mouse::Mouse>((), sender),
         Page::Shortcuts => launch_kept::<shortcuts::Shortcuts>((), sender),
         Page::Windows => launch_kept::<windows::Windows>((), sender),
-        Page::Apps => launch_kept::<apps::Apps>((), sender),
+        Page::Apps => launch_bound::<apps::Apps>(store, sender),
         Page::Privacy => launch::<privacy::Privacy>((), sender),
         Page::Accessibility => launch::<accessibility::Accessibility>((), sender),
         Page::Datetime => launch_bound::<datetime::Datetime>(store, sender),

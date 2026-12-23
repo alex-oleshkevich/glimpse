@@ -457,7 +457,7 @@ fn every_row_that_opens_a_dialog_opens_one() {
 struct Live {
     harness: Harness,
     file: PathBuf,
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
 }
 
 const CONFIG: &str = "# mine\n[appearance]\nblur = false # glass\n\n[osd]\nduration = 2000\n";
@@ -491,13 +491,17 @@ fn live(user: &str, system: &str) -> Live {
     Live {
         harness,
         file: own.join("config.toml"),
-        _dir: dir,
+        dir,
     }
 }
 
 impl Live {
     fn text(&self) -> String {
         std::fs::read_to_string(&self.file).expect("reads")
+    }
+
+    fn home(&self) -> PathBuf {
+        self.dir.path().join("home")
     }
 
     fn banner(&self) -> adw::Banner {
@@ -720,6 +724,7 @@ fn only_finished_pages_are_listed_and_searched() {
         Page::Lock,
         Page::Notifications,
         Page::Services,
+        Page::Apps,
         Page::Datetime,
         Page::About,
     ];
@@ -979,6 +984,55 @@ fn an_idle_step_is_edited_removed_and_brought_back() {
     live.harness.button("Undo").emit_clicked();
     wait(900);
     assert_eq!(live.text(), edited);
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn an_app_that_starts_at_login_is_switched_off_in_its_own_file() {
+    let live = live(CONFIG, "");
+    let app = "[Desktop Entry]\nType=Application\nName=Chat\nExec=/bin/true\n";
+    let login = live.home().join("autostart");
+    std::fs::create_dir_all(&login).expect("creates");
+    std::fs::write(login.join("chat.desktop"), app).expect("writes");
+    live.harness
+        .send(Input::Open(Page::Apps, Some("startup_dialog".into())));
+    let row: adw::ActionRow = live.harness.row("Chat");
+    adw::prelude::ActionRowExt::activate(&row);
+    wait(300);
+    let text = || std::fs::read_to_string(login.join("chat.desktop")).expect("reads");
+    assert_eq!(text(), format!("{app}Hidden=true\n"));
+    adw::prelude::ActionRowExt::activate(&live.harness.row::<adw::ActionRow>("Chat"));
+    wait(300);
+    assert_eq!(text(), app);
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_login_app_that_cannot_be_switched_shows_its_real_state() {
+    use std::os::unix::fs::PermissionsExt;
+    let live = live(CONFIG, "");
+    let login = live.home().join("autostart");
+    std::fs::create_dir_all(&login).expect("creates");
+    let app = "[Desktop Entry]\nType=Application\nName=Chat\nExec=/bin/true\n";
+    std::fs::write(login.join("chat.desktop"), app).expect("writes");
+    let mode = |mode| {
+        std::fs::set_permissions(&login, std::fs::Permissions::from_mode(mode)).expect("sets");
+    };
+    mode(0o555);
+    live.harness
+        .send(Input::Open(Page::Apps, Some("startup_dialog".into())));
+    let row: adw::ActionRow = live.harness.row("Chat");
+    adw::prelude::ActionRowExt::activate(&row);
+    wait(300);
+    mode(0o755);
+    let mut on = None;
+    descend(row.upcast_ref(), &mut |widget| {
+        on = on.or(widget
+            .downcast_ref::<gtk::Switch>()
+            .map(|switch| switch.is_active()));
+        true
+    });
+    assert_eq!(on, Some(true));
 }
 
 #[test]

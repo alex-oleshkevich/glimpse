@@ -1,5 +1,6 @@
 mod app;
 mod arrangement;
+mod autostart;
 mod bind;
 mod changes;
 mod cli;

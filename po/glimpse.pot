@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-23 17:53+0100\n"
+"POT-Creation-Date: 2026-12-23 17:54+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -219,8 +219,6 @@ msgid "Open"
 msgstr ""
 
 #: crates/glimpse-agents/src/obex/notify.rs:70
-#: crates/glimpse-settings/blueprints/apps.blp:159
-#: crates/glimpse-settings/blueprints/apps.blp:171
 msgid "Open Folder"
 msgstr ""
 
@@ -2622,7 +2620,7 @@ msgid "Move the pointer with the number pad"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/app_add.blp:5
-#: crates/glimpse-settings/blueprints/apps.blp:196
+#: crates/glimpse-settings/blueprints/apps.blp:105
 msgid "Add App"
 msgstr ""
 
@@ -2711,8 +2709,7 @@ msgid "Default Apps"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/apps.blp:23
-#: crates/glimpse-settings/blueprints/apps.blp:184
-#: crates/glimpse-settings/src/pages/apps.rs:123
+#: crates/glimpse-settings/blueprints/apps.blp:92
 msgid "Start at Login"
 msgstr ""
 
@@ -2720,59 +2717,33 @@ msgstr ""
 msgid "Web"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/apps.blp:67
+#: crates/glimpse-settings/blueprints/apps.blp:60
 msgid "Mail"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/apps.blp:77
+#: crates/glimpse-settings/blueprints/apps.blp:64
 msgid "Files"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/apps.blp:87
-msgid "Terminal"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/apps.blp:98
+#: crates/glimpse-settings/blueprints/apps.blp:68
 #: crates/glimpse-widgets/blueprints/shot_shortcuts.blp:78
 msgid "Text"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/apps.blp:109
+#: crates/glimpse-settings/blueprints/apps.blp:72
 msgid "Music"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/apps.blp:119
+#: crates/glimpse-settings/blueprints/apps.blp:76
 msgid "Video"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/apps.blp:130
+#: crates/glimpse-settings/blueprints/apps.blp:80
 msgid "Photos"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/apps.blp:140
+#: crates/glimpse-settings/blueprints/apps.blp:84
 msgid "PDF"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/apps.blp:151
-msgid "When You Connect"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/apps.blp:154
-msgid "Memory Card"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/apps.blp:158
-#: crates/glimpse-settings/blueprints/apps.blp:170
-msgid "Ask"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/apps.blp:160
-#: crates/glimpse-settings/blueprints/apps.blp:172
-msgid "Do Nothing"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/apps.blp:166
-msgid "USB Drive"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/bluetooth.blp:11
@@ -4565,7 +4536,7 @@ msgid "Use a Different Wallpaper Here"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/wallpaper.blp:59
-#: crates/glimpse-settings/src/pages/mod.rs:480
+#: crates/glimpse-settings/src/pages/mod.rs:481
 msgid "Pictures"
 msgstr ""
 
@@ -4723,7 +4694,7 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/window.blp:62
 #: crates/glimpse-settings/src/pages/datetime.rs:426
-#: crates/glimpse-settings/src/pages/mod.rs:585
+#: crates/glimpse-settings/src/pages/mod.rs:586
 msgid "No Results"
 msgstr ""
 
@@ -4980,13 +4951,25 @@ msgstr ""
 msgid "Set by the GLIMPSE_THEME variable"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/apps.rs:86
+#: crates/glimpse-settings/src/pages/apps.rs:257
+msgid "The default app was not changed"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/apps.rs:281
 #: crates/glimpse-settings/src/pages/network.rs:213
 #: crates/glimpse-settings/src/pages/panel.rs:379
 msgid "Removed {name}"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/apps.rs:143
+#: crates/glimpse-settings/src/pages/apps.rs:311
+msgid "The app list was not changed"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/apps.rs:369
+msgid "No app installed"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/apps.rs:428
 #: crates/glimpse-settings/src/pages/keyboard.rs:196
 #: crates/glimpse-settings/src/pages/network.rs:333
 #: crates/glimpse-settings/src/pages/panel.rs:523
@@ -4996,7 +4979,7 @@ msgstr ""
 msgid "Remove"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/apps.rs:148
+#: crates/glimpse-settings/src/pages/apps.rs:435
 msgid "No apps start at login"
 msgstr ""
 
@@ -5127,16 +5110,16 @@ msgstr ""
 msgid "The screen could not be locked"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:227
+#: crates/glimpse-settings/src/pages/mod.rs:228
 msgid "Your configuration has an error"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:228
+#: crates/glimpse-settings/src/pages/mod.rs:229
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:10
 msgid "Open File"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:231
+#: crates/glimpse-settings/src/pages/mod.rs:232
 msgid "Your configuration is read-only"
 msgstr ""
 

@@ -52,128 +52,36 @@ Adw.Dialog defaults_dialog {
 
     content: Adw.PreferencesPage {
       Adw.PreferencesGroup {
-        Adw.ComboRow {
+        Adw.ComboRow web {
           title: _("Web");
-
-          model: Gtk.StringList {
-            strings [
-              "Firefox",
-              "Chromium",
-            ]
-          };
         }
 
-        Adw.ComboRow {
+        Adw.ComboRow mail {
           title: _("Mail");
-
-          model: Gtk.StringList {
-            strings [
-              "Thunderbird",
-            ]
-          };
         }
 
-        Adw.ComboRow {
+        Adw.ComboRow files {
           title: _("Files");
-
-          model: Gtk.StringList {
-            strings [
-              "Files",
-            ]
-          };
         }
 
-        Adw.ComboRow {
-          title: _("Terminal");
-
-          model: Gtk.StringList {
-            strings [
-              "Ghostty",
-              "Console",
-            ]
-          };
-        }
-
-        Adw.ComboRow {
+        Adw.ComboRow text {
           title: _("Text");
-
-          model: Gtk.StringList {
-            strings [
-              "Text Editor",
-              "Zed",
-            ]
-          };
         }
 
-        Adw.ComboRow {
+        Adw.ComboRow music {
           title: _("Music");
-
-          model: Gtk.StringList {
-            strings [
-              "Spotify",
-            ]
-          };
         }
 
-        Adw.ComboRow {
+        Adw.ComboRow video {
           title: _("Video");
-
-          model: Gtk.StringList {
-            strings [
-              "Showtime",
-              "mpv",
-            ]
-          };
         }
 
-        Adw.ComboRow {
+        Adw.ComboRow photos {
           title: _("Photos");
-
-          model: Gtk.StringList {
-            strings [
-              "Loupe",
-            ]
-          };
         }
 
-        Adw.ComboRow {
+        Adw.ComboRow pdf {
           title: _("PDF");
-
-          model: Gtk.StringList {
-            strings [
-              "Papers",
-            ]
-          };
-        }
-      }
-
-      Adw.PreferencesGroup {
-        title: _("When You Connect");
-
-        Adw.ComboRow {
-          title: _("Memory Card");
-
-          model: Gtk.StringList {
-            strings [
-              _("Ask"),
-              _("Open Folder"),
-              _("Do Nothing"),
-            ]
-          };
-        }
-
-        Adw.ComboRow {
-          title: _("USB Drive");
-
-          model: Gtk.StringList {
-            strings [
-              _("Ask"),
-              _("Open Folder"),
-              _("Do Nothing"),
-            ]
-          };
-
-          selected: 1;
         }
       }
     };
@@ -183,6 +91,7 @@ Adw.Dialog defaults_dialog {
 Adw.Dialog startup_dialog {
   title: _("Start at Login");
   content-width: 480;
+  content-height: 420;
 
   child: Adw.ToolbarView {
     [top]
