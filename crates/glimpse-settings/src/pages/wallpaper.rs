@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::gettext;
-use glimpse_config::{Config, ConfigError, Fit, WallpaperOutput, set_item};
+use glimpse_config::{Config, ConfigError, Fit, WallpaperOutput};
 use gtk4::gdk_pixbuf::Pixbuf;
 use gtk4::{gdk, glib};
 use relm4::prelude::*;
@@ -12,7 +12,7 @@ use toml_edit::{DocumentMut, Item, TableLike, value};
 
 use super::{Output, pick_picture};
 use crate::bind::{Bindings, file_name, name, path};
-use crate::store::{Access, Key, Store};
+use crate::store::{Access, Key, Store, seed};
 use crate::ui::ui;
 
 const WIDTH: i32 = 320;
@@ -159,28 +159,7 @@ fn output<'a>(
     merged: &[WallpaperOutput],
     monitor: &str,
 ) -> Result<Option<&'a mut dyn TableLike>, ConfigError> {
-    let absent = |document: &DocumentMut| {
-        let table = document.get("wallpaper");
-        table.and_then(|table| table.get("outputs")).is_none()
-    };
-    if absent(document) {
-        let mut list = toml::Table::new();
-        let outputs = toml::Value::try_from(merged).map_err(|error| ConfigError::Schema {
-            message: error.to_string(),
-        })?;
-        list.insert("outputs".into(), outputs);
-        let mut seed: DocumentMut =
-            list.to_string()
-                .parse()
-                .map_err(|error: toml_edit::TomlError| ConfigError::Schema {
-                    message: error.to_string(),
-                })?;
-        let mut list = seed.remove("outputs");
-        if merged.is_empty() {
-            list = Some(Item::ArrayOfTables(toml_edit::ArrayOfTables::new()));
-        }
-        set_item(document, OUTPUTS, list)?;
-    }
+    seed(document, OUTPUTS, merged)?;
     let list = &mut document["wallpaper"]["outputs"];
     let named =
         |table: &dyn TableLike| table.get("monitor").and_then(Item::as_str) == Some(monitor);

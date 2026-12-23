@@ -2,13 +2,14 @@ use std::cell::{Cell, RefCell};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use futures_util::StreamExt;
 use glimpse_config::{Config, ConfigError, Documents, Reload, edit_document, set_item};
 use gtk4::{gio, glib};
 use relm4::gtk::prelude::*;
+use serde::Serialize;
 use toml_edit::{DocumentMut, Item};
 
 const SETTLE: Duration = Duration::from_millis(500);
@@ -39,9 +40,15 @@ struct State {
     pending: Vec<Edit>,
 }
 
+#[derive(Default)]
+struct Gate {
+    closed: bool,
+    saved: bool,
+}
+
 pub struct Store {
     disk: Disk,
-    closed: Arc<Mutex<bool>>,
+    gate: Arc<Mutex<Gate>>,
     state: RefCell<State>,
     timer: RefCell<Option<glib::SourceId>>,
     showing: Cell<bool>,
@@ -140,6 +147,27 @@ fn item<'a>(document: &'a DocumentMut, key: &[&str]) -> Option<&'a Item> {
         .try_fold(document.as_item(), |item, key| item.get(key))
 }
 
+pub fn seed(
+    document: &mut DocumentMut,
+    key: Key,
+    merged: &[impl Serialize],
+) -> Result<(), ConfigError> {
+    if item(document, key).is_some() {
+        return Ok(());
+    }
+    let mut table = toml::Table::new();
+    table.insert(
+        "list".into(),
+        toml::Value::try_from(merged).map_err(schema)?,
+    );
+    let mut seed: DocumentMut = table.to_string().parse().map_err(schema)?;
+    let list = match merged.is_empty() {
+        true => Some(Item::ArrayOfTables(toml_edit::ArrayOfTables::new())),
+        false => seed.remove("list"),
+    };
+    set_item(document, key, list)
+}
+
 impl Store {
     pub fn open() -> Rc<Self> {
         let Some(path) = glimpse_config::writable_file("config") else {
@@ -173,7 +201,7 @@ impl Store {
                 pending: Vec::new(),
             }),
             disk,
-            closed: Arc::default(),
+            gate: Arc::default(),
             timer: RefCell::default(),
             showing: Cell::new(false),
             listeners: RefCell::default(),
@@ -196,10 +224,16 @@ impl Store {
         }
     }
 
+    fn gate(&self) -> MutexGuard<'_, Gate> {
+        self.gate.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn user(&self) -> DocumentMut {
+        let gate = self.gate();
         let mut user = self.disk.user();
         let state = self.state.borrow();
-        for edit in state.writing.iter().chain(&state.pending) {
+        let writing = state.writing.iter().filter(|_| !gate.saved);
+        for edit in writing.chain(&state.pending) {
             let _ = edit(&mut user);
         }
         user
@@ -241,13 +275,17 @@ impl Store {
     }
 
     pub fn reset(self: &Rc<Self>, keys: &[Key]) -> impl Fn() + use<> {
+        let undo = self.keep(keys);
+        self.save(keys.iter().map(|key| (*key, None)).collect());
+        undo
+    }
+
+    pub fn keep(self: &Rc<Self>, keys: &[Key]) -> impl Fn() + use<> {
         let user = self.user();
         let taken: Vec<_> = keys
             .iter()
-            .filter_map(|key| Some((*key, Some(item(&user, key)?.clone()))))
+            .map(|key| (*key, item(&user, key).cloned()))
             .collect();
-        let cleared = taken.iter().map(|(key, _)| (*key, None)).collect();
-        self.save(cleared);
         let store = Rc::clone(self);
         move || store.save(taken.clone())
     }
@@ -323,14 +361,17 @@ impl Store {
             state.writing.clone()
         };
         let (store, disk) = (Rc::clone(self), self.disk.clone());
-        let closed = Arc::clone(&self.closed);
+        self.gate().saved = false;
+        let gate = Arc::clone(&self.gate);
         relm4::spawn_local(async move {
             let written = relm4::spawn_blocking(move || {
-                let closed = closed.lock().unwrap_or_else(PoisonError::into_inner);
-                match *closed {
-                    true => disk.load(),
-                    false => disk.write(&edits),
+                let mut gate = gate.lock().unwrap_or_else(PoisonError::into_inner);
+                if gate.closed {
+                    return disk.load();
                 }
+                let written = disk.write(&edits);
+                gate.saved = written.is_ok();
+                written
             })
             .await;
             store.written(written.unwrap_or_else(|error| Err(schema(error))));
@@ -418,12 +459,13 @@ impl Store {
 
     pub fn flush(&self) {
         self.cancel_timer();
-        let mut closed = self.closed.lock().unwrap_or_else(PoisonError::into_inner);
-        *closed = true;
+        let mut gate = self.gate();
+        gate.closed = true;
         let edits: Vec<Edit> = {
             let state = &mut *self.state.borrow_mut();
             let pending = std::mem::take(&mut state.pending);
-            state.writing.iter().cloned().chain(pending).collect()
+            let writing = state.writing.iter().filter(|_| !gate.saved).cloned();
+            writing.chain(pending).collect()
         };
         if !edits.is_empty()
             && let Err(error) = self.disk.write(&edits)

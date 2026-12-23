@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-23 17:48+0100\n"
+"POT-Creation-Date: 2026-12-23 17:49+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2905,7 +2905,7 @@ msgstr ""
 #: crates/glimpse-settings/src/pages/displays.rs:580
 #: crates/glimpse-settings/src/pages/network.rs:248
 #: crates/glimpse-settings/src/pages/services.rs:475
-#: crates/glimpse-settings/src/pages/wallpaper.rs:446
+#: crates/glimpse-settings/src/pages/wallpaper.rs:425
 #: crates/glimpse-widgets/src/display_list/mod.rs:157
 msgid "Off"
 msgstr ""
@@ -3471,7 +3471,7 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/lock.blp:68
 #: crates/glimpse-settings/blueprints/wallpaper.blp:223
-#: crates/glimpse-settings/src/pages/wallpaper.rs:300
+#: crates/glimpse-settings/src/pages/wallpaper.rs:279
 msgid "Picture"
 msgstr ""
 
@@ -3933,18 +3933,18 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/panel.blp:113
 #: crates/glimpse-settings/src/pages/panel.rs:212
-#: crates/glimpse-settings/src/pages/wallpaper.rs:279
+#: crates/glimpse-settings/src/pages/wallpaper.rs:258
 msgid "All Displays"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/panel.blp:114
-#: crates/glimpse-settings/src/pages/wallpaper.rs:275
+#: crates/glimpse-settings/src/pages/wallpaper.rs:254
 msgid "Desk Display"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/panel.blp:115
 #: crates/glimpse-settings/src/pages/panel.rs:214
-#: crates/glimpse-settings/src/pages/wallpaper.rs:276
+#: crates/glimpse-settings/src/pages/wallpaper.rs:255
 msgid "Built-in Display"
 msgstr ""
 
@@ -4162,7 +4162,7 @@ msgstr ""
 #: crates/glimpse-settings/blueprints/privacy.blp:25
 #: crates/glimpse-settings/src/pages/displays.rs:579
 #: crates/glimpse-settings/src/pages/services.rs:475
-#: crates/glimpse-settings/src/pages/wallpaper.rs:446
+#: crates/glimpse-settings/src/pages/wallpaper.rs:425
 msgid "On"
 msgstr ""
 
@@ -4683,7 +4683,7 @@ msgid "Center"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/wallpaper.blp:118
-#: crates/glimpse-settings/src/pages/wallpaper.rs:384
+#: crates/glimpse-settings/src/pages/wallpaper.rs:363
 msgid "Background Color"
 msgstr ""
 
@@ -5017,7 +5017,7 @@ msgid "Dark style has its own picture"
 msgstr ""
 
 #: crates/glimpse-settings/src/bind.rs:318
-#: crates/glimpse-settings/src/pages/wallpaper.rs:362
+#: crates/glimpse-settings/src/pages/wallpaper.rs:341
 msgid "Choose a Picture"
 msgstr ""
 
@@ -5561,27 +5561,27 @@ msgstr ""
 msgid "Playing on the right speaker"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wallpaper.rs:308
+#: crates/glimpse-settings/src/pages/wallpaper.rs:287
 msgid "Wallpapers per Display"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wallpaper.rs:346
+#: crates/glimpse-settings/src/pages/wallpaper.rs:325
 msgid "Add Picture"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wallpaper.rs:355
+#: crates/glimpse-settings/src/pages/wallpaper.rs:334
 msgid "This picture can’t be opened"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wallpaper.rs:426
+#: crates/glimpse-settings/src/pages/wallpaper.rs:405
 msgid "Overview Blur"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wallpaper.rs:437
+#: crates/glimpse-settings/src/pages/wallpaper.rs:416
 msgid "Same as Wallpaper"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wallpaper.rs:563
+#: crates/glimpse-settings/src/pages/wallpaper.rs:542
 msgid "Same Picture"
 msgstr ""
 
