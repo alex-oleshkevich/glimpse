@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-23 09:30+0100\n"
+"POT-Creation-Date: 2026-12-23 13:32+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -4783,7 +4783,7 @@ msgid "5 GHz"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/window.blp:22
-#: crates/glimpse-settings/src/app.rs:74 crates/glimpse-settings/src/app.rs:279
+#: crates/glimpse-settings/src/app.rs:75 crates/glimpse-settings/src/app.rs:292
 msgid "Settings"
 msgstr ""
 
@@ -4980,35 +4980,35 @@ msgstr ""
 msgid "Show Notifications"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:128
+#: crates/glimpse-settings/src/app.rs:133
 msgid "The setting was not saved"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:301
+#: crates/glimpse-settings/src/app.rs:314
 #: crates/glimpse-wallpaper/src/portal/notify.rs:145
 #: crates/glimpse-widgets/blueprints/shot_shortcuts.blp:107
 msgid "Undo"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:313
+#: crates/glimpse-settings/src/app.rs:326
 msgid "Your configuration can’t be changed right now"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:320
-#: crates/glimpse-settings/src/app.rs:327
+#: crates/glimpse-settings/src/app.rs:333
+#: crates/glimpse-settings/src/app.rs:340
 msgid "Nothing to reset on this page"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:321
-#: crates/glimpse-settings/src/app.rs:337
+#: crates/glimpse-settings/src/app.rs:334
+#: crates/glimpse-settings/src/app.rs:350
 msgid "Page reset"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:377
+#: crates/glimpse-settings/src/app.rs:390
 msgid "Reset"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:391
+#: crates/glimpse-settings/src/app.rs:404
 msgid "Nothing changed"
 msgstr ""
 

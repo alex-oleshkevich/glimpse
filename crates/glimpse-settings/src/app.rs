@@ -46,6 +46,7 @@ pub enum Input {
     Open(Page, Option<String>),
     Picked(u32),
     Search(bool),
+    Mark,
     Page(Output),
     Reset,
     Changed,
@@ -79,6 +80,10 @@ impl SimpleComponent for App {
             #[name = "shell"]
             #[wrap(Some)]
             set_content = &Shell {
+                #[template_child]
+                split {
+                    connect_collapsed_notify[sender] => move |_| sender.input(Input::Mark),
+                },
                 #[template_child]
                 sidebar {
                     connect_activated[sender] => move |_, at| sender.input(Input::Picked(at)),
@@ -163,6 +168,7 @@ impl SimpleComponent for App {
             Input::Open(page, dialog) => self.open(page, dialog.as_deref()),
             Input::Picked(at) => self.pick(at),
             Input::Search(on) => self.index(on),
+            Input::Mark => self.mark(),
             Input::Page(Output::Toast(title)) => {
                 self.toast(plain(&title));
             }
@@ -227,9 +233,18 @@ impl App {
             self.shell
                 .content
                 .set_title(&item.title().unwrap_or_default());
-            self.shell.sidebar.set_selected(item.index());
         }
+        self.mark();
         self.shell.split.set_show_content(true);
+    }
+
+    fn mark(&self) {
+        let selected = self
+            .current
+            .filter(|_| !self.shell.split.is_collapsed())
+            .and_then(|page| self.item(page))
+            .map_or(gtk::INVALID_LIST_POSITION, |item| item.index());
+        self.shell.sidebar.set_selected(selected);
     }
 
     fn pick(&mut self, at: u32) {
@@ -271,9 +286,7 @@ impl App {
         self.targets.clear();
         if !on {
             self.shell.results.set_title(None);
-            if let Some(item) = self.current.and_then(|page| self.item(page)) {
-                self.shell.sidebar.set_selected(item.index());
-            }
+            self.mark();
             return;
         }
         self.shell.results.set_title(Some(&gettext("Settings")));

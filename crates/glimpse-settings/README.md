@@ -13,6 +13,8 @@ and show only with `--sample`, which saves nothing.
 - **A page is one blueprint and one relm4 component.** `ui!` loads the blueprint as a relm4 widget
   template, so the file is a plain object that `just preview` can open.
 - **The order of `Page` is the order of the sidebar** in `window.blp`; pages that are not ready stay hidden there.
+- **A collapsed window selects nothing in the sidebar.** `AdwSidebar` scrolls to its selection in an idle loop
+  that never ends while the list is covered.
 - **Whatever a row leads to is a dialog**, never a page that slides in. Rows open one with the
   `dialog.open` action and its blueprint id. A dialog about one chosen item (a network, an applet)
   has the `item` class, which keeps it out of search and Reset.

@@ -33,11 +33,16 @@ impl Harness {
     }
 
     fn start(sample: Sample) -> Self {
+        Self::launch(sample, |_| {})
+    }
+
+    fn launch(sample: Sample, prepare: impl Fn(&relm4::component::Controller<App>)) -> Self {
         gtk::init().expect("a display");
         adw::init().expect("libadwaita");
         gio::resources_register_include!("glimpse-settings.gresource").expect("resources");
         crate::ui::load_styles();
         let app = App::builder().launch(sample).detach();
+        prepare(&app);
         app.widget().present();
         wait(200);
         Self { app }
@@ -96,6 +101,36 @@ fn the_sidebar_opens_every_page() {
     }
     let count = page_items(&sidebar).len();
     assert_eq!(count, Page::value_variants().len());
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_narrow_window_opened_on_a_page_goes_idle() {
+    let sample = Sample {
+        on: true,
+        compositor: Compositor::Hyprland,
+        adapters: 1,
+    };
+    let harness = Harness::launch(sample, |app| {
+        app.widget().set_default_size(500, 700);
+        app.emit(Input::Open(Page::About, None));
+    });
+    wait(1500);
+    let shell = harness.app.model().shell.clone();
+    assert!(shell.split.is_collapsed() && shell.split.shows_content());
+    let context = glib::MainContext::default();
+    let busy = (0..200)
+        .filter(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            context.iteration(false)
+        })
+        .count();
+    assert!(busy < 100, "{busy} of 200 rounds had work");
+    assert_eq!(shell.sidebar.selected(), gtk::INVALID_LIST_POSITION);
+    harness.app.widget().set_default_size(980, 720);
+    wait(500);
+    assert!(!shell.split.is_collapsed());
+    assert_eq!(shell.sidebar.selected(), Page::About as u32);
 }
 
 #[test]
