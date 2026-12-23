@@ -76,6 +76,9 @@ impl PopupState {
         let enabled = settings.enabled;
         let cap = settings.max_items as usize;
         self.settings = settings;
+        if let Some(placement) = &mut self.placement {
+            placement.edge = self.settings.edge;
+        }
         if !enabled {
             return self.clear();
         }

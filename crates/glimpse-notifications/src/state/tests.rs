@@ -201,7 +201,7 @@ fn equal_timestamps_are_ordered_by_newer_id() {
 }
 
 #[test]
-fn placement_prefers_config_then_focus_and_defers_changes_until_empty() {
+fn placement_prefers_config_then_focus_and_only_the_edge_changes_until_empty() {
     let mut settings = Notifications {
         monitor: Some("DP-2".to_owned()),
         ..Notifications::default()
@@ -218,7 +218,13 @@ fn placement_prefers_config_then_focus_and_defers_changes_until_empty() {
     settings.monitor = Some("missing".to_owned());
     settings.edge = NotificationEdge::BottomRight;
     state.configure(settings);
-    assert_eq!(state.placement().unwrap().edge, NotificationEdge::TopRight);
+    assert_eq!(
+        state.placement().unwrap(),
+        &Placement {
+            connector: Some("DP-2".to_owned()),
+            edge: NotificationEdge::BottomRight,
+        }
+    );
     state.hide(1);
     state.update(vec![note(2, "two"), note(1, "one")]);
     assert_eq!(
