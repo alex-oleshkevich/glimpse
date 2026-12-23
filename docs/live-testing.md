@@ -39,13 +39,11 @@ XDG_CONFIG_HOME="$SCRATCH/home/.config" glimpse-panel --config-dir "$SCRATCH/cfg
 
 ## Testing against a compositor
 
-A panel on a private bus needs `glimpse-compositor-niri` or `-hyprland` started on that bus. It
-reaches the compositor the environment names; point it with `NIRI_SOCKET` or
-`HYPRLAND_INSTANCE_SIGNATURE` (unsetting the other): spawn
-`niri -c <config>` or `Hyprland -c <config>`, diff `$XDG_RUNTIME_DIR` before and after to find the
-socket, export it. Neither compositor has a headless mode, so a nested instance always opens a
-window — do mutating tests there. A Unix socket path is capped near 108 bytes, so a daemon under
-test gets its socket in `$XDG_RUNTIME_DIR`, never in a long scratch path.
+A live test runs in the headless QEMU guest under `var/vm`, never on the user's session and never in
+a compositor nested in it; the `live-testing` skill describes the harness. A panel needs
+`glimpse-compositor-niri` or `-hyprland` started on its bus, which reaches the compositor that
+`NIRI_SOCKET` or `HYPRLAND_INSTANCE_SIGNATURE` names. A Unix socket path is capped near 108 bytes, so
+a daemon under test gets its socket in `$XDG_RUNTIME_DIR`, never in a long scratch path.
 
 **Urgency is set directly under niri and cannot be under Hyprland.** `niri msg action
 set-window-urgent --id <id>` marks a window and `unset-window-urgent` clears it, which is what

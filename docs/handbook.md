@@ -140,8 +140,8 @@ current `build.rs` never mentions — the give-away is that the missing name is 
 `touch crates/glimpse-widgets/build.rs` forces the recompile. Read the failing name against
 `build.rs` before believing anything is actually missing.
 
-Pointer and key input in a live run goes through wayland-mcp (registered in `.mcp.json`) on its
-sandbox target, never the host. `glimpse-wayland`'s `click` example, a `zwlr_virtual_pointer_v1`
+Pointer and key input in a live run goes through the wayland-mcp inside the QEMU guest, never the
+host. `glimpse-wayland`'s `click` example, a `zwlr_virtual_pointer_v1`
 bound to one output, is kept only for the unattended screenshot and video scripts. `ydotool` is not
 used: its `--absolute` is a relative move under pointer acceleration.
 

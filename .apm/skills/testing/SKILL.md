@@ -156,9 +156,7 @@ Every change to code that runs (not docs) is live-tested before the epic closes 
 one epic-level acceptance task when the beads share a surface), by a cheap capable model in a fresh
 session that did not write it: a sonnet subagent, or pi with DeepSeek
 (`pi -p --no-session -ne --no-mcp -ns -np --model openrouter/deepseek/deepseek-v4-flash-latest`).
-It follows the `live-testing` skill and runs ONE nested niri whose window moves to eDP-1
-immediately, never DP-2; it injects input only with the nested `WAYLAND_DISPLAY` set in the same
-command. Anything needing real outputs (gamma, multi-monitor) runs in the `var/vm` QEMU box. Its
+It follows the `live-testing` skill and runs everything in the headless `var/vm` QEMU guest. Its
 brief names the acceptance criteria to drive and whether it can read images (pixel analysis with
 `magick ... txt:` otherwise); its report says what it saw, not what it assumed.
 

@@ -142,11 +142,8 @@ resume: re-run the same command with the findings appended to the brief (fresh s
 - Live-test finished work before reporting it done or asking to merge, per `docs/live-testing.md`.
   Unit tests and review are not enough.
 - Builders and GTK tests never open a window: GTK runs on broadway (`timeout 1500 gtk4-broadwayd
-  :<n> & BP=$!; trap 'kill $BP' EXIT` in the same shell command, long-lived, never `timeout 20`). A live tester may run one nested niri whose window is
-  moved to eDP-1 immediately, never DP-2. Anything needing real outputs (gamma, multi-monitor) runs
-  in the `var/vm` QEMU box.
-- Inject input only with the nested `WAYLAND_DISPLAY` set in the same command, never on the user's
-  session.
+  :<n> & BP=$!; trap 'kill $BP' EXIT` in the same shell command, long-lived, never `timeout 20`). A live tester runs
+  everything, input included, in the headless `var/vm` QEMU guest, per the `live-testing` skill.
 - A test that writes the clipboard first backs up every offered mime type and restores the richest.
 
 ## Before reporting back
