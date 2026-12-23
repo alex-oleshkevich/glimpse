@@ -172,6 +172,12 @@ polling or using PipeWire**, since PipeWire is blind to raw V4L2 capture. **`app
 resource, and always the case for location**, since GeoClue has no per-client attribution; it takes
 no commands at all.
 
+**program launches** — `launch_command` starts an argv in a transient user service with no shell, from
+the process environment or, when asked, from a clean one built with `env -i`. The service is kept
+until its cgroup empties so whatever a launcher forks survives it. A start job ending other than
+`done` is an error; an unavailable user manager falls back to a direct spawn. `adopt_processes` moves
+running processes into a scope in `app.slice`. Both need a tokio context.
+
 **exec** — **the service never forks**: each start is a transient systemd user unit
 `app-glimpse-<panel>-<applet>-<slot>-<pid>-<n>.service` started through the injected `Launcher`, and
 systemd owns the process, its restart curve, cgroup, `MemoryMax` and logs. Applets run unconfined

@@ -1,6 +1,7 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::StreamExt;
@@ -8,12 +9,12 @@ use gettextrs::gettext;
 use glimpse_config::{
     Config, Documents, PANEL_STYLESHEET, Reload, Theme, watch_config, watch_theme,
 };
-use glimpse_dbus::{DEADLINE, freedesktop_notifications::FreedesktopNotificationsProxy};
+use glimpse_dbus::{Buses, DEADLINE, freedesktop_notifications::FreedesktopNotificationsProxy};
 use glimpse_widgets::{Styles, actions::ComponentActions, color_scheme};
 use gtk4::{accessible, gio, glib, graphene, prelude::*};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use relm4::{ComponentParts, ComponentSender, SimpleComponent};
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::task::JoinHandle;
 use zbus::zvariant::Value;
 
@@ -43,6 +44,7 @@ pub enum Input {
     Config(Box<Config>),
     ConfigVerdict(Result<(), String>),
     Theme(Reload<Theme>),
+    Token(oneshot::Sender<Option<String>>),
 }
 
 pub struct Init {
@@ -50,6 +52,7 @@ pub struct Init {
     pub failure: Option<String>,
     pub theme: Theme,
     pub session: zbus::Connection,
+    pub buses: Buses,
     pub inbox: relm4::Receiver<Input>,
     pub version: &'static str,
 }
@@ -129,6 +132,7 @@ pub struct App {
     pages: Vec<(Scope, Page)>,
     view: Option<View>,
     syncing: Rc<Cell<bool>>,
+    typed: String,
     kind: Rc<Cell<PageKind>>,
     fade: Option<glib::SourceId>,
     opening: u64,
@@ -139,6 +143,7 @@ pub struct App {
     styles: Styles,
     actions: ComponentActions,
     theme_watch: JoinHandle<()>,
+    _apps: gio::AppInfoMonitor,
 }
 
 #[relm4::component(pub)]
@@ -181,7 +186,27 @@ impl SimpleComponent for App {
 
         let (events, mut published) = mpsc::unbounded_channel::<Envelope>();
         let (ticks, mut fired) = mpsc::unbounded_channel::<Tick>();
-        let host = Host::new(crate::mock::plugins(&events), ticks);
+        let (tokens, mut requests) = mpsc::unbounded_channel();
+        let apps_changed = Arc::new(Notify::new());
+        let host = Host::new(
+            crate::builtin::plugins(
+                &events,
+                &init.session,
+                &init.buses,
+                &init.config,
+                tokens,
+                apps_changed.clone(),
+            ),
+            ticks,
+        );
+        let token_sender = sender.clone();
+        relm4::spawn(async move {
+            while let Some(reply) = requests.recv().await {
+                token_sender.input(Input::Token(reply));
+            }
+        });
+        let apps = gio::AppInfoMonitor::get();
+        apps.connect_changed(move |_| apps_changed.notify_one());
         let plugin_sender = sender.clone();
         relm4::spawn(async move {
             while let Some(envelope) = published.recv().await {
@@ -209,6 +234,7 @@ impl SimpleComponent for App {
             pages: Vec::new(),
             view: None,
             syncing,
+            typed: String::new(),
             kind,
             fade: None,
             opening: 0,
@@ -219,6 +245,7 @@ impl SimpleComponent for App {
             styles,
             actions,
             theme_watch,
+            _apps: apps,
         };
         model.reload_styles();
         model.flush_now(&sender);
@@ -236,7 +263,10 @@ impl SimpleComponent for App {
             Input::Text(_) | Input::Key(_) | Input::Click(_) | Input::Chosen(_)
                 if !self.window.is_visible() => {}
             Input::Text(text) if text == self.host.text() => {}
-            Input::Text(text) => self.search(&text, &sender),
+            Input::Text(text) => {
+                text.clone_into(&mut self.typed);
+                self.search(&text, &sender);
+            }
             Input::Key(command) => {
                 self.flush(&sender);
                 self.key(command, &sender);
@@ -309,6 +339,14 @@ impl SimpleComponent for App {
             Input::Theme(Reload::Recovered) => tracing::info!("stylesheet recovered"),
             Input::Theme(Reload::Rejected(reason)) => {
                 tracing::error!(%reason, "stylesheet rejected");
+            }
+            Input::Token(reply) => {
+                let token = self
+                    .window
+                    .is_visible()
+                    .then(glimpse_widgets::activation_token)
+                    .flatten();
+                let _ = reply.send(token);
             }
         }
     }
@@ -566,12 +604,13 @@ impl App {
         let controlled = page.controlled();
         let selected = page.selected();
         let parts = &self.parts;
-        if parts.entry.text() != view.text {
+        if self.typed != view.text && parts.entry.text() != view.text {
             self.syncing.set(true);
             parts.entry.set_text(&view.text);
             parts.entry.set_position(-1);
             self.syncing.set(false);
         }
+        self.typed.clone_from(&view.text);
         let placeholder = view
             .placeholder
             .clone()

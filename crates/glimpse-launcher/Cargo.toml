@@ -12,14 +12,19 @@ gtk-mcp = ["dep:gtk-mcp-agent"]
 
 [dependencies]
 anyhow.workspace = true
+chrono.workspace = true
 clap.workspace = true
 colorchoice-clap.workspace = true
+fend-core.workspace = true
 futures-util.workspace = true
 gettext-rs.workspace = true
 gio.workspace = true
+gio-unix = { workspace = true, features = ["v2_60"] }
 glib.workspace = true
+glimpse-compositors.workspace = true
 glimpse-config.workspace = true
 glimpse-dbus.workspace = true
+glimpse-services.workspace = true
 glimpse-utils.workspace = true
 glimpse-widgets.workspace = true
 gtk-mcp-agent = { workspace = true, optional = true }
@@ -34,6 +39,7 @@ tracing.workspace = true
 zbus.workspace = true
 
 [dev-dependencies]
+glimpse-dbus = { workspace = true, features = ["testing"] }
 glimpse-widgets = { workspace = true, features = ["preview"] }
 tokio = { workspace = true, features = ["test-util"] }
 

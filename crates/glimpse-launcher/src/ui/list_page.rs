@@ -1,6 +1,6 @@
 use gettextrs::gettext;
 use glimpse_widgets::{ActionRow, Row, RowTone, ToggleRow};
-use gtk4::{glib, prelude::*, subclass::prelude::*};
+use gtk4::{gio, glib, prelude::*, subclass::prelude::*};
 
 use super::answer_row::AnswerRow;
 use crate::host::{Empty, Kind, PluginId, RowKey, RowSpec, SectionView, Tone, View};
@@ -235,6 +235,7 @@ impl ListPage {
                     if spec.pushes() {
                         let chevron = gtk4::Image::from_icon_name("go-next-symbolic");
                         chevron.set_accessible_role(gtk4::AccessibleRole::Presentation);
+                        chevron.add_css_class("row__chevron");
                         row.upcast_ref::<Row>().set_end(&chevron);
                     }
                     row.upcast()
@@ -337,8 +338,20 @@ fn apply_row(widget: &gtk4::Widget, spec: &RowSpec) {
             row.set_value(spec.accessory.as_deref());
         }
         _ => {
-            row.set_icon_name(spec.icon.as_deref());
+            show_icon(row, spec.icon.as_deref());
             row.set_value(spec.accessory.as_deref());
         }
     }
+}
+
+fn show_icon(row: &Row, icon: Option<&str>) {
+    if icon.is_some_and(|name| !name.ends_with("-symbolic")) {
+        row.add_css_class("row--app");
+    } else {
+        row.remove_css_class("row--app");
+    }
+    row.set_gicon(
+        icon.and_then(|icon| gio::Icon::for_string(icon).ok())
+            .as_ref(),
+    );
 }

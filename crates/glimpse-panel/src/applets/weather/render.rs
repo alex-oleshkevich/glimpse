@@ -1,5 +1,6 @@
 use chrono::{DateTime, FixedOffset, Offset as _, TimeDelta, Utc};
 use gettextrs::{gettext, ngettext, pgettext};
+pub use glimpse_dbus::weather::wording;
 use glimpse_dbus::weather::{
     AlertSeverity, Condition, CurrentWeather, DayForecast, PlaceWeather, UnitSystem, WeatherAlert,
     reading, rounded,
@@ -10,32 +11,6 @@ pub const ALERT_ICON: &str = "dialog-warning-symbolic";
 /// How far ahead the nowcast looks. Beyond it a wet hour is tomorrow's weather rather than
 /// something worth interrupting the popover for.
 const NOWCAST: i64 = 180;
-
-pub fn wording(condition: Condition) -> Option<String> {
-    Some(match condition {
-        Condition::ClearSky => gettext("Clear"),
-        Condition::MainlyClear => gettext("Mainly clear"),
-        Condition::PartlyCloudy => gettext("Partly cloudy"),
-        Condition::Overcast => gettext("Overcast"),
-        Condition::Fog => gettext("Fog"),
-        Condition::Drizzle => gettext("Drizzle"),
-        Condition::FreezingDrizzle => gettext("Freezing drizzle"),
-        Condition::LightRain => gettext("Light rain"),
-        Condition::Rain => gettext("Rain"),
-        Condition::HeavyRain => gettext("Heavy rain"),
-        Condition::FreezingRain => gettext("Freezing rain"),
-        Condition::LightSnow => gettext("Light snow"),
-        Condition::Snow => gettext("Snow"),
-        Condition::HeavySnow => gettext("Heavy snow"),
-        Condition::SnowGrains => gettext("Snow grains"),
-        Condition::Sleet => gettext("Sleet"),
-        Condition::RainShowers => gettext("Rain showers"),
-        Condition::SnowShowers => gettext("Snow showers"),
-        Condition::Thunderstorm => gettext("Thunderstorm"),
-        Condition::ThunderstormWithHail => gettext("Thunderstorm with hail"),
-        Condition::Unknown => return None,
-    })
-}
 
 fn wet(condition: Condition) -> bool {
     match condition {

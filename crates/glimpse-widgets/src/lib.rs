@@ -114,7 +114,7 @@ pub use calendar_popover::CalendarPopover;
 pub use choice_list::{Choice, ChoiceList};
 pub use clipboard_list::{Actions as ClipActions, Clip, ClipAction, ClipboardList};
 pub use clipboard_popover::ClipboardPopover;
-pub use connection::roundtrip;
+pub use connection::{activation_token, roundtrip};
 pub use container::{Container, Paint as ContainerPaint};
 pub use display_list::{Display, DisplayList, DisplayLogical, DisplayMode};
 pub use display_popover::{DisplayPopover, NightLight};

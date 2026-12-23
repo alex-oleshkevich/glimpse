@@ -8,6 +8,8 @@ const SECTION_MAX: usize = 64;
 const VALUE_MAX: usize = 64;
 const COPY_MAX: usize = 65_536;
 const ICON_MAX: usize = 128;
+const ICON_PATH_MAX: usize = 4096;
+const ICON_EXTENSIONS: &[&str] = &["png", "svg", "xpm"];
 const URI_MAX: usize = 2048;
 const KEYWORDS_MAX: usize = 16;
 const ACTIONS_MAX: usize = 8;
@@ -162,7 +164,7 @@ pub fn admit(row: RowSpec) -> Result<RowSpec, Rejected> {
         kind,
         title: capped(&row.title, TEXT_MAX),
         subtitle: text(row.subtitle, TEXT_MAX),
-        icon: row.icon.filter(|icon| icon_name(icon)),
+        icon: row.icon.filter(|icon| icon_name(icon) || icon_path(icon)),
         accessory: text(row.accessory, ACCESSORY_MAX),
         keywords: row
             .keywords
@@ -248,6 +250,17 @@ fn icon_name(icon: &str) -> bool {
         && icon
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+}
+
+fn icon_path(icon: &str) -> bool {
+    let path = std::path::Path::new(icon);
+    icon.len() <= ICON_PATH_MAX
+        && path.is_absolute()
+        && !icon.chars().any(hostile)
+        && path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| ICON_EXTENSIONS.contains(&extension))
 }
 
 #[cfg(test)]

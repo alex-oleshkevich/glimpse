@@ -81,7 +81,7 @@ fn pid_alive(pid: u32) -> bool {
     Path::new("/proc").join(pid.to_string()).exists()
 }
 
-fn set_env(env: &mut Vec<(String, String)>, name: String, value: String) {
+pub(super) fn set_env(env: &mut Vec<(String, String)>, name: String, value: String) {
     if value.contains('\0') {
         return;
     }

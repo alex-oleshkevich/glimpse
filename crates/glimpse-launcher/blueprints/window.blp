@@ -21,6 +21,10 @@ Gtk.Box card {
       tooltip-text: _("Back");
       valign: center;
       focus-on-click: false;
+
+      styles [
+        "flat",
+      ]
     }
 
     Gtk.SearchEntry entry {
@@ -59,11 +63,28 @@ Gtk.Box card {
     }
 
     Gtk.MenuButton actions {
-      label: _("Actions");
       tooltip-text: _("Actions (Ctrl+K)");
       direction: up;
       sensitive: false;
-      always-show-arrow: true;
+
+      child: Gtk.Box {
+        Gtk.Label {
+          label: _("Actions");
+        }
+
+        Gtk.Label {
+          label: _("Ctrl+K");
+          accessible-role: presentation;
+
+          styles [
+            "launcher-actions__accel",
+          ]
+        }
+      };
+
+      styles [
+        "flat",
+      ]
     }
   }
 }

@@ -1,6 +1,6 @@
 use std::path::{Component, Path, PathBuf};
 
-use gio::prelude::AppInfoExt;
+use gio::prelude::{AppInfoExt, IconExt};
 use gio_unix::DesktopAppInfo;
 
 pub const INTERFACE: &str = "me.aresa.Glimpse.Applet1";
@@ -17,6 +17,20 @@ pub struct Entry {
     pub icon: Option<String>,
     pub path: PathBuf,
     pub exec: String,
+}
+
+pub fn desktop_icon(id: &str) -> Option<String> {
+    if id.is_empty() || id.contains('/') || id.contains('\0') {
+        return None;
+    }
+    let desktop_id = match id.ends_with(".desktop") {
+        true => id.to_owned(),
+        false => format!("{id}.desktop"),
+    };
+    DesktopAppInfo::new(&desktop_id)?
+        .icon()?
+        .to_string()
+        .map(|name| name.to_string())
 }
 
 pub struct DesktopCatalog;

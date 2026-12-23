@@ -580,6 +580,40 @@ impl IdleProviderHandle {
     }
 }
 
+pub fn manual_holds(records: &[IdleInhibitorRecord]) -> Vec<&IdleInhibitorRecord> {
+    records
+        .iter()
+        .filter(|record| {
+            record.can_release
+                && record.source.kind == SourceKind::Login1
+                && record.who == "glimpse-idle"
+                && record.why == "Manual hold"
+        })
+        .collect()
+}
+
+pub fn hold_ids_to_release(snapshot: &[IdleInhibitorRecord], keep: Option<u64>) -> Vec<u64> {
+    let mut ids: Vec<_> = manual_holds(snapshot)
+        .into_iter()
+        .map(|record| record.id)
+        .filter(|id| Some(*id) != keep)
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    ids
+}
+
+pub fn release_result(result: Result<(), IdleProviderError>) -> Result<(), IdleProviderError> {
+    match result {
+        Err(IdleProviderError::UnknownObject) => Ok(()),
+        result => result,
+    }
+}
+
+pub fn keep_awake_available(state: &IdleProviderState) -> bool {
+    state.available && state.health.login1.kind == HealthKind::Ready
+}
+
 #[cfg(test)]
 #[path = "../../tests/unit/clients/idle.rs"]
 pub(crate) mod tests;

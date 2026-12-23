@@ -118,6 +118,16 @@ impl Sink {
         });
     }
 
+    pub fn remove(&self, scope: Scope, keys: Vec<String>) {
+        self.send(Event::Publish {
+            scope,
+            query: None,
+            rows: Vec::new(),
+            remove: keys,
+            done: false,
+        });
+    }
+
     pub fn finish(&self, activation: ActivationId, outcome: Outcome) {
         self.send(Event::Finished {
             activation,

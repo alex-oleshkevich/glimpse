@@ -1,7 +1,9 @@
 use chrono::{DateTime, Duration, Local, TimeZone, Timelike, Utc};
 use gettextrs::gettext;
 use glimpse_config::BatteryIndicatorStyle;
-use glimpse_dbus::idle::{HealthKind, IdleProviderState};
+use glimpse_dbus::idle::IdleProviderState;
+pub use glimpse_dbus::idle::keep_awake_available;
+use glimpse_dbus::power_profiles::{profile_icon, profile_label};
 use glimpse_dbus::upower::{ChargeState, DeviceKind, Technology, WarningLevel};
 use glimpse_services::{BatteryHistoryPoint, BatteryState, BatterySupply, Charge, Profiles};
 use glimpse_widgets::{
@@ -248,10 +250,6 @@ pub fn unplugged_at(
     }
 }
 
-pub fn keep_awake_available(state: &IdleProviderState) -> bool {
-    state.available && state.health.login1.kind == HealthKind::Ready
-}
-
 pub fn history_minute<Tz: TimeZone>(now: DateTime<Tz>) -> DateTime<Tz> {
     now.clone()
         - Duration::seconds(now.timestamp().rem_euclid(60))
@@ -397,15 +395,6 @@ fn warning(level: WarningLevel) -> (Option<Severity>, bool) {
     }
 }
 
-fn profile_label(name: &str) -> String {
-    match name {
-        "power-saver" => gettext("Power saver"),
-        "balanced" => gettext("Balanced"),
-        "performance" => gettext("Performance"),
-        other => other.to_owned(),
-    }
-}
-
 fn profile_detail(name: &str, degraded: Option<&str>) -> String {
     match name {
         "performance" => match degraded {
@@ -414,14 +403,6 @@ fn profile_detail(name: &str, degraded: Option<&str>) -> String {
             _ => String::new(),
         },
         _ => String::new(),
-    }
-}
-
-fn profile_icon(name: &str) -> &'static str {
-    match name {
-        "power-saver" => "power-profile-power-saver-symbolic",
-        "performance" => "power-profile-performance-symbolic",
-        _ => "power-profile-balanced-symbolic",
     }
 }
 

@@ -198,6 +198,17 @@ impl NightLightProviderHandle {
     }
 }
 
+pub fn switch_on(schedule: &str) -> bool {
+    schedule != "off"
+}
+
+pub fn night_mode<'a>(schedule: &'a str, configured: &'a str) -> &'a str {
+    [schedule, configured]
+        .into_iter()
+        .find(|mode| switch_on(mode))
+        .unwrap_or("automatic")
+}
+
 #[cfg(test)]
 #[path = "../../tests/unit/clients/night_light.rs"]
 pub(crate) mod tests;

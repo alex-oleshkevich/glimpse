@@ -27,6 +27,7 @@ config = { version = "0.15.25", default-features = false, features = ["toml"] }
 ddc = "0.2.2"
 ddc-i2c = { version = "0.2.2", default-features = false, features = ["i2c-linux"] }
 dirs = "6"
+fend-core = "1.5.9"
 futures-util = { version = "0.3", features = ["sink"] }
 gettext-rs = "0.8.0"
 gio = "0.22"

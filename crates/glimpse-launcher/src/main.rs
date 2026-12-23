@@ -3,11 +3,12 @@ mod errors;
 
 use std::process::ExitCode;
 
-use anyhow::{Context as _, Result};
+use anyhow::{Context as _, Result, anyhow};
 use clap::Parser;
 use cli::Cli;
 use errors::{AlreadyRunning, NoLayerShell};
 use glimpse_config::{Documents, PANEL_STYLESHEET};
+use glimpse_dbus::Buses;
 use glimpse_dbus::launcher::{LAUNCHER_BUS_NAME, LAUNCHER_PATH};
 use glimpse_launcher::{app, bus};
 use glimpse_utils::{init_app_tracing, init_translations};
@@ -47,7 +48,7 @@ fn daemon() -> Result<()> {
         .build()?;
     let _entered = runtime.enter();
     let (input, inbox) = relm4::channel();
-    let session = runtime.block_on(connect(input))?;
+    let (session, buses) = runtime.block_on(connect(input))?;
     runtime.block_on(watch_shutdown())?;
 
     let theme =
@@ -70,16 +71,20 @@ fn daemon() -> Result<()> {
         failure: failure.map(|error| error.to_string()),
         theme,
         session,
+        buses,
         inbox,
         version: cli::build::PKG_VERSION,
     });
     Ok(())
 }
 
-async fn connect(input: relm4::Sender<app::Input>) -> Result<zbus::Connection> {
-    let session = zbus::Connection::session()
-        .await
-        .context("connect to the session bus")?;
+async fn connect(input: relm4::Sender<app::Input>) -> Result<(zbus::Connection, Buses)> {
+    let buses = Buses::connect().await;
+    let session = buses
+        .session_bus()
+        .map_err(|reason| anyhow!("{reason}"))
+        .context("connect to the session bus")?
+        .clone();
     session
         .object_server()
         .at(LAUNCHER_PATH, bus::Server::new(input))
@@ -89,7 +94,7 @@ async fn connect(input: relm4::Sender<app::Input>) -> Result<zbus::Connection> {
         tracing::debug!("{error:#}");
         return Err(AlreadyRunning.into());
     }
-    Ok(session)
+    Ok((session, buses))
 }
 
 async fn watch_shutdown() -> Result<()> {

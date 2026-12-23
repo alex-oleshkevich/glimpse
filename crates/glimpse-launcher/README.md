@@ -13,21 +13,22 @@ back before the surface unmaps. The binary has no client subcommands: every bina
 starts slowly, so a hotkey goes through `glimpsectl`, which does not link GTK.
 
 **The host owns order, selection and time; GTK renders the result.** Plugins publish rows into the
-host behind the `Plugin` trait and never touch widgets. Every event carries the generation of the
-show it belongs to; an answer also carries its query, and an activation belongs to the query and
-page that started it, so a new search or a page change makes its `Push`, `Hide` and `Status` change
+host behind the `Plugin` trait and never touch widgets. `Push`, `Pop` and `Finished` carry the
+generation of the show they belong to; an answer carries its query, and an activation belongs to the
+query and page that started it, so a new search or a page change makes its `Push`, `Hide` and `Status` change
 nothing; a failure is always a notification, and a finished toggle always ends its busy state. A live update without a query only replaces a row that is already a result; it never adds
 one, except on a page the plugin owns. The host admits each row (a key is rejected, never cleaned;
-text is capped at 256 characters, ellipsis included, and literal; an icon must be a theme name; only `http`, `https`,
+text is capped at 256 characters, ellipsis included, and literal; an icon must be a theme name, or
+for a built-in row an absolute png, svg or xpm path; only `http`, `https`,
 `mailto` and `file` links open) and keeps at most 50 root rows per plugin. Once the user has moved
 the selection, late rows land after the rows already shown and the selection keeps its key; a
 removed selection passes to its nearest survivor. A plugin's previous rows stay until its first
 publication for the new query replaces them, even an empty one. Deadlines are tokio
 timers for one query: a bar spinner after 250 ms, a section spinner after 1 s, a retry row after 3 s;
 they stop once every plugin has answered. Hiding aborts every plugin query, activation and toggle
-task and every deadline, drops pages and rows, empties the root list, the entry, the footer and the
-actions menu, takes focus off the entry, and tells plugins to stop live work. Input that arrives
-while hidden is ignored.
+task and every deadline, drops pages and typed rows, empties the entry, the footer and the actions
+menu, and takes focus off the entry; it keeps the start list, which live publications keep fresh.
+Input that arrives while hidden is ignored.
 
 **A toggle is optimistic until its plugin finishes.** The row shows the requested state as busy;
 the plugin's last published value wins when it finishes. A failure is a notification, never text in
@@ -48,6 +49,9 @@ entry; Tab opens a row that pushes a page, else moves to the Actions button when
 actions. Fixed structure lives in Blueprint, and styles live in the glimpse theme under the
 `launcher-` classes.
 
-The rows shipped now are mock plugins (`src/mock/`) with fixed, untranslated fixture data that
-exercise every row type and timing case: `=2+2`, `:`, `!rows`, `!late`, `!loading`, `!stale`,
-`!timeout`, `!stopped` and `!none` show them.
+Built-ins run in-process: the host sends the empty query once, at boot, and equal scores rank by
+relevance. Apps keeps desktop ids in `state_dir()/launcher/recent-apps`; shell history is memory
+only. A start asks the window for a token; a `Terminal=` entry starts through GIO in a scope.
+An in-process service mirror runs only while the launcher is shown; `toggles` holds the Network
+and Bluetooth mirrors it shares with `devices`. The weather, calendar and idle followers are always
+on; clipboard, power profiles and the compositor are read only while shown.

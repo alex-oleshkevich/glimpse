@@ -3,7 +3,8 @@ use std::rc::Rc;
 
 use chrono::{DateTime, Local};
 use gettextrs::gettext;
-use glimpse_dbus::idle::{IdleInhibitorRecord, IdleProviderError, IdleProviderHandle, SourceKind};
+use glimpse_dbus::idle::{IdleInhibitorRecord, IdleProviderError, IdleProviderHandle};
+pub use glimpse_dbus::idle::{hold_ids_to_release, manual_holds, release_result};
 use glimpse_dbus::notifications::NotificationsProviderHandle;
 
 use crate::applet::{Opener, Report, report_failure};
@@ -12,18 +13,6 @@ pub type Failure = Rc<dyn Fn(&'static str, IdleProviderError)>;
 
 pub fn awake_until(time: &str) -> String {
     gettext("Awake until {time}").replace("{time}", time)
-}
-
-pub fn manual_holds(records: &[IdleInhibitorRecord]) -> Vec<&IdleInhibitorRecord> {
-    records
-        .iter()
-        .filter(|record| {
-            record.can_release
-                && record.source.kind == SourceKind::Login1
-                && record.who == "glimpse-idle"
-                && record.why == "Manual hold"
-        })
-        .collect()
 }
 
 pub fn deadline(
@@ -63,17 +52,6 @@ pub fn request(
     });
 }
 
-pub fn hold_ids_to_release(snapshot: &[IdleInhibitorRecord], keep: Option<u64>) -> Vec<u64> {
-    let mut ids: Vec<_> = manual_holds(snapshot)
-        .into_iter()
-        .map(|record| record.id)
-        .filter(|id| Some(*id) != keep)
-        .collect();
-    ids.sort_unstable();
-    ids.dedup();
-    ids
-}
-
 pub fn toggle(idle: &IdleProviderHandle, opener: Opener, on: bool, failed: Failure) {
     if on {
         request(idle, opener, 0, || {}, failed);
@@ -98,13 +76,6 @@ async fn release(idle: &IdleProviderHandle, id: u64) -> Result<(), IdleProviderE
         return Ok(());
     }
     release_result(idle.release(id).await)
-}
-
-pub fn release_result(result: Result<(), IdleProviderError>) -> Result<(), IdleProviderError> {
-    match result {
-        Err(IdleProviderError::UnknownObject) => Ok(()),
-        result => result,
-    }
 }
 
 pub fn hold_failure(

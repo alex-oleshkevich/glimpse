@@ -1,4 +1,5 @@
 use gettextrs::gettext;
+pub use glimpse_dbus::night_light::{night_mode, switch_on};
 use glimpse_services::{BrightnessKind, BrightnessSource, OutputInfo};
 
 pub const CHIP_ICON: &str = "display-brightness-symbolic";
@@ -116,17 +117,6 @@ pub fn brightness_tooltip(name: Option<&str>, percent: u32, format: Option<&str>
             .replace("{percent}", &percent_text),
         None => gettext("{percent}%").replace("{percent}", &percent_text),
     }
-}
-
-pub fn switch_on(schedule: &str) -> bool {
-    schedule != "off"
-}
-
-pub fn night_mode<'a>(schedule: &'a str, configured: &'a str) -> &'a str {
-    [schedule, configured]
-        .into_iter()
-        .find(|mode| switch_on(mode))
-        .unwrap_or("automatic")
 }
 
 pub fn source_icon(kind: BrightnessKind) -> &'static str {

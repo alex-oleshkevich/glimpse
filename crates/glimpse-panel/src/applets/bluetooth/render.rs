@@ -199,7 +199,7 @@ fn entry(device: &Device, place: Place) -> Entry {
         id: device.id.as_str().to_owned(),
         title: glimpse_utils::clean(&device.name, NAME_CAP),
         problem: problem(device),
-        icon: icon(device.icon).to_owned(),
+        icon: device.icon.icon_name().to_owned(),
         place,
         busy: device.busy.is_some(),
     }
@@ -300,23 +300,6 @@ pub fn wording(failure: Failure) -> String {
             "This computer could not open a connection to the device. Try again, or switch Bluetooth off and on.",
         ),
         Failure::Unknown => gettext("Bluetooth could not complete that."),
-    }
-}
-
-pub fn icon(icon: DeviceIcon) -> &'static str {
-    match icon {
-        DeviceIcon::Headset => "audio-headset-symbolic",
-        DeviceIcon::Headphones => "audio-headphones-symbolic",
-        DeviceIcon::Speakers => "audio-speakers-symbolic",
-        DeviceIcon::Keyboard => "input-keyboard-symbolic",
-        DeviceIcon::Mouse => "input-mouse-symbolic",
-        DeviceIcon::Gamepad => "input-gaming-symbolic",
-        DeviceIcon::Tablet => "input-tablet-symbolic",
-        DeviceIcon::Phone => "phone-symbolic",
-        DeviceIcon::Computer => "computer-symbolic",
-        DeviceIcon::Display => "video-display-symbolic",
-        DeviceIcon::Printer => "printer-symbolic",
-        DeviceIcon::Unknown => "bluetooth-symbolic",
     }
 }
 

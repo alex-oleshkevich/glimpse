@@ -271,6 +271,25 @@ pub fn is_synthesized_name(alias: &str, address: &str) -> bool {
             })
 }
 
+impl DeviceIcon {
+    pub fn icon_name(self) -> &'static str {
+        match self {
+            DeviceIcon::Headset => "audio-headset-symbolic",
+            DeviceIcon::Headphones => "audio-headphones-symbolic",
+            DeviceIcon::Speakers => "audio-speakers-symbolic",
+            DeviceIcon::Keyboard => "input-keyboard-symbolic",
+            DeviceIcon::Mouse => "input-mouse-symbolic",
+            DeviceIcon::Gamepad => "input-gaming-symbolic",
+            DeviceIcon::Tablet => "input-tablet-symbolic",
+            DeviceIcon::Phone => "phone-symbolic",
+            DeviceIcon::Computer => "computer-symbolic",
+            DeviceIcon::Display => "video-display-symbolic",
+            DeviceIcon::Printer => "printer-symbolic",
+            DeviceIcon::Unknown => "bluetooth-symbolic",
+        }
+    }
+}
+
 pub fn device_icon(icon: Option<&str>, class: Option<u32>) -> DeviceIcon {
     match icon {
         Some("audio-headset") => return DeviceIcon::Headset,

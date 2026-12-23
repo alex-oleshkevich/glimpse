@@ -41,6 +41,30 @@ fn an_icon_that_is_not_a_theme_name_is_dropped() {
 }
 
 #[test]
+fn a_built_in_icon_may_be_an_absolute_image_path() {
+    let long = format!("/{}.png", "a".repeat(4096));
+    let icon = |icon: &str| {
+        admit(RowSpec {
+            icon: Some(icon.to_owned()),
+            ..menu("app", "App")
+        })
+        .expect("admitted")
+        .icon
+    };
+    for kept in [
+        "/usr/share/pixmaps/x.png",
+        "/opt/a.svg",
+        "/x.xpm",
+        "mail-unread-symbolic",
+    ] {
+        assert_eq!(icon(kept).as_deref(), Some(kept));
+    }
+    for dropped in ["/etc/passwd", "/a\u{202e}.png", long.as_str()] {
+        assert_eq!(icon(dropped), None);
+    }
+}
+
+#[test]
 fn only_web_mail_and_file_uris_open() {
     let row = RowSpec {
         actions: vec![

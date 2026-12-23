@@ -24,7 +24,7 @@ fn transient_names_escape_program_basenames() {
         ("/usr/bin/a-b.c é", "a\\x2db.c\\x20\\xc3\\xa9"),
         (".a_:@\\", "\\x2ea_:\\x40\\x5c"),
     ] {
-        let (unit, _) = transient_unit(&[program.to_owned()], "/resolved", "42-7", None, &[]);
+        let (unit, _) = transient_unit(&[program.to_owned()], "/resolved", "42-7", None, None, &[]);
         assert_eq!(unit, format!("app-glimpse-{escaped}-42-7.service"));
     }
 }
@@ -36,6 +36,7 @@ fn an_inheriting_unit_keeps_argv_and_carries_the_environment() {
         &command,
         "/usr/bin/a-b",
         "42-7",
+        None,
         None,
         &pairs(&[("PATH", "/usr/bin"), ("A", "1")]),
     );
@@ -68,6 +69,7 @@ fn a_clean_unit_runs_the_program_under_env_dash_i() {
         &command,
         "/usr/bin/a-b",
         "42-7",
+        None,
         Some("/usr/bin/env"),
         &pairs(&[("DISPLAY", ":0"), ("A", "1")]),
     );
@@ -151,4 +153,27 @@ fn only_a_job_that_finished_otherwise_than_done_is_an_error() {
         let error = finished(Some(result)).expect_err(result);
         assert!(error.message().contains(result), "{error}");
     }
+}
+
+#[test]
+fn a_working_directory_becomes_the_unit_working_directory() {
+    let command = vec!["a".to_owned()];
+    let unit = |cwd| transient_unit(&command, "/usr/bin/a", "42-7", cwd, None, &[]).1;
+    assert_eq!(
+        property(&unit(Some(Path::new("/srv"))), "WorkingDirectory"),
+        &Value::from("/srv")
+    );
+    assert!(unit(None).iter().all(|(key, _)| *key != "WorkingDirectory"));
+}
+
+#[test]
+fn a_scope_adopts_the_pids_in_app_slice() {
+    let (unit, properties) = scope_unit("google-chrome", "42-7", &[9, 10]);
+    assert_eq!(unit, "app-glimpse-google\\x2dchrome-42-7.scope");
+    assert_eq!(property(&properties, "PIDs"), &Value::from(vec![9_u32, 10]));
+    assert_eq!(property(&properties, "Slice"), &Value::from("app.slice"));
+    assert_eq!(
+        property(&properties, "CollectMode"),
+        &Value::from("inactive-or-failed")
+    );
 }

@@ -26,3 +26,13 @@ pub(crate) fn of(display: &gdk::Display) -> io::Result<Connection> {
 pub fn roundtrip(display: &gdk::Display) -> io::Result<()> {
     of(display)?.roundtrip().map(drop).map_err(io::Error::other)
 }
+
+pub fn activation_token() -> Option<String> {
+    if !gtk4::is_initialized_main_thread() {
+        return None;
+    }
+    let token = gdk::Display::default()?
+        .app_launch_context()
+        .startup_notify_id(gtk4::gio::AppInfo::NONE, &[])?;
+    (!token.is_empty()).then(|| token.into())
+}

@@ -120,6 +120,64 @@ impl RemovableState {
     }
 }
 
+pub fn shown(drive: &Drive) -> bool {
+    drive.media_available || !drive.volumes.is_empty()
+}
+
+pub fn main_volume(drive: &Drive) -> Option<&Volume> {
+    drive.volumes.iter().reduce(|best, volume| {
+        if volume.size > best.size {
+            volume
+        } else {
+            best
+        }
+    })
+}
+
+pub fn drive_icon(drive: &Drive) -> &'static str {
+    if drive.volumes.len() > 1 {
+        return "drive-multidisk-symbolic";
+    }
+    media_icon(drive.media)
+}
+
+fn media_icon(media: Media) -> &'static str {
+    match media {
+        Media::OpticalCd
+        | Media::OpticalCdR
+        | Media::OpticalCdRw
+        | Media::OpticalDvd
+        | Media::OpticalDvdR
+        | Media::OpticalDvdRw
+        | Media::OpticalDvdRam
+        | Media::OpticalDvdPlusR
+        | Media::OpticalDvdPlusRDl
+        | Media::OpticalDvdPlusRw
+        | Media::OpticalDvdPlusRwDl
+        | Media::OpticalBd
+        | Media::OpticalBdR
+        | Media::OpticalBdRe
+        | Media::OpticalHddvd
+        | Media::OpticalHddvdR
+        | Media::OpticalHddvdRw
+        | Media::OpticalMo
+        | Media::OpticalMrw
+        | Media::OpticalMrwW => "drive-optical-symbolic",
+        Media::Thumb
+        | Media::Flash
+        | Media::FlashCf
+        | Media::FlashMmc
+        | Media::FlashMs
+        | Media::FlashSd
+        | Media::FlashSdhc
+        | Media::FlashSdio
+        | Media::FlashSdxc
+        | Media::FlashSm => "media-flash-symbolic",
+        Media::Floppy | Media::FloppyJaz | Media::FloppyZip => "media-floppy-symbolic",
+        Media::Other => "drive-harddisk-usb-symbolic",
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     capacity_interval: Option<std::time::Duration>,

@@ -2362,7 +2362,7 @@ listrow.row--selected {
 }
 
 .answer-row > box {
-    border-spacing: var(--row-gap, 0.625rem);
+    border-spacing: 0;
 }
 
 .answer-row__value {
@@ -2423,6 +2423,35 @@ listrow.row--selected {
     min-height: 1.9rem;
     padding: 0 0.6rem;
     font-size: var(--gl-text-caption, 0.85rem);
+    font-weight: normal;
+}
+
+.launcher-footer menubutton > button > box {
+    border-spacing: 0.5rem;
+}
+
+.launcher-search > button {
+    min-width: 2rem;
+    min-height: 2rem;
+    padding: 0;
+    border-radius: var(--row-radius, 0.7rem);
+}
+
+.launcher-card listrow .row__icon {
+    -gtk-icon-size: 1.375rem;
+    color: var(--gl-surface-fg, currentColor);
+}
+
+.launcher-card listrow.row--app .row__icon {
+    -gtk-icon-size: 1.65rem;
+}
+
+.launcher-card .row__chevron {
+    color: var(--gl-dim, alpha(currentColor, 0.38));
+}
+
+.launcher-actions row:focus-visible {
+    outline-color: transparent;
 }
 
 .launcher-actions > contents {

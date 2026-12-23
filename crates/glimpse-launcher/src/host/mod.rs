@@ -21,12 +21,13 @@ pub use row::{
     admit_text,
 };
 
-const ROOT_ROWS_MAX: usize = 50;
+pub const ROOT_ROWS_MAX: usize = 50;
 const STACK_MAX: usize = 8;
 const SPIN_AFTER: Duration = Duration::from_millis(250);
 const SECTION_AFTER: Duration = Duration::from_secs(1);
 const TIMEOUT_AFTER: Duration = Duration::from_secs(3);
 const TIMEOUT_KEY: &str = "\0timeout";
+const START: QueryId = QueryId(0);
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RowKey {
@@ -182,21 +183,48 @@ pub struct Host {
     rows: HashMap<(PluginId, Scope), Vec<RowSpec>>,
     toggles: HashMap<(Scope, RowKey), (ActivationId, bool, QueryId)>,
     turns: u64,
+    start_rows: HashMap<PluginId, Vec<RowSpec>>,
+    start_done: HashSet<PluginId>,
 }
 
 impl Host {
     pub fn new(mut plugins: Vec<PluginHandle>, ticks: mpsc::UnboundedSender<Tick>) -> Self {
         plugins.sort_by_key(|plugin| Reverse(plugin.manifest.priority));
-        Self {
+        let mut host = Self {
             plugins,
             ticks,
             ranker: Ranker::new(),
             generation: Generation(0),
             counter: 0,
-            stack: vec![Level::new(Scope::Root, QueryId(0))],
+            stack: vec![Level::new(Scope::Root, START)],
             rows: HashMap::new(),
             toggles: HashMap::new(),
             turns: 0,
+            start_rows: HashMap::new(),
+            start_done: HashSet::new(),
+        };
+        host.ask_start();
+        host
+    }
+
+    fn ask_start(&mut self) {
+        for id in targets(&self.plugins, &self.stack[0], "") {
+            if self.start_done.contains(&id) {
+                continue;
+            }
+            let activation = ActivationId(self.next());
+            self.stack[0].activations.push((activation, id));
+            if let Some(plugin) = self.plugin(id) {
+                plugin.query(
+                    Query {
+                        id: START,
+                        scope: Scope::Root,
+                        text: String::new(),
+                        activation,
+                    },
+                    self.generation,
+                );
+            }
         }
     }
 
@@ -222,20 +250,23 @@ impl Host {
         let query = self.stack[0].query;
         self.stack[0].stop_timers();
         for plugin in &self.plugins {
-            plugin.cancel(query);
+            if query != START {
+                plugin.cancel(query);
+            }
             plugin.visibility(false, self.generation);
         }
         self.generation.0 += 1;
-        let fresh = QueryId(self.next());
-        self.stack[0] = Level::new(Scope::Root, fresh);
+        self.stack[0] = Level::new(Scope::Root, START);
         self.rows.clear();
         self.toggles.clear();
+        self.ask_start();
     }
 
     pub fn search(&mut self, text: &str) {
-        let id = QueryId(self.next());
-        let generation = self.generation;
         let top = self.stack.len() - 1;
+        let start = top == 0 && text.is_empty();
+        let id = if start { START } else { QueryId(self.next()) };
+        let generation = self.generation;
         let targets = targets(&self.plugins, &self.stack[top], text);
         let activations: Vec<(ActivationId, PluginId)> = targets
             .iter()
@@ -256,7 +287,8 @@ impl Host {
         level.activations.clone_from(&activations);
         for plugin in &self.plugins {
             let plugin_id = plugin.manifest.id;
-            if let Some((activation, _)) = activations.iter().find(|(_, id)| *id == plugin_id) {
+            let target = activations.iter().find(|(_, id)| *id == plugin_id);
+            if let (false, Some((activation, _))) = (start, target) {
                 level.pending.insert(plugin_id);
                 plugin.query(
                     Query {
@@ -268,7 +300,9 @@ impl Host {
                     generation,
                 );
             } else {
-                plugin.cancel(previous);
+                if previous != START {
+                    plugin.cancel(previous);
+                }
                 if level.owner.is_none() {
                     self.rows.remove(&(plugin_id, level.scope));
                 }
@@ -327,7 +361,8 @@ impl Host {
     }
 
     pub fn apply(&mut self, envelope: Envelope) -> (Option<()>, Option<Command>) {
-        if envelope.generation != self.generation {
+        let live = matches!(envelope.event, Event::Publish { .. });
+        if !live && envelope.generation != self.generation {
             if let Event::Finished {
                 outcome: Outcome::Failed(message),
                 ..
@@ -480,9 +515,8 @@ impl Host {
                 incoming.push((key(id, &status.key), status.clone()));
                 continue;
             }
-            let mut rows: Vec<(u32, RowSpec)> = self
-                .rows
-                .get(&(id, level.scope))
+            let held = bucket(&self.start_rows, &self.rows, id, level);
+            let mut rows: Vec<(u32, &RowSpec)> = held
                 .into_iter()
                 .flatten()
                 .filter_map(|row| {
@@ -492,13 +526,15 @@ impl Host {
                         self.ranker.score(text, row)
                     };
                     match (score, host_filter) {
-                        (Some(score), _) => Some((score, row.clone())),
+                        (Some(score), _) => Some((score, row)),
                         (None, true) => None,
-                        (None, false) => Some((0, row.clone())),
+                        (None, false) => Some((0, row)),
                     }
                 })
                 .collect();
-            rows.sort_by_key(|(score, _)| Reverse(*score));
+            rows.sort_by(|(score, row), (other_score, other)| {
+                rank::order((*score, row.relevance), (*other_score, other.relevance))
+            });
             if rows.is_empty() && level.waiting && level.pending.contains(id) {
                 loading.push(SectionView {
                     plugin: id,
@@ -507,7 +543,8 @@ impl Host {
                     loading: true,
                 });
             }
-            for (_, mut row) in rows {
+            for (_, row) in rows {
+                let mut row = row.clone();
                 let row_key = key(id, &row.key);
                 if let (Some((_, requested, _)), Kind::Toggle { on, busy, .. }) = (
                     self.toggles.get(&(level.scope, row_key.clone())),
@@ -554,7 +591,23 @@ impl Host {
         let empty = match (sections.is_empty() && loading.is_empty(), text.is_empty()) {
             (false, _) => Empty::None,
             _ if !level.pending.is_empty() => Empty::None,
+            (true, true)
+                if top == 0
+                    && targets(&self.plugins, level, "")
+                        .iter()
+                        .any(|id| !self.start_done.contains(id)) =>
+            {
+                Empty::None
+            }
             (true, true) => Empty::Placeholder,
+            (true, false)
+                if self
+                    .plugins
+                    .iter()
+                    .any(|plugin| plugin.manifest.prefix == Some(text.trim())) =>
+            {
+                Empty::Placeholder
+            }
             (true, false) => Empty::NoResults,
         };
         sections.extend(loading);
@@ -585,11 +638,29 @@ impl Host {
         done: bool,
     ) -> Option<()> {
         let index = self.stack.iter().position(|level| level.scope == scope)?;
+        let starting = self.stack.len() == 1 && self.stack[0].text.is_empty();
         let level = &mut self.stack[index];
         if level.owner.is_some_and(|owner| owner != from) {
             return None;
         }
         let cap = (scope == Scope::Root).then_some(ROOT_ROWS_MAX);
+        if scope == Scope::Root {
+            if query == Some(START) {
+                let mut fresh = Vec::new();
+                merge(&mut fresh, rows, cap, true);
+                fresh.retain(|row| !remove.contains(&row.key));
+                self.start_rows.insert(from, fresh);
+                if done {
+                    self.start_done.insert(from);
+                }
+                return starting.then_some(());
+            }
+            if query.is_none() {
+                let held = self.start_rows.entry(from).or_default();
+                merge(held, rows.clone(), cap, false);
+                held.retain(|row| !remove.contains(&row.key));
+            }
+        }
         let bucket = self.rows.entry((from, scope)).or_default();
         match query {
             Some(query) if query != level.query => return None,
@@ -730,8 +801,7 @@ impl Host {
         {
             return Some(status);
         }
-        self.rows
-            .get(&(key.plugin, level.scope))?
+        bucket(&self.start_rows, &self.rows, key.plugin, level)?
             .iter()
             .find(|row| row.key == key.key)
     }
@@ -813,6 +883,19 @@ fn arm(
         })
     })
     .collect()
+}
+
+fn bucket<'a>(
+    start_rows: &'a HashMap<PluginId, Vec<RowSpec>>,
+    rows: &'a HashMap<(PluginId, Scope), Vec<RowSpec>>,
+    plugin: PluginId,
+    level: &Level,
+) -> Option<&'a Vec<RowSpec>> {
+    if level.scope == Scope::Root && level.text.is_empty() {
+        start_rows.get(&plugin)
+    } else {
+        rows.get(&(plugin, level.scope))
+    }
 }
 
 fn merge(bucket: &mut Vec<RowSpec>, rows: Vec<RowSpec>, cap: Option<usize>, add: bool) {

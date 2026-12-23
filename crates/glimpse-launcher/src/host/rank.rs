@@ -1,3 +1,6 @@
+use std::cell::RefCell;
+use std::cmp::Ordering;
+
 use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config, Matcher, Utf32Str};
 
@@ -24,6 +27,11 @@ impl Ranker {
         }
     }
 
+    pub fn with<T>(f: impl FnOnce(&mut Ranker) -> T) -> T {
+        thread_local!(static SHARED: RefCell<Ranker> = RefCell::default());
+        SHARED.with_borrow_mut(f)
+    }
+
     pub fn score(&mut self, query: &str, row: &RowSpec) -> Option<u32> {
         let pattern = Pattern::parse(query, CaseMatching::Smart, Normalization::Smart);
         let title = self.text(&pattern, &row.title);
@@ -39,6 +47,10 @@ impl Ranker {
     fn text(&mut self, pattern: &Pattern, text: &str) -> Option<u32> {
         pattern.score(Utf32Str::new(text, &mut self.buffer), &mut self.matcher)
     }
+}
+
+pub fn order(left: (u32, f32), right: (u32, f32)) -> Ordering {
+    right.0.cmp(&left.0).then(right.1.total_cmp(&left.1))
 }
 
 #[cfg(test)]

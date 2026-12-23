@@ -52,6 +52,25 @@ fn mode_wire_validates_codes_and_health() {
 }
 
 #[test]
+fn an_unavailable_mode_has_no_current_value_and_keeps_the_reason() {
+    let fields = Properties::from([
+        ("ModeAvailable".into(), false.into()),
+        ("Policy".into(), Str::from("sun").into()),
+        ("Requested".into(), 0u32.into()),
+        ("Observed".into(), 0u32.into()),
+        ("Temporary".into(), 0u32.into()),
+        ("ModeReason".into(), Str::from("write failed").into()),
+    ]);
+    assert_eq!(
+        ModeProviderState::decode(fields).unwrap(),
+        ModeProviderState {
+            current: None,
+            unavailable: Some("write failed".to_owned()),
+        }
+    );
+}
+
+#[test]
 fn solar_wire_decodes_known_unknown_and_polar_states() {
     let mut fields = Properties::from([
         ("SolarAvailable".into(), false.into()),
@@ -91,6 +110,8 @@ fn solar_wire_decodes_known_unknown_and_polar_states() {
 struct FakeSettings {
     phase: u32,
     location: Option<(f64, f64)>,
+    observed: u32,
+    temporary: u32,
 }
 
 #[zbus::interface(name = "me.aresa.Glimpse.Settings1")]
@@ -134,6 +155,40 @@ impl FakeSettings {
     fn location_reason(&self) -> &str {
         "cached fix"
     }
+
+    #[zbus(property)]
+    fn mode_available(&self) -> bool {
+        true
+    }
+
+    #[zbus(property)]
+    fn mode_reason(&self) -> &str {
+        ""
+    }
+
+    #[zbus(property)]
+    fn policy(&self) -> &str {
+        "sun"
+    }
+
+    #[zbus(property)]
+    fn requested(&self) -> u32 {
+        0
+    }
+
+    #[zbus(property)]
+    fn observed(&self) -> u32 {
+        self.observed
+    }
+
+    #[zbus(property)]
+    fn temporary(&self) -> u32 {
+        self.temporary
+    }
+
+    fn set_temporary_mode(&mut self, mode: u32) {
+        self.temporary = mode;
+    }
 }
 
 async fn serve(bus: &PrivateBus, phase: u32) -> zbus::Connection {
@@ -145,6 +200,8 @@ async fn serve(bus: &PrivateBus, phase: u32) -> zbus::Connection {
             FakeSettings {
                 phase,
                 location: Some((51.5, 0.0)),
+                observed: 2,
+                temporary: 0,
             },
         )
         .await
@@ -319,5 +376,45 @@ async fn losing_the_bus_discards_solar_and_location() {
         .await
         .unwrap()
         .unwrap();
+    provider.shutdown().await;
+}
+
+#[tokio::test]
+async fn mode_follower_tracks_observed_mode_and_sets_temporary_mode() {
+    let bus = PrivateBus::start();
+    let server = serve(&bus, 1).await;
+    let interface = server
+        .object_server()
+        .interface::<_, FakeSettings>(GLIMPSE_SETTINGS_OBJECT_PATH)
+        .await
+        .unwrap();
+    let mut provider = ModeProvider::start(bus.connection().await);
+    let handle = provider.handle();
+    let mut state = handle.subscribe();
+    let observed = |mode| {
+        move |state: &ModeProviderState| {
+            state.current.as_ref().and_then(|current| current.observed) == Some(mode)
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(3), state.wait_for(observed(Mode::Dark)))
+        .await
+        .unwrap()
+        .unwrap();
+    interface.get_mut().await.observed = 1;
+    interface
+        .get()
+        .await
+        .observed_changed(interface.signal_emitter())
+        .await
+        .unwrap();
+    tokio::time::timeout(
+        Duration::from_secs(3),
+        state.wait_for(observed(Mode::Light)),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    handle.set_temporary_mode(Mode::Dark).await.unwrap();
+    assert_eq!(interface.get().await.temporary, 2);
     provider.shutdown().await;
 }

@@ -19,7 +19,19 @@ enum Call {
 struct Probe {
     id: PluginId,
     priority: u8,
+    prefix: Option<&'static str>,
+    global: bool,
     calls: Arc<Mutex<Vec<Call>>>,
+}
+
+fn probe(id: PluginId, priority: u8) -> Probe {
+    Probe {
+        id,
+        priority,
+        prefix: None,
+        global: true,
+        calls: Arc::default(),
+    }
 }
 
 impl Probe {
@@ -34,9 +46,9 @@ impl Plugin for Probe {
             id: self.id,
             title: self.id.to_owned(),
             icon: "x".to_owned(),
-            prefix: None,
+            prefix: self.prefix,
             priority: self.priority,
-            global: true,
+            global: self.global,
         }
     }
 
@@ -73,17 +85,17 @@ struct Rig {
 
 impl Rig {
     fn new(ids: &[PluginId]) -> Self {
+        Self::with(
+            ids.iter()
+                .enumerate()
+                .map(|(index, id)| probe(id, 100 - u8::try_from(index).expect("few probes")))
+                .collect(),
+        )
+    }
+
+    fn with(probes: Vec<Probe>) -> Self {
         let (events, _) = mpsc::unbounded_channel();
         let (tick_tx, ticks) = mpsc::unbounded_channel();
-        let probes: Vec<Probe> = ids
-            .iter()
-            .enumerate()
-            .map(|(index, id)| Probe {
-                id,
-                priority: 100 - u8::try_from(index).expect("few probes"),
-                calls: Arc::default(),
-            })
-            .collect();
         let handles = probes
             .iter()
             .map(|probe| PluginHandle::spawn(probe.clone(), events.clone()))
@@ -108,6 +120,13 @@ impl Rig {
                 _ => None,
             })
             .expect("a query")
+    }
+
+    fn empty_queries(&self, plugin: usize) -> usize {
+        self.calls(plugin)
+            .iter()
+            .filter(|call| matches!(call, Call::Query(_, text) if text.is_empty()))
+            .count()
     }
 
     fn envelope(&self, plugin: usize, event: Event) -> Envelope {
@@ -350,31 +369,192 @@ async fn events_from_an_older_query_or_show_change_nothing() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn nothing_runs_while_hidden() {
-    let (events, mut published) = mpsc::unbounded_channel();
-    let (ticks, mut fired) = mpsc::unbounded_channel();
-    let mut host = Host::new(crate::mock::plugins(&events), ticks);
-    host.shown(None);
+async fn no_deadline_fires_while_hidden_and_live_rows_still_land() {
+    let mut rig = Rig::new(&["one"]);
     settle().await;
-    while let Ok(envelope) = published.try_recv() {
-        host.apply(envelope);
-    }
-    host.view();
-    host.select(RowKey {
-        plugin: "toggles",
-        key: "night-light".into(),
-    })
-    .expect("night light is shown");
-    host.toggle().expect("toggled");
-    host.search("!timeout");
-    host.hidden();
+    let start = rig.last_query(0);
+    rig.answer(0, start, vec![menu("a")]);
+    rig.host.shown(None);
+    rig.host.search("x");
+    rig.host.hidden();
     tokio::time::sleep(Duration::from_secs(60)).await;
     settle().await;
     assert!(
-        published.try_recv().is_err(),
-        "a plugin worked while hidden"
+        rig.ticks.try_recv().is_err(),
+        "a deadline fired while hidden"
     );
-    assert!(fired.try_recv().is_err(), "a deadline fired while hidden");
+    let live = rig.envelope(0, live(vec![RowSpec::new("a", Kind::Menu, "Live")]));
+    assert!(rig.host.apply(live).0.is_some());
+    assert_eq!(rig.host.view().rows().next().expect("a").1.title, "Live");
+}
+
+fn live(rows: Vec<RowSpec>) -> Event {
+    Event::Publish {
+        scope: Scope::Root,
+        query: None,
+        rows,
+        remove: Vec::new(),
+        done: false,
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_bare_prefix_with_no_rows_shows_the_placeholder_not_no_results() {
+    let shell = Probe {
+        prefix: Some(">"),
+        global: false,
+        ..probe("shell", 50)
+    };
+    let mut rig = Rig::with(vec![shell]);
+    settle().await;
+    rig.host.shown(None);
+    rig.host.search(">");
+    settle().await;
+    let query = rig.last_query(0);
+    rig.answer(0, query, Vec::new());
+    assert_eq!(rig.host.view().empty, Empty::Placeholder);
+    rig.host.search(">x");
+    settle().await;
+    let query = rig.last_query(0);
+    rig.answer(0, query, Vec::new());
+    assert_eq!(rig.host.view().empty, Empty::NoResults);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_start_query_goes_once_to_every_global_plugin_at_boot() {
+    let shell = Probe {
+        prefix: Some(">"),
+        global: false,
+        ..probe("shell", 50)
+    };
+    let rig = Rig::with(vec![probe("one", 100), probe("two", 99), shell]);
+    settle().await;
+    assert_eq!((rig.empty_queries(0), rig.empty_queries(1)), (1, 1));
+    assert!(
+        !rig.calls(2)
+            .iter()
+            .any(|call| matches!(call, Call::Query(..)))
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_start_list_shows_no_placeholder_until_every_start_answer_is_in() {
+    let mut rig = Rig::new(&["one"]);
+    settle().await;
+    rig.host.shown(None);
+    settle().await;
+    assert_eq!(rig.host.view().empty, Empty::None);
+    let start = rig.last_query(0);
+    rig.answer(0, start, Vec::new());
+    assert_eq!(rig.host.view().empty, Empty::Placeholder);
+}
+
+#[tokio::test(start_paused = true)]
+async fn start_rows_land_while_hidden_and_show_without_a_query() {
+    let mut rig = Rig::new(&["one"]);
+    settle().await;
+    let start = rig.last_query(0);
+    rig.answer(0, start, vec![menu("a"), menu("b")]);
+    rig.host.shown(None);
+    settle().await;
+    let queries = rig
+        .calls(0)
+        .iter()
+        .filter(|call| matches!(call, Call::Query(..)))
+        .count();
+    assert_eq!(queries, 1);
+    assert_eq!(order(&rig.host.view()), ["a", "b"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn typing_and_hiding_keep_the_start_list() {
+    let mut rig = Rig::new(&["one"]);
+    settle().await;
+    let start = rig.last_query(0);
+    rig.answer(0, start, vec![menu("a"), menu("b")]);
+    rig.host.shown(None);
+    rig.host.search("x");
+    settle().await;
+    let typed = rig.last_query(0);
+    rig.answer(0, typed, vec![menu("x")]);
+    rig.host.hidden();
+    rig.host.shown(None);
+    settle().await;
+    assert_eq!(rig.empty_queries(0), 1);
+    assert_eq!(order(&rig.host.view()), ["a", "b"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_aborted_start_query_is_sent_again_on_hide_only_where_unanswered() {
+    let mut rig = Rig::new(&["one", "two"]);
+    rig.answer(0, START, Vec::new());
+    rig.host.shown(Some("fire"));
+    settle().await;
+    assert_eq!((rig.empty_queries(0), rig.empty_queries(1)), (0, 0));
+    rig.host.hidden();
+    settle().await;
+    assert_eq!((rig.empty_queries(0), rig.empty_queries(1)), (0, 1));
+    assert_eq!(rig.last_query(1), START);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_second_start_answer_replaces_the_start_rows() {
+    let mut rig = Rig::new(&["one"]);
+    settle().await;
+    let start = rig.last_query(0);
+    rig.answer(0, start, vec![menu("a"), menu("b")]);
+    rig.host.shown(None);
+    let view = rig.answer(0, start, vec![menu("c")]).expect("view");
+    assert_eq!(order(&view), ["c"]);
+    rig.host.search("x");
+    settle().await;
+    let typed = rig.last_query(0);
+    rig.answer(0, typed, vec![menu("x")]);
+    assert!(rig.answer(0, start, vec![menu("c")]).is_none());
+    assert_eq!(order(&rig.host.view()), ["x"]);
+    rig.host.search("");
+    assert_eq!(order(&rig.host.view()), ["c"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_live_update_from_an_older_show_refreshes_a_start_row() {
+    let mut rig = Rig::new(&["one"]);
+    settle().await;
+    let start = rig.last_query(0);
+    rig.answer(0, start, vec![menu("a")]);
+    rig.host.shown(None);
+    let older = rig.envelope(0, live(vec![RowSpec::new("a", Kind::Menu, "Renamed")]));
+    let added = rig.envelope(0, live(vec![menu("z")]));
+    rig.host.hidden();
+    rig.host.apply(older);
+    rig.host.apply(added);
+    let view = rig.host.view();
+    assert_eq!(order(&view), ["a"]);
+    assert_eq!(view.rows().next().expect("a").1.title, "Renamed");
+}
+
+#[tokio::test(start_paused = true)]
+async fn relevance_breaks_a_tie_and_never_beats_a_better_score() {
+    let mut rig = Rig::new(&["one"]);
+    rig.host.shown(Some("edi"));
+    settle().await;
+    let query = rig.last_query(0);
+    let row = |key: &str, title: &str, relevance: f32| RowSpec {
+        relevance,
+        ..RowSpec::new(key, Kind::Menu, title)
+    };
+    let web = RowSpec {
+        keywords: vec!["editor".into()],
+        ..row("w", "Web", 9.0)
+    };
+    let view = rig
+        .answer(
+            0,
+            query,
+            vec![row("a", "Editor", 0.0), row("b", "Editor", 5.0), web],
+        )
+        .expect("view");
+    assert_eq!(order(&view), ["b", "a", "w"]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -596,6 +776,7 @@ async fn a_push_for_an_old_activation_is_refused() {
 #[tokio::test(start_paused = true)]
 async fn a_silent_plugin_spins_then_times_out_into_a_retry_row() {
     let mut rig = Rig::new(&["tracker"]);
+    settle().await;
     rig.host.shown(Some("x"));
     assert_eq!(rig.host.view().empty, Empty::None);
     tokio::time::sleep(Duration::from_millis(260)).await;
@@ -618,7 +799,7 @@ async fn a_silent_plugin_spins_then_times_out_into_a_retry_row() {
     let row = view.selected_row().expect("status row");
     assert_eq!(row.title, "tracker did not answer");
     assert!(!view.busy);
-    assert_eq!(rig.calls(0).len(), 2);
+    assert_eq!(rig.calls(0).len(), 3);
     rig.host.activate(None);
     settle().await;
     assert!(matches!(rig.calls(0).last(), Some(Call::Query(_, text)) if text == "x"));

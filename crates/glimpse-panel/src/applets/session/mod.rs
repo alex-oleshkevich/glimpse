@@ -51,12 +51,13 @@ impl Session {
         popover.set_action(LOCK, &render::always());
         popover.set_action(LOG_OUT, &render::always());
         let state = &self.state;
-        for (name, action, capability) in [
-            (SUSPEND, SessionAction::Suspend, state.suspend),
-            (HIBERNATE, SessionAction::Hibernate, state.hibernate),
-            (REBOOT, SessionAction::Reboot, state.reboot),
-            (POWER_OFF, SessionAction::PowerOff, state.power_off),
+        for (name, action) in [
+            (SUSPEND, SessionAction::Suspend),
+            (HIBERNATE, SessionAction::Hibernate),
+            (REBOOT, SessionAction::Reboot),
+            (POWER_OFF, SessionAction::PowerOff),
         ] {
+            let capability = state.capability(&action);
             popover.set_action(name, &render::action_state(state, action, capability));
         }
     }
