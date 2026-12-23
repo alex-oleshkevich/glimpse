@@ -42,7 +42,7 @@ don't know.
 | `Name` | `s` | Provider name, such as `niri` or `hyprland` |
 | `Capabilities` | `as` | The capabilities you support, from the table below |
 | `Outputs` | `aa{sv}` | `connector s`, `enabled b`, `description s?`, `make s?`, `model s?`, `mode (uuu)?` (width, height, refresh in mHz), `logical (iiuud)?` (x, y, width, height, scale), `serial s?`, `modes a(uuub)?` (width, height, refresh in mHz, preferred), `custom_mode b?`, `transform s?` (`normal`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, `flipped-270`), `vrr b?` |
-| `OutputsPendingUntil` | `t` | When an unconfirmed layout is reverted, in milliseconds since 1970; `0` when none waits |
+| `OutputsPendingUntil` | `t` | When an unconfirmed layout is reverted, as a Unix time in milliseconds; `0` when none waits |
 | `Workspaces` | `aa{sv}` | `id t`, `index y?`, `name s?`, `output s?`, `active b` |
 | `Windows` | `aa{sv}` | `id t`, `title s?`, `app_id s?`, `pid i?`, `workspace t?`, `floating b`, `urgent b`, `order q?` |
 | `Focus` | `a{sv}` | `output s?`, `window t?` |
