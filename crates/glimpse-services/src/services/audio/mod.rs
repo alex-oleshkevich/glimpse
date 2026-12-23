@@ -1,6 +1,7 @@
 mod identify;
 mod model;
 mod pulse;
+mod stream;
 #[cfg(test)]
 mod tests;
 
@@ -8,7 +9,7 @@ pub use model::*;
 
 use std::time::Duration;
 
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, watch};
 
 use crate::{
     context::Ctx,
@@ -22,7 +23,7 @@ pub enum Watch {
     Pulse(u64),
 }
 
-type Reply = oneshot::Sender<Result<(), AudioError>>;
+type Reply<T = ()> = oneshot::Sender<Result<T, AudioError>>;
 
 pub enum Command {
     SetDeviceVolume {
@@ -58,6 +59,25 @@ pub enum Command {
         dir: Direction,
         app: AppId,
         to: DeviceId,
+        reply: Reply,
+    },
+    SetBalance {
+        id: DeviceId,
+        balance: i8,
+        reply: Reply,
+    },
+    SetCardProfile {
+        card: u32,
+        profile: String,
+        reply: Reply,
+    },
+    Meter {
+        id: DeviceId,
+        reply: Reply<watch::Receiver<f32>>,
+    },
+    PlayTest {
+        id: DeviceId,
+        side: Side,
         reply: Reply,
     },
 }
@@ -167,6 +187,38 @@ impl crate::ServiceEndpoint<Audio> {
         })
         .await?
     }
+
+    pub async fn set_balance(&self, id: DeviceId, balance: i8) -> Result<(), AudioError> {
+        self.call("audio stopped before completing the command", |reply| {
+            Command::SetBalance { id, balance, reply }
+        })
+        .await?
+    }
+
+    pub async fn set_card_profile(&self, card: u32, profile: String) -> Result<(), AudioError> {
+        self.call("audio stopped before completing the command", |reply| {
+            Command::SetCardProfile {
+                card,
+                profile,
+                reply,
+            }
+        })
+        .await?
+    }
+
+    pub async fn meter(&self, id: DeviceId) -> Result<watch::Receiver<f32>, AudioError> {
+        self.call("audio stopped before completing the command", |reply| {
+            Command::Meter { id, reply }
+        })
+        .await?
+    }
+
+    pub async fn play_test(&self, id: DeviceId, side: Side) -> Result<(), AudioError> {
+        self.call("audio stopped before completing the command", |reply| {
+            Command::PlayTest { id, side, reply }
+        })
+        .await?
+    }
 }
 
 impl Service for Audio {
@@ -217,11 +269,13 @@ impl Service for Audio {
                     outputs,
                     inputs,
                     apps,
+                    cards,
                 } = *snapshot;
                 self.current = AudioState {
                     outputs,
                     inputs,
                     apps,
+                    cards,
                 };
                 self.state.set(self.current.clone());
             }
@@ -385,6 +439,83 @@ impl Audio {
                         .await
                 });
             }
+            Command::SetBalance { id, balance, reply } => {
+                let Some(client) = self.client.clone() else {
+                    let _ = reply.send(Err(AudioError::Unavailable));
+                    return;
+                };
+                let Some(index) = self.device_index(Direction::Output, &id) else {
+                    let _ = reply.send(Err(refused("device")));
+                    return;
+                };
+                detached(
+                    ctx,
+                    reply,
+                    client.send(|reply| pulse::Request::SetBalance {
+                        index,
+                        balance,
+                        reply,
+                    }),
+                );
+            }
+            Command::SetCardProfile {
+                card,
+                profile,
+                reply,
+            } => {
+                let Some(client) = self.client.clone() else {
+                    let _ = reply.send(Err(AudioError::Unavailable));
+                    return;
+                };
+                let known = self.current.cards.iter().any(|known| {
+                    known.index == card && known.profiles.iter().any(|one| one.id == profile)
+                });
+                if !known {
+                    let _ = reply.send(Err(refused("profile")));
+                    return;
+                }
+                detached(
+                    ctx,
+                    reply,
+                    client.send(|reply| pulse::Request::SetCardProfile {
+                        card,
+                        profile,
+                        reply,
+                    }),
+                );
+            }
+            Command::Meter { id, reply } => {
+                let Some(client) = self.client.clone() else {
+                    let _ = reply.send(Err(AudioError::Unavailable));
+                    return;
+                };
+                if self.current.device(Direction::Input, &id).is_none() {
+                    let _ = reply.send(Err(refused("device")));
+                    return;
+                }
+                let source = id.as_str().to_owned();
+                detached(
+                    ctx,
+                    reply,
+                    client.send(|reply| pulse::Request::Meter { source, reply }),
+                );
+            }
+            Command::PlayTest { id, side, reply } => {
+                let Some(client) = self.client.clone() else {
+                    let _ = reply.send(Err(AudioError::Unavailable));
+                    return;
+                };
+                if self.current.device(Direction::Output, &id).is_none() {
+                    let _ = reply.send(Err(refused("device")));
+                    return;
+                }
+                let sink = id.as_str().to_owned();
+                detached(
+                    ctx,
+                    reply,
+                    client.send(|reply| pulse::Request::PlayTest { sink, side, reply }),
+                );
+            }
         }
     }
 
@@ -397,10 +528,10 @@ impl Audio {
     }
 }
 
-fn detached(
+fn detached<T: Send + 'static>(
     ctx: &Ctx<Audio>,
-    reply: Reply,
-    work: impl Future<Output = Result<(), AudioError>> + Send + 'static,
+    reply: Reply<T>,
+    work: impl Future<Output = Result<T, AudioError>> + Send + 'static,
 ) {
     ctx.spawn_detached(move |_ctx| async move {
         let _ = reply.send(work.await);

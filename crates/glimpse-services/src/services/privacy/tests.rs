@@ -148,6 +148,8 @@ fn capturing_app(name: &str) -> AudioState {
             volume: 100,
             muted: false,
             default: true,
+            card: None,
+            balance: None,
         }],
         apps: vec![App {
             id: AppId::new(name),
