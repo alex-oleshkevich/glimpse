@@ -5,6 +5,7 @@ use glimpse_dbus::night_light::NightLightSnapshot;
 use relm4::{ComponentController, Controller};
 
 use super::*;
+use crate::compositor::Compositor;
 use crate::store::Store;
 
 #[test]
@@ -57,8 +58,9 @@ impl Live {
         adw::init().expect("a display");
         gtk::gio::resources_register_include!("glimpse-settings.gresource").expect("resources");
         let (output, toasts) = relm4::channel();
+        let compositor = Compositor::open(&output);
         let page = Displays::builder()
-            .launch(Rc::new(Bindings::new(&Store::open())))
+            .launch(Rc::new(Bindings::new(&Store::open(), &compositor)))
             .forward(&output, std::convert::identity);
         let window = adw::Window::builder().content(&**page.widget()).build();
         window.present();

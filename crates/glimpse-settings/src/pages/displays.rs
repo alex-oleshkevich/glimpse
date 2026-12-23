@@ -9,7 +9,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use adw::prelude::*;
 use gettextrs::{gettext, ngettext};
-use glimpse_compositors::client::{CompositorProvider, CompositorState, Handle};
+use glimpse_compositors::client::{CompositorState, Handle};
 use glimpse_compositors::contract::{Capability, Error, REVERT_AFTER};
 use glimpse_compositors::model::Output as Monitor;
 use glimpse_dbus::PENDING;
@@ -23,20 +23,18 @@ use relm4::prelude::*;
 use super::{Output, later, offer};
 use crate::arrangement::{Arrangement, Move, Tile, snap};
 use crate::bind::Bindings;
+use crate::compositor;
 use crate::identify;
 use crate::item::{Event, Item, List};
 use crate::live::{Latest, SETTLE, follow};
 use crate::ui::ui;
 use monitor::{Display, displays, percent, rate, rects};
 
-const INCLUDE: &str = "include optional=true \"glimpse/outputs.kdl\"";
-
 ui!(View: adw::ToolbarView = "displays" {
     cancel: gtk::Button,
     apply: gtk::Button,
     header: adw::HeaderBar,
     banner: adw::Banner,
-    setup: adw::Dialog,
     arrange: adw::PreferencesGroup,
     arrangement: adw::Bin,
     identify: gtk::Button,
@@ -63,9 +61,6 @@ ui!(View: adw::ToolbarView = "displays" {
     temperature: gtk::Scale,
     fade: adw::SpinRow,
     night_preview: adw::ActionRow,
-    line: adw::ActionRow,
-    copy: gtk::Button,
-    recheck: adw::ButtonRow,
 });
 
 ui!(ConfirmDialog: adw::AlertDialog = "displays_confirm" {});
@@ -140,8 +135,6 @@ pub enum Input {
     Answered(bool, Result<(), Error>),
     Identify,
     SetUp,
-    Copy,
-    Recheck,
     Included(bool),
     Lights(BrightnessHandle, Vec<BrightnessSource>),
     Brightness(f64),
@@ -183,26 +176,14 @@ fn countdown(left: u32) -> String {
 }
 
 async fn compositor(input: relm4::Sender<Input>) -> zbus::Result<()> {
-    let provider = CompositorProvider::start(zbus::Connection::session().await?);
-    let handle = Handle(provider.handle());
-    let mut states = handle.subscribe();
-    let mut sent = None;
-    loop {
-        let state = State::from(states.borrow_and_update().clone());
-        if sent.as_ref() != Some(&state) {
-            let ready = state.ready() && !sent.as_ref().is_some_and(State::ready);
-            sent = Some(state.clone());
-            if input.send(Input::State(handle.clone(), state)).is_err() {
-                return Ok(());
-            }
-            if ready {
-                let _ = input.send(Input::Ready);
-            }
-        }
-        if states.changed().await.is_err() {
-            return Ok(());
-        }
-    }
+    let mut was_ready = false;
+    compositor::follow(State::from, move |handle, state| {
+        let first = state.ready() && !was_ready;
+        was_ready = state.ready();
+        let shown = Input::State(handle.clone(), state.clone());
+        input.send(shown).is_ok() && (!first || input.send(Input::Ready).is_ok())
+    })
+    .await
 }
 
 #[relm4::component(pub)]
@@ -277,22 +258,6 @@ impl SimpleComponent for Displays {
             night_light_dialog {
                 connect_closed => Input::PreviewEnded,
             },
-            #[template_child]
-            line {
-                #[watch]
-                set_subtitle: &match model.included {
-                    Some(true) => gettext("Found"),
-                    _ => gettext("Not found at the start of the file"),
-                },
-            },
-            #[template_child]
-            copy {
-                connect_clicked => Input::Copy,
-            },
-            #[template_child]
-            recheck {
-                connect_activated => Input::Recheck,
-            },
         }
     }
 
@@ -322,7 +287,7 @@ impl SimpleComponent for Displays {
             draft: Vec::new(),
             selected: 0,
             applying: false,
-            included: (!live).then_some(false),
+            included: None,
             question: None,
             answered: 0,
             arrangement,
@@ -342,6 +307,15 @@ impl SimpleComponent for Displays {
         let widgets = view_output!();
         night_light::bind(&model.bindings, &model.view);
         model.connect(&sender);
+        let input = sender.input_sender().clone();
+        model
+            .bindings
+            .compositor()
+            .connect_changed(move |compositor| {
+                if let Some(included) = compositor.outputs_included() {
+                    let _ = input.send(Input::Included(included));
+                }
+            });
         model.render();
         ComponentParts { model, widgets }
     }
@@ -350,14 +324,14 @@ impl SimpleComponent for Displays {
         match message {
             Input::Shown => {
                 self.start(&sender);
-                self.check_include(&sender);
+                self.bindings.compositor().refresh();
             }
             Input::State(handle, state) => {
                 self.handle = Some(handle);
                 self.show(state, &sender);
             }
             Input::Ready => {
-                self.check_include(&sender);
+                self.bindings.compositor().refresh();
                 self.follow_brightness(&sender);
             }
             Input::Unreachable(reason) => {
@@ -404,7 +378,7 @@ impl SimpleComponent for Displays {
                 }
             }
             Input::Answered(keep, result) => match result {
-                Ok(()) if keep => self.check_include(&sender),
+                Ok(()) if keep => self.bindings.compositor().refresh(),
                 Ok(()) | Err(Error::Refused(_)) => restored(&sender),
                 Err(error) => {
                     tracing::warn!(%error, keep, "the layout was not answered");
@@ -424,15 +398,7 @@ impl SimpleComponent for Displays {
                     identify::show(&numbers);
                 }
             }
-            Input::SetUp => self.view.setup.present(Some(&*self.view)),
-            Input::Copy => {
-                self.view.clipboard().set_text(INCLUDE);
-                toast(&sender, gettext("Copied"));
-            }
-            Input::Recheck => match self.live {
-                true => self.check_include(&sender),
-                false => self.included = Some(true),
-            },
+            Input::SetUp => self.bindings.compositor().set_up(&*self.view),
             Input::Included(included) => self.included = Some(included),
             Input::Lights(handle, sources) => {
                 self.lights = Some(handle);
@@ -547,19 +513,6 @@ impl Displays {
         } else if self.question.is_none() && until != self.answered {
             self.ask(sender);
         }
-    }
-
-    fn check_include(&self, sender: &ComponentSender<Self>) {
-        let (true, Some(handle)) = (self.ready(), self.handle.clone()) else {
-            return;
-        };
-        let input = sender.input_sender().clone();
-        relm4::spawn(async move {
-            match handle.outputs_included().await {
-                Ok(included) => drop(input.send(Input::Included(included))),
-                Err(error) => tracing::warn!(%error, "cannot check niri's configuration"),
-            }
-        });
     }
 
     fn apply(&mut self, sender: &ComponentSender<Self>) {

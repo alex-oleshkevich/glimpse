@@ -474,7 +474,7 @@ fn payload(
     }
 }
 
-fn badge(
+pub fn badge(
     labels: &BTreeMap<String, String>,
     code: &str,
     name: &str,
@@ -510,7 +510,7 @@ fn layout_code(layout: &str, codes: &BTreeMap<String, String>) -> String {
         .to_uppercase()
 }
 
-async fn load_codes() -> BTreeMap<String, String> {
+pub async fn load_codes() -> BTreeMap<String, String> {
     let path = match tokio::task::spawn_blocking(|| {
         glimpse_config::find(Path::new("language-codes.json"))
     })

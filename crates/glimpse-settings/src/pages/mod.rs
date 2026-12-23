@@ -38,8 +38,11 @@ use relm4::{Component, ComponentController, Controller};
 use crate::bind::Bindings;
 use crate::changes::Snapshot;
 use crate::cli::Sample;
+use crate::compositor::Compositor;
 use crate::store::{Access, Store};
 use crate::ui::Dialogs;
+
+const SHOWN: usize = 50;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, ValueEnum)]
 pub enum Page {
@@ -80,6 +83,8 @@ impl Page {
                 | Self::Lock
                 | Self::Notifications
                 | Self::Services
+                | Self::Keyboard
+                | Self::Mouse
                 | Self::Apps
                 | Self::Datetime
                 | Self::About
@@ -137,8 +142,8 @@ pub type Restore = Rc<dyn Fn()>;
 pub struct Lists {
     pub title: String,
     pub reset: Restore,
-    current: Box<dyn Fn() -> Restore>,
-    changed: Box<dyn Fn() -> bool>,
+    pub current: Box<dyn Fn() -> Restore>,
+    pub changed: Box<dyn Fn() -> bool>,
 }
 
 impl Lists {
@@ -193,14 +198,20 @@ where
     loaded
 }
 
-fn launch_bound<C>(store: &Rc<Store>, sender: &relm4::Sender<Output>) -> Loaded
+fn launch_bound<C>(
+    (store, compositor): (&Rc<Store>, &Rc<Compositor>),
+    sender: &relm4::Sender<Output>,
+) -> Loaded
 where
     C: Component<Init = Rc<Bindings>, Output = Output>,
     C::Root: Deref<Target = adw::ToolbarView> + Dialogs,
 {
-    let bindings = Rc::new(Bindings::new(store));
+    let bindings = Rc::new(Bindings::new(store, compositor));
     let mut loaded = launch::<C>(Rc::clone(&bindings), sender);
     let unbound = bindings.is_empty();
+    if bindings.follows_compositor() {
+        loaded.view.add_top_bar(&compositor.banner());
+    }
     loaded.bindings = Some(bindings);
     if unbound {
         return loaded;
@@ -282,31 +293,31 @@ where
 pub fn load(
     page: Page,
     sample: Sample,
-    store: &Rc<Store>,
+    live: (&Rc<Store>, &Rc<Compositor>),
     sender: &relm4::Sender<Output>,
 ) -> Loaded {
     match page {
         Page::Wifi => launch::<wifi::Wifi>(sample.adapters, sender),
         Page::Network => launch::<network::Network>((), sender),
         Page::Bluetooth => launch::<bluetooth::Bluetooth>(sample.adapters, sender),
-        Page::Displays => launch_bound::<displays::Displays>(store, sender),
-        Page::Sound => launch_bound::<sound::Sound>(store, sender),
-        Page::Power => launch_bound::<power::Power>(store, sender),
+        Page::Displays => launch_bound::<displays::Displays>(live, sender),
+        Page::Sound => launch_bound::<sound::Sound>(live, sender),
+        Page::Power => launch_bound::<power::Power>(live, sender),
         Page::Color => launch::<color::Color>(sample.compositor, sender),
-        Page::Appearance => launch_bound::<appearance::Appearance>(store, sender),
-        Page::Wallpaper => launch_bound::<wallpaper::Wallpaper>(store, sender),
-        Page::Lock => launch_bound::<lock::Lock>(store, sender),
+        Page::Appearance => launch_bound::<appearance::Appearance>(live, sender),
+        Page::Wallpaper => launch_bound::<wallpaper::Wallpaper>(live, sender),
+        Page::Lock => launch_bound::<lock::Lock>(live, sender),
         Page::Panel => launch_kept::<panel::Panel>((), sender),
-        Page::Notifications => launch_bound::<notifications::Notifications>(store, sender),
-        Page::Services => launch_bound::<services::Services>(store, sender),
-        Page::Keyboard => launch_kept::<keyboard::Keyboard>((), sender),
-        Page::Mouse => launch::<mouse::Mouse>((), sender),
+        Page::Notifications => launch_bound::<notifications::Notifications>(live, sender),
+        Page::Services => launch_bound::<services::Services>(live, sender),
+        Page::Keyboard => launch_bound::<keyboard::Keyboard>(live, sender),
+        Page::Mouse => launch_bound::<mouse::Mouse>(live, sender),
         Page::Shortcuts => launch_kept::<shortcuts::Shortcuts>((), sender),
         Page::Windows => launch_kept::<windows::Windows>((), sender),
-        Page::Apps => launch_bound::<apps::Apps>(store, sender),
+        Page::Apps => launch_bound::<apps::Apps>(live, sender),
         Page::Privacy => launch::<privacy::Privacy>((), sender),
         Page::Accessibility => launch::<accessibility::Accessibility>((), sender),
-        Page::Datetime => launch_bound::<datetime::Datetime>(store, sender),
+        Page::Datetime => launch_bound::<datetime::Datetime>(live, sender),
         Page::Region => launch::<region::Region>((), sender),
         Page::About => launch::<about::About>(sample, sender),
     }

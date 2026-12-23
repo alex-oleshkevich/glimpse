@@ -27,7 +27,7 @@ impl Harness {
     fn with_adapters(adapters: u8) -> Self {
         Self::start(Sample {
             on: true,
-            compositor: Compositor::Hyprland,
+            compositor: Compositor::Niri,
             adapters,
         })
     }
@@ -162,56 +162,92 @@ fn reset_restores_a_page_and_undo_brings_the_change_back() {
     harness.send(Input::Open(Page::Mouse, None));
     let row: adw::SwitchRow = harness.row("Natural Scrolling");
     row.set_active(true);
-    let before = harness.app.model().pages[&Page::Mouse].defaults.current();
     harness.send(Input::Reset);
     assert!(!row.is_active());
-    before.restore();
+    let mut undo = None;
+    descend(harness.app.widget().upcast_ref(), &mut |widget| {
+        if let Some(button) = widget.downcast_ref::<gtk::Button>()
+            && button.label().is_some_and(|label| label == "Undo")
+        {
+            undo = Some(button.clone());
+        }
+        true
+    });
+    undo.expect("a way back").emit_clicked();
+    wait(250);
     assert!(row.is_active());
 }
 
 #[test]
 #[ignore = "needs a display"]
-fn reset_restores_lists() {
+fn layouts_are_removed_reset_and_brought_back() {
     let harness = Harness::new();
-    let lists_changed = |page: Page| {
-        let app = harness.app.model();
-        app.pages[&page].lists.as_ref().expect("lists").changed()
-    };
     harness.send(Input::Open(Page::Keyboard, None));
-    let polish: adw::ActionRow = harness.row("Polish");
-    polish
-        .activate_action("row.remove", None)
+    let polish = || harness.find(|row: &adw::ActionRow| row.title() == "Polish");
+    let row = polish().expect("the sample layout");
+    row.activate_action("row.remove", None).expect("the action");
+    wait(250);
+    assert!(polish().is_none());
+    let only: adw::ActionRow = harness.row("English (US)");
+    only.activate_action("row.remove", None)
         .expect("the action");
     wait(250);
-    assert!(lists_changed(Page::Keyboard));
+    assert!(only.is_mapped());
     harness.send(Input::Reset);
-    assert!(!lists_changed(Page::Keyboard));
+    assert!(polish().is_some());
 }
 
 #[test]
 #[ignore = "needs a display"]
-fn undoing_a_reset_brings_a_list_back() {
+fn an_option_outside_the_list_is_shown_and_kept() {
     let harness = Harness::new();
-    harness.send(Input::Open(Page::Keyboard, None));
-    harness
-        .row::<adw::ActionRow>("Polish")
-        .activate_action("row.remove", None)
-        .expect("the action");
-    wait(250);
-    let current = {
-        let app = harness.app.model();
-        app.pages[&Page::Keyboard]
-            .lists
-            .as_ref()
-            .expect("lists")
-            .current()
+    let options = |options: &str| {
+        let value = glimpse_compositors::model::Setting::Text(options.to_owned());
+        let compositor = harness.app.model().compositor.clone();
+        compositor.set("keyboard.options", Some(value));
+        wait(100);
     };
-    harness.send(Input::Reset);
-    harness.row::<adw::ActionRow>("Polish");
-    current();
-    wait(250);
-    let gone = harness.find(|row: &adw::ActionRow| row.title() == "Polish");
-    assert!(gone.is_none());
+    harness.send(Input::Open(Page::Keyboard, None));
+    options("grp:alt_space_toggle,ctrl:nocaps,foo:bar");
+    let switching: adw::ComboRow = harness.row("Switch Layouts With");
+    let shown = switching
+        .selected_item()
+        .and_downcast::<gtk::StringObject>();
+    assert_eq!(shown.expect("a choice").string(), "Alt+Space");
+    let caps: adw::ComboRow = harness.row("Caps Lock Key");
+    assert_eq!(caps.selected(), 2);
+    caps.set_selected(1);
+    wait(100);
+    let compositor = harness.app.model().compositor.clone();
+    assert_eq!(
+        compositor.text("keyboard.options"),
+        "grp:alt_space_toggle,foo:bar,caps:escape"
+    );
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_page_without_its_compositor_says_so() {
+    let harness = Harness::start(Sample {
+        on: true,
+        compositor: Compositor::Hyprland,
+        adapters: 1,
+    });
+    let banner = || {
+        harness
+            .find(|banner: &adw::Banner| banner.is_revealed())
+            .map(|banner| banner.title().to_string())
+    };
+    for page in [Page::Mouse, Page::Keyboard] {
+        harness.send(Input::Open(page, None));
+        assert_eq!(banner().as_deref(), Some("Not available on Hyprland yet"));
+    }
+    assert!(!harness.row::<adw::ActionRow>("Delay").is_sensitive());
+    assert!(
+        harness
+            .row::<adw::ComboRow>("Remember Layout Per")
+            .is_sensitive()
+    );
 }
 
 #[test]
@@ -722,6 +758,8 @@ fn only_finished_pages_are_listed_and_searched() {
         Page::Lock,
         Page::Notifications,
         Page::Services,
+        Page::Keyboard,
+        Page::Mouse,
         Page::Apps,
         Page::Datetime,
         Page::About,
@@ -1116,4 +1154,29 @@ fn a_time_that_daylight_saving_skips_cannot_be_set_after_changing_the_month() {
     assert!(!accept.is_sensitive());
     calendar.set_month(3);
     assert!(accept.is_sensitive());
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_layout_label_is_saved_under_the_name_of_the_layout() {
+    let live = live("", "");
+    let compositor = live.harness.app.model().compositor.clone();
+    compositor.pretend_ready();
+    live.harness.send(Input::Open(Page::Keyboard, None));
+    let row: adw::ActionRow = live.harness.row("English (US)");
+    adw::prelude::ActionRowExt::activate(&row);
+    wait(250);
+    let label: adw::EntryRow = live.harness.row("Label in the Panel");
+    label.set_text("ENGLISH");
+    label.emit_by_name::<()>("apply", &[]);
+    wait(700);
+    assert!(
+        live.text().contains("\"English (US)\" = \"ENGL\""),
+        "{}",
+        live.text()
+    );
+    let badge = live
+        .harness
+        .find(|label: &gtk::Label| label.label() == "ENGL");
+    assert!(badge.is_some());
 }

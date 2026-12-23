@@ -8,6 +8,11 @@ and show only with `--sample`, which saves nothing.
   others settle for half a second, and unsaved edits are replayed over a reload.
 - **A bound row goes through `Bindings`**, which also gives the page Reset, Changed Settings and the
   read-only state. Reset removes the user's key, so the value below it applies.
+- **`Compositor` is to the compositor's settings what `Store` is to the file.** Rows bind by setting name
+  (`Bindings::setting_*`), which gives them Reset and Changed Settings too. A value that was asked for stays on screen
+  until the provider answers, and one change is on its way at a time.
+- **A layout's label is saved under the English name from `evdev.lst`**, because niri reports names, not codes. The page
+  shows the translation from `xkeyboard-config`.
 - **`[geolocation]` is written and reset as one table**; part of it is an invalid file.
 - **Every number row stays inside the range the schema accepts.**
 - **A page is one blueprint and one relm4 component.** `ui!` loads the blueprint as a relm4 widget
@@ -23,7 +28,7 @@ and show only with `--sample`, which saves nothing.
 - **A choice of one is hidden.** `pick_from` fills a device picker and shows it only with two or more.
 - **A row that belongs to a list is an `Item`** shown through `List`. Fixed rows stay in the blueprint.
 - **Building a page touches nothing.** Search and Changed Settings build every page, so services, buses and the
-  microphone start when a page is first mapped. The input level runs only while Sound is mapped.
+  microphone start when a page is first mapped. Only `Compositor` starts with the window, for Changed Settings. The input level runs only while Sound is mapped.
 - **A page backed by a service is loaded with `launch_bound`**, even with no key bound. Otherwise Reset would send
   the old widget values to the system.
 - **A slider sends through `Latest`**: one command in flight, then the newest value. The service replies before it

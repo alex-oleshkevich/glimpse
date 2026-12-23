@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, Ref, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -8,14 +8,18 @@ use glimpse_config::Config;
 use serde::Serialize;
 use toml_edit::{Item, value};
 
-use crate::pages;
+use crate::compositor::Compositor;
+use crate::pages::{self, Lists};
 use crate::store::{Access, Key, Store};
 
 type Changed = Rc<dyn Fn() -> bool>;
 
 pub struct Bindings {
     store: Rc<Store>,
+    compositor: Rc<Compositor>,
+    follows_compositor: Cell<bool>,
     rows: RefCell<Vec<(String, Vec<Key>)>>,
+    lists: RefCell<Vec<Lists>>,
 }
 
 pub fn name(value: &impl Serialize) -> String {
@@ -41,11 +45,35 @@ pub fn fill(row: &adw::EntryRow, text: &str) {
 }
 
 impl Bindings {
-    pub fn new(store: &Rc<Store>) -> Self {
+    pub fn new(store: &Rc<Store>, compositor: &Rc<Compositor>) -> Self {
         Self {
             store: Rc::clone(store),
+            compositor: Rc::clone(compositor),
+            follows_compositor: Cell::default(),
             rows: RefCell::default(),
+            lists: RefCell::default(),
         }
+    }
+
+    pub fn compositor(&self) -> &Rc<Compositor> {
+        &self.compositor
+    }
+
+    pub fn follow_compositor(&self, changed: impl Fn(&Rc<Compositor>) + 'static) {
+        self.follows_compositor.set(true);
+        self.compositor.connect_changed(changed);
+    }
+
+    pub fn follows_compositor(&self) -> bool {
+        self.follows_compositor.get()
+    }
+
+    pub fn keep(&self, lists: Lists) {
+        self.lists.borrow_mut().push(lists);
+    }
+
+    pub fn lists(&self) -> Ref<'_, Vec<Lists>> {
+        self.lists.borrow()
     }
 
     pub fn store(&self) -> &Rc<Store> {

@@ -25,11 +25,12 @@ Adw.ToolbarView root {
     Adw.PreferencesGroup {
       title: _("Switching");
 
-      Adw.ComboRow {
+      Adw.ComboRow switching {
         title: _("Switch Layouts With");
 
         model: Gtk.StringList {
           strings [
+            _("Not Set"),
             _("Super+Space"),
             _("Alt+Shift"),
             _("Caps Lock"),
@@ -38,7 +39,7 @@ Adw.ToolbarView root {
         };
       }
 
-      Adw.ComboRow {
+      Adw.ComboRow remember {
         title: _("Remember Layout Per");
 
         model: Gtk.StringList {
@@ -54,10 +55,10 @@ Adw.ToolbarView root {
     Adw.PreferencesGroup {
       title: _("Key Repeat");
 
-      Adw.ActionRow {
+      Adw.ActionRow delay {
         title: _("Delay");
 
-        Gtk.Scale {
+        Gtk.Scale delay_scale {
           width-request: 220;
           hexpand: true;
           valign: center;
@@ -77,10 +78,10 @@ Adw.ToolbarView root {
         }
       }
 
-      Adw.ActionRow {
+      Adw.ActionRow rate {
         title: _("Speed");
 
-        Gtk.Scale {
+        Gtk.Scale rate_scale {
           width-request: 220;
           hexpand: true;
           valign: center;
@@ -108,12 +109,11 @@ Adw.ToolbarView root {
     Adw.PreferencesGroup {
       title: _("Special Keys");
 
-      Adw.SwitchRow {
+      Adw.SwitchRow num_lock {
         title: _("Num Lock at Login");
-        active: true;
       }
 
-      Adw.ComboRow {
+      Adw.ComboRow caps {
         title: _("Caps Lock Key");
 
         model: Gtk.StringList {
@@ -126,7 +126,7 @@ Adw.ToolbarView root {
         };
       }
 
-      Adw.ComboRow {
+      Adw.ComboRow compose {
         title: _("Compose Key");
 
         model: Gtk.StringList {

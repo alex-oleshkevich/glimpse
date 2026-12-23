@@ -11,12 +11,11 @@ use gtk4::glib;
 use relm4::prelude::*;
 use zbus::{MatchRule, MessageStream, message::Type};
 
-use super::{Output, later, prompt};
+use super::{Output, SHOWN, later, prompt};
 use crate::bind::Bindings;
 use crate::item::{Event, Item, List};
 use crate::ui::ui;
 
-const SHOWN: usize = 50;
 const PATH: &str = "/org/freedesktop/timedate1";
 
 ui!(View: adw::ToolbarView = "datetime" {

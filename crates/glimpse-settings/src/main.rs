@@ -4,16 +4,19 @@ mod autostart;
 mod bind;
 mod changes;
 mod cli;
+mod compositor;
 mod errors;
 mod identify;
 mod ip;
 mod item;
 mod live;
 mod pages;
+mod rows;
 mod search;
 mod store;
 mod ui;
 mod units;
+mod xkb;
 
 use std::process::ExitCode;
 

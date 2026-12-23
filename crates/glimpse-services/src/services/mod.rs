@@ -124,6 +124,7 @@ pub use kdeconnect::{
     batteries as kdeconnect_batteries,
 };
 pub use keyboard::{Dependencies as KeyboardDependencies, Keyboard, KeyboardHandle};
+pub use keyboard::{badge as keyboard_badge, load_codes as keyboard_codes};
 pub use mpris::{Mpris, MprisHandle};
 pub use network::{
     Access, Busy as NetworkBusy, Failure as NetworkFailure, Network, NetworkError, NetworkHandle,

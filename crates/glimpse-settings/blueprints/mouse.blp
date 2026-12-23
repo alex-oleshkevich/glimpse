@@ -6,7 +6,7 @@ Adw.ToolbarView root {
   Adw.HeaderBar {}
 
   content: Adw.PreferencesPage {
-    Adw.PreferencesGroup {
+    Adw.PreferencesGroup tabs {
       Adw.ToggleGroup {
         halign: center;
         active-name: bind stack.visible-child-name bidirectional;
@@ -37,7 +37,7 @@ Adw.ToolbarView root {
           name: "mouse";
 
           child: Adw.PreferencesGroup {
-            Adw.ComboRow {
+            Adw.ComboRow button {
               title: _("Primary Button");
 
               model: Gtk.StringList {
@@ -48,10 +48,10 @@ Adw.ToolbarView root {
               };
             }
 
-            Adw.ActionRow {
+            Adw.ActionRow mouse_speed {
               title: _("Pointer Speed");
 
-              Gtk.Scale {
+              Gtk.Scale mouse_speed_scale {
                 width-request: 220;
                 hexpand: true;
                 valign: center;
@@ -76,19 +76,18 @@ Adw.ToolbarView root {
               }
             }
 
-            Adw.SwitchRow {
+            Adw.SwitchRow acceleration {
               title: _("Pointer Acceleration");
-              active: true;
             }
 
-            Adw.SwitchRow {
+            Adw.SwitchRow mouse_natural {
               title: _("Natural Scrolling");
             }
 
-            Adw.ActionRow {
+            Adw.ActionRow scroll_speed {
               title: _("Scroll Speed");
 
-              Gtk.Scale {
+              Gtk.Scale scroll_speed_scale {
                 width-request: 220;
                 hexpand: true;
                 valign: center;
@@ -117,29 +116,27 @@ Adw.ToolbarView root {
         Gtk.StackPage {
           name: "touchpad";
 
-          child: Gtk.Box {
+          child: Gtk.Box touchpad {
             orientation: vertical;
             spacing: 24;
 
             Adw.PreferencesGroup {
               Adw.SwitchRow touchpad_enabled {
                 title: _("Touchpad");
-                active: true;
               }
 
-              Adw.SwitchRow {
+              Adw.SwitchRow typing {
                 title: _("Turn Off While Typing");
-                active: true;
               }
 
-              Adw.SwitchRow {
+              Adw.SwitchRow external {
                 title: _("Turn Off When a Mouse Is Connected");
               }
 
-              Adw.ActionRow {
+              Adw.ActionRow touchpad_speed {
                 title: _("Pointer Speed");
 
-                Gtk.Scale {
+                Gtk.Scale touchpad_speed_scale {
                   width-request: 220;
                   hexpand: true;
                   valign: center;
@@ -166,32 +163,32 @@ Adw.ToolbarView root {
             }
 
             Adw.PreferencesGroup touchpad_taps {
-              Adw.SwitchRow {
+              Adw.SwitchRow tap {
                 title: _("Tap to Click");
-                active: true;
               }
 
-              Adw.SwitchRow {
+              Adw.SwitchRow tap_drag {
                 title: _("Tap and Drag");
-                active: true;
               }
 
-              Adw.ComboRow {
+              Adw.ComboRow click {
                 title: _("Secondary Click");
 
                 model: Gtk.StringList {
                   strings [
+                    _("Automatic"),
                     _("Two Fingers"),
                     _("Corner Push"),
                   ]
                 };
               }
 
-              Adw.ComboRow {
+              Adw.ComboRow scroll {
                 title: _("Scroll Method");
 
                 model: Gtk.StringList {
                   strings [
+                    _("Automatic"),
                     _("Two Fingers"),
                     _("Edge"),
                     _("Off"),
@@ -199,9 +196,8 @@ Adw.ToolbarView root {
                 };
               }
 
-              Adw.SwitchRow {
+              Adw.SwitchRow touchpad_natural {
                 title: _("Natural Scrolling");
-                active: true;
               }
             }
           };
@@ -212,16 +208,15 @@ Adw.ToolbarView root {
     Adw.PreferencesGroup {
       title: _("Pointer");
 
-      Adw.SwitchRow {
+      Adw.SwitchRow focus_follows {
         title: _("Focus Follows Mouse");
-        active: true;
       }
 
-      Adw.SwitchRow {
+      Adw.SwitchRow follows_focus {
         title: _("Move Pointer to the Focused Window");
       }
 
-      Adw.SpinRow {
+      Adw.SpinRow hide_after {
         title: _("Hide Pointer After");
         subtitle: _("Seconds without movement; 0 never hides it");
 
@@ -232,6 +227,10 @@ Adw.ToolbarView root {
           step-increment: 1;
           page-increment: 5;
         };
+      }
+
+      Adw.SwitchRow hide_typing {
+        title: _("Hide Pointer While Typing");
       }
     }
   };

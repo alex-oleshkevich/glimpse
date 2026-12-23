@@ -9,6 +9,7 @@ use relm4::prelude::*;
 
 use crate::changes::Snapshot;
 use crate::cli::Sample;
+use crate::compositor::Compositor;
 use crate::pages::{self, Lists, Loaded, Output, Page, Restore};
 use crate::search::{self, Target};
 use crate::store::{Access, Store};
@@ -34,6 +35,7 @@ pub struct App {
     shell: Shell,
     sample: Sample,
     store: Rc<Store>,
+    compositor: Rc<Compositor>,
     items: Vec<(Page, adw::SidebarItem)>,
     pages: HashMap<Page, Loaded>,
     current: Option<Page>,
@@ -124,10 +126,22 @@ impl SimpleComponent for App {
             root.add_action(&action);
         }
 
-        let store = match sample.on {
-            true => Store::sample(),
-            false => Store::open(),
+        let (store, compositor) = match sample.on {
+            true => (
+                Store::sample(),
+                Compositor::sample(sample.compositor, &output),
+            ),
+            false => (Store::open(), Compositor::open(&output)),
         };
+        if !sample.on {
+            compositor.start();
+            let compositor = Rc::clone(&compositor);
+            root.connect_is_active_notify(move |window| {
+                if window.is_active() {
+                    compositor.refresh();
+                }
+            });
+        }
         let failed = output.clone();
         store.connect_failed(move || {
             let _ = failed.send(Output::Toast(gettext("The setting was not saved")));
@@ -152,6 +166,7 @@ impl SimpleComponent for App {
             shell,
             sample,
             store,
+            compositor,
             items,
             pages: HashMap::new(),
             current: None,
@@ -199,10 +214,10 @@ impl App {
     }
 
     fn load(&mut self, page: Page) -> &Loaded {
-        let (stack, output, store) = (&self.shell.stack, &self.output, &self.store);
-        let sample = self.sample;
+        let (stack, output, sample) = (&self.shell.stack, &self.output, self.sample);
+        let live = (&self.store, &self.compositor);
         self.pages.entry(page).or_insert_with(|| {
-            let loaded = pages::load(page, sample, store, output);
+            let loaded = pages::load(page, sample, live, output);
             stack.add_child(&loaded.view);
             loaded
         })
@@ -229,6 +244,7 @@ impl App {
         };
         let view = self.load(page).view.clone();
         self.shell.stack.set_visible_child(&view);
+        self.compositor.refresh();
         if let Some(open) = self.visible_dialog() {
             open.close();
         }
@@ -328,7 +344,10 @@ impl App {
             return;
         };
         if let Some(bindings) = &loaded.bindings {
-            if !bindings.is_empty() && self.store.access() != Access::Ready {
+            let lists = bindings.lists();
+            let lists: Vec<_> = lists.iter().filter(|lists| lists.changed()).collect();
+            let locked = !bindings.is_empty() && self.store.access() != Access::Ready;
+            if locked && lists.is_empty() {
                 self.toast(plain(&gettext(
                     "Your configuration can’t be changed right now",
                 )));
@@ -336,10 +355,17 @@ impl App {
             }
             let changed = bindings.changed();
             let keys: Vec<_> = changed.into_iter().flat_map(|(_, keys)| keys).collect();
-            match keys.is_empty() {
-                true => self.toast(plain(&gettext("Nothing to reset on this page"))),
-                false => self.offer(&gettext("Page reset"), self.store.reset(&keys)),
+            if keys.is_empty() && lists.is_empty() {
+                self.toast(plain(&gettext("Nothing to reset on this page")));
+                return;
             }
+            let before: Vec<_> = lists.iter().map(|lists| lists.current()).collect();
+            lists.iter().for_each(|lists| (lists.reset)());
+            let undo = (!keys.is_empty()).then(|| self.store.reset(&keys));
+            self.offer(&gettext("Page reset"), move || {
+                undo.iter().for_each(|undo| undo());
+                before.iter().for_each(|restore| restore());
+            });
             return;
         }
         let lists = loaded.lists.as_ref().filter(|lists| lists.changed());
@@ -377,7 +403,10 @@ impl App {
                 let reset = Rc::new(move || drop(store.reset(&keys))) as Restore;
                 (title, reset)
             });
-            let lists = loaded.lists.iter().filter(|lists| lists.changed());
+            let kept = loaded.bindings.as_ref().map(|bindings| bindings.lists());
+            let kept = kept.iter().flat_map(|lists| lists.iter());
+            let lists = loaded.lists.iter().chain(kept);
+            let lists = lists.filter(|lists| lists.changed());
             let lists = lists.map(|lists| (lists.title.clone(), Rc::clone(&lists.reset)));
             let defaults = match loaded.bindings {
                 Some(_) => Snapshot::default(),
