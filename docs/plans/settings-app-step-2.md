@@ -364,4 +364,13 @@ handbook, `po`, Verification 1 to 7. **Contract between slices:** the signatures
 
 ## Deviations
 
-(none yet)
+1. **`Card` has no `name`, and `CardProfile` no `plays` or `available`.** The service lists only profiles that play sound
+   and are available, plus the active one, so the page has nothing to filter.
+2. **`meter` and `play_test` live in `audio/stream.rs`**, a new file, driven by the bridge's own loop. The trial found a
+   crash: the binding frees a stream's callbacks while libpulse still reports the close. They are cleared first.
+3. **`Latest` has no `busy`**; `shown` covers it. `Bindings::is_empty` and `Store::keep` (undo without a reset) are new.
+4. **No fixed "Refused" for a stalled device:** a virtual card without a clock never finishes the tone, and the 5 s limit
+   answers with the toast, as planned.
+5. **The clock uses the desktop's own time and date format**, since the panel's format rows left the page.
+6. **`changes.rs` lost its choice-button support**: Power was the last page that reset through it.
+7. **`gio-unix`, already used by other crates here, is now a dependency of the settings crate** for desktop files.
