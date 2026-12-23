@@ -15,6 +15,8 @@ fn device(id: &str, volume: u32, muted: bool, default: bool) -> AudioDevice {
         volume,
         muted,
         default,
+        card: None,
+        balance: None,
     }
 }
 

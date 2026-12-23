@@ -24,6 +24,7 @@ for f in data/dbus-1/interfaces/*.xml; do
 done
 install -Dm644 target/locale/me.aresa.Glimpse.Shot.desktop "$applicationsdir/me.aresa.Glimpse.Shot.desktop"
 install -Dm644 target/locale/me.aresa.Glimpse.Lens.desktop "$applicationsdir/me.aresa.Glimpse.Lens.desktop"
+install -Dm644 target/locale/me.aresa.Glimpse.SettingsApp.desktop "$applicationsdir/me.aresa.Glimpse.SettingsApp.desktop"
 install -Dm644 target/locale/me.aresa.Glimpse.Lens.Ruler.desktop "$applicationsdir/me.aresa.Glimpse.Lens.Ruler.desktop"
 install -Dm644 target/locale/me.aresa.Glimpse.Lens.Picker.desktop "$applicationsdir/me.aresa.Glimpse.Lens.Picker.desktop"
 install -Dm644 target/locale/me.aresa.Glimpse.Shot.Annotate.desktop "$applicationsdir/me.aresa.Glimpse.Shot.Annotate.desktop"
@@ -31,8 +32,10 @@ install -Dm644 data/me.aresa.Glimpse.Shot.metainfo.xml "$destdir$prefix/share/me
 install -Dm644 data/icons/hicolor/scalable/apps/me.aresa.Glimpse.Shot.svg "$destdir$prefix/share/icons/hicolor/scalable/apps/me.aresa.Glimpse.Shot.svg"
 install -Dm644 data/icons/hicolor/symbolic/apps/me.aresa.Glimpse.Shot-symbolic.svg "$destdir$prefix/share/icons/hicolor/symbolic/apps/me.aresa.Glimpse.Shot-symbolic.svg"
 install -Dm644 data/icons/hicolor/scalable/apps/me.aresa.Glimpse.Lens.svg "$destdir$prefix/share/icons/hicolor/scalable/apps/me.aresa.Glimpse.Lens.svg"
+install -Dm644 data/icons/hicolor/scalable/apps/me.aresa.Glimpse.SettingsApp.svg "$destdir$prefix/share/icons/hicolor/scalable/apps/me.aresa.Glimpse.SettingsApp.svg"
 install -Dm644 data/icons/hicolor/scalable/apps/me.aresa.Glimpse.Shot.Annotate.svg "$destdir$prefix/share/icons/hicolor/scalable/apps/me.aresa.Glimpse.Shot.Annotate.svg"
 install -Dm644 data/icons/hicolor/symbolic/apps/me.aresa.Glimpse.Lens-symbolic.svg "$destdir$prefix/share/icons/hicolor/symbolic/apps/me.aresa.Glimpse.Lens-symbolic.svg"
+install -Dm644 data/icons/hicolor/symbolic/apps/me.aresa.Glimpse.SettingsApp-symbolic.svg "$destdir$prefix/share/icons/hicolor/symbolic/apps/me.aresa.Glimpse.SettingsApp-symbolic.svg"
 install -Dm644 data/icons/hicolor/scalable/apps/me.aresa.Glimpse.Lens.Ruler.svg "$destdir$prefix/share/icons/hicolor/scalable/apps/me.aresa.Glimpse.Lens.Ruler.svg"
 install -Dm644 data/icons/hicolor/symbolic/apps/me.aresa.Glimpse.Lens.Ruler-symbolic.svg "$destdir$prefix/share/icons/hicolor/symbolic/apps/me.aresa.Glimpse.Lens.Ruler-symbolic.svg"
 install -Dm644 data/icons/hicolor/scalable/apps/me.aresa.Glimpse.Lens.Picker.svg "$destdir$prefix/share/icons/hicolor/scalable/apps/me.aresa.Glimpse.Lens.Picker.svg"

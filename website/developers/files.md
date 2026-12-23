@@ -71,13 +71,14 @@ default.
 
 ## Launcher and icons
 
-Two glimpse programs have app launchers. glimpse-shot has
+Three glimpse programs have app launchers. glimpse-settings has
+`me.aresa.Glimpse.SettingsApp.desktop`. glimpse-shot has
 `/usr/share/applications/me.aresa.Glimpse.Shot.desktop`, with Screen, Window and Region actions, and
 its AppStream entry in `/usr/share/metainfo/`. glimpse-lens has one entry per tool:
 `me.aresa.Glimpse.Lens.desktop` (Magnifier), `me.aresa.Glimpse.Lens.Ruler.desktop` (Ruler) and
 `me.aresa.Glimpse.Lens.Picker.desktop` (Color Picker). The Ruler and Color Picker entries pass
 `--copy`, so the result lands on the clipboard. `/usr/share/icons/hicolor/` gets the glimpse,
-glimpse-shot and glimpse-lens icons, each in a full color and a symbolic version.
+glimpse-shot, glimpse-lens and glimpse-settings icons, each in a full color and a symbolic version.
 
 ## Shared data
 

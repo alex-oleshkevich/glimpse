@@ -1,0 +1,216 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  [top]
+  Adw.Banner unavailable {
+    title: _("Sound is not available");
+  }
+
+  content: Adw.PreferencesPage content {
+    Adw.PreferencesGroup {
+      title: _("Output");
+
+      Adw.ActionRow no_output {
+        title: _("No Output Device");
+        sensitive: false;
+        visible: false;
+      }
+
+      Adw.ComboRow output {
+        title: _("Output Device");
+
+        model: Gtk.StringList {
+          strings []
+        };
+      }
+
+      Adw.ComboRow profile {
+        title: _("Configuration");
+
+        model: Gtk.StringList {
+          strings []
+        };
+      }
+
+      Adw.ActionRow volume_row {
+        title: _("Volume");
+
+        [prefix]
+        Gtk.ToggleButton mute {
+          icon-name: "audio-volume-high-symbolic";
+          tooltip-text: _("Mute");
+          valign: center;
+
+          styles [
+            "flat",
+          ]
+        }
+
+        Gtk.Scale volume {
+          width-request: 220;
+          hexpand: true;
+          valign: center;
+          digits: 0;
+
+          adjustment: Gtk.Adjustment {
+            lower: 0;
+            upper: 100;
+            value: 62;
+            step-increment: 1;
+            page-increment: 10;
+          };
+
+          marks [
+            mark (100, bottom),
+          ]
+
+          accessibility {
+            label: _("Volume");
+          }
+        }
+      }
+
+      Adw.ActionRow balance_row {
+        title: _("Balance");
+
+        Gtk.Scale balance {
+          width-request: 220;
+          hexpand: true;
+          valign: center;
+          digits: 1;
+          has-origin: false;
+
+          adjustment: Gtk.Adjustment {
+            lower: -1;
+            upper: 1;
+            value: 0;
+            step-increment: 0.1;
+            page-increment: 1.0;
+          };
+
+          marks [
+            mark (0, bottom),
+          ]
+
+          accessibility {
+            label: _("Balance");
+          }
+        }
+      }
+
+      Adw.ActionRow test {
+        title: _("Test Speakers…");
+        activatable: true;
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Input");
+
+      Adw.ActionRow no_input {
+        title: _("No Input Device");
+        sensitive: false;
+        visible: false;
+      }
+
+      Adw.ComboRow input {
+        title: _("Input Device");
+
+        model: Gtk.StringList {
+          strings []
+        };
+      }
+
+      Adw.ActionRow gain_row {
+        title: _("Volume");
+
+        [prefix]
+        Gtk.ToggleButton input_mute {
+          icon-name: "audio-input-microphone-symbolic";
+          tooltip-text: _("Mute");
+          valign: center;
+
+          styles [
+            "flat",
+          ]
+        }
+
+        Gtk.Scale gain {
+          width-request: 220;
+          hexpand: true;
+          valign: center;
+          digits: 0;
+
+          adjustment: Gtk.Adjustment {
+            lower: 0;
+            upper: 100;
+            value: 48;
+            step-increment: 1;
+            page-increment: 10;
+          };
+
+          accessibility {
+            label: _("Volume");
+          }
+        }
+      }
+
+      Adw.ActionRow level_row {
+        title: _("Input Level");
+
+        Gtk.LevelBar level {
+          width-request: 220;
+          hexpand: true;
+          valign: center;
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.ActionRow {
+        title: _("App Volumes");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'apps_dialog'";
+
+        Gtk.Label apps_count {
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+
+      Adw.SwitchRow boost {
+        title: _("Allow Volume Above 100 %");
+        subtitle: _("Can distort the sound");
+      }
+    }
+  };
+}
+
+Adw.Dialog apps_dialog {
+  title: _("App Volumes");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup apps {
+        description: _("Apps appear here while they play sound");
+      }
+    };
+  };
+}

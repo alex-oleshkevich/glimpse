@@ -187,6 +187,25 @@ fn write_table_with(
     remove: &[&str],
     before_rename: &mut dyn FnMut(),
 ) -> Result<(), ConfigError> {
+    edit_document_with(
+        path,
+        &mut |document| set_table(document, table, values, remove),
+        before_rename,
+    )
+}
+
+pub fn edit_document(
+    path: &Path,
+    edit: &mut dyn FnMut(&mut toml_edit::DocumentMut) -> Result<(), ConfigError>,
+) -> Result<(), ConfigError> {
+    edit_document_with(path, edit, &mut || {})
+}
+
+fn edit_document_with(
+    path: &Path,
+    edit: &mut dyn FnMut(&mut toml_edit::DocumentMut) -> Result<(), ConfigError>,
+    before_rename: &mut dyn FnMut(),
+) -> Result<(), ConfigError> {
     let target = match fs::canonicalize(path) {
         Ok(target) => target,
         Err(error) if error.kind() == io::ErrorKind::NotFound && !path.is_symlink() => {
@@ -215,12 +234,15 @@ fn write_table_with(
         let mut document = text.parse::<toml_edit::DocumentMut>().map_err(|error| {
             ConfigError::parse_at(&target, &text, error.message(), error.span())
         })?;
-        set_table(&mut document, table, values, remove)?;
-        let mut output = document.to_string();
+        let before = document.to_string();
+        let trailing = document.trailing().as_str().unwrap_or_default().to_owned();
+        edit(&mut document)?;
+        let mut output = below_trailing_comments(&before, &trailing, document.to_string());
         if text.contains("\r\n") {
             output = output.replace("\r\n", "\n").replace('\n', "\r\n");
         }
 
+        checked(path, output.clone()).map(drop)?;
         let temporary = temporary_beside(&target, dir, &output)
             .map_err(|error| ConfigError::unwritable(&target, error))?;
         before_rename();
@@ -262,6 +284,184 @@ fn stamp(path: &Path) -> Result<Option<(SystemTime, u64, u64, u64)>, ConfigError
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(ConfigError::unreadable(path, error)),
     }
+}
+
+pub fn set_item(
+    document: &mut toml_edit::DocumentMut,
+    path: &[&str],
+    item: Option<toml_edit::Item>,
+) -> Result<(), ConfigError> {
+    match item {
+        Some(item) => set_key(document.as_table_mut(), path, item),
+        None => {
+            if let Some(cut) = without(&document.to_string(), path) {
+                *document = cut;
+                return Ok(());
+            }
+            let Some((key, parents)) = path.split_last() else {
+                return Ok(());
+            };
+            let parent = parents
+                .iter()
+                .try_fold(document.as_item_mut(), |item, key| {
+                    item.as_table_like_mut()?.get_mut(key)
+                });
+            let Some(table) = parent.and_then(toml_edit::Item::as_table_like_mut) else {
+                return Ok(());
+            };
+            if table.len() == 1 && table.contains_key(key) && !parents.is_empty() {
+                return set_item(document, parents, None);
+            }
+            table.remove(key);
+            Ok(())
+        }
+    }
+}
+
+fn set_key(
+    table: &mut dyn toml_edit::TableLike,
+    path: &[&str],
+    mut item: toml_edit::Item,
+) -> Result<(), ConfigError> {
+    let Some((key, rest)) = path.split_first() else {
+        return Ok(());
+    };
+    if rest.is_empty() {
+        match table.get_mut(key) {
+            Some(slot) if item.is_table() && slot.is_table_like() => {
+                if let (Some(new), Some(held)) = (item.as_table(), slot.as_table_like_mut()) {
+                    let stale: Vec<String> = held
+                        .iter()
+                        .map(|(key, _)| key.to_owned())
+                        .filter(|key| !new.contains_key(key))
+                        .collect();
+                    for key in stale {
+                        held.remove(&key);
+                    }
+                    for (key, item) in new {
+                        set_key(held, &[key], item.clone())?;
+                    }
+                }
+            }
+            Some(slot) => {
+                if let (Some(new), Some(old)) = (item.as_value_mut(), slot.as_value()) {
+                    *new.decor_mut() = old.decor().clone();
+                }
+                *slot = item;
+            }
+            None => {
+                table.insert(key, item);
+            }
+        }
+        return Ok(());
+    }
+    if !table.contains_key(key) {
+        let mut inner = toml_edit::Table::new();
+        inner.set_implicit(rest.len() > 1);
+        table.insert(key, toml_edit::Item::Table(inner));
+    }
+    let Some(held) = table.get_mut(key) else {
+        return Ok(());
+    };
+    if held.is_inline_table()
+        && rest.len() > 1
+        && held.get(rest[0]).is_none()
+        && let Some(inline) = held.as_inline_table_mut()
+    {
+        inline.insert(rest[0], toml_edit::InlineTable::new().into());
+    }
+    let Some(inner) = held.as_table_like_mut() else {
+        return Err(ConfigError::Schema {
+            message: format!("`{key}` is not a table"),
+        });
+    };
+    set_key(inner, rest, item)
+}
+
+fn without(text: &str, path: &[&str]) -> Option<toml_edit::DocumentMut> {
+    let document = toml_edit::Document::parse(text).ok()?;
+    let mut parents = vec![document.as_table()];
+    for key in &path[..path.len().checked_sub(1)?] {
+        parents.push(parents.last()?.get(key)?.as_table()?);
+    }
+    let (key, item) = parents.last()?.get_key_value(path.last()?)?;
+    let mut spans = Vec::new();
+    collect_spans(key, item, &mut spans)?;
+    for (depth, table) in parents.iter().enumerate().skip(1).rev() {
+        if table.len() > 1 {
+            break;
+        }
+        if !table.is_dotted() && !table.is_implicit() {
+            spans.push(parents[depth].span()?);
+        }
+    }
+    let mut lines: Vec<_> = spans
+        .into_iter()
+        .map(|span| {
+            let start = text[..span.start].rfind('\n').map_or(0, |at| at + 1);
+            let end = text[span.end..]
+                .find('\n')
+                .map_or(text.len(), |at| span.end + at + 1);
+            start..end
+        })
+        .collect();
+    lines.sort_by_key(|line| line.start);
+    let mut kept = String::new();
+    let mut from = 0;
+    for line in lines {
+        kept.push_str(&text[from..line.start.max(from)]);
+        from = from.max(line.end);
+        if (kept.is_empty() || kept.ends_with("\n\n")) && text[from..].starts_with('\n') {
+            from += 1;
+        }
+    }
+    kept.push_str(&text[from..]);
+    kept.parse().ok()
+}
+
+fn collect_spans(
+    key: &toml_edit::Key,
+    item: &toml_edit::Item,
+    spans: &mut Vec<std::ops::Range<usize>>,
+) -> Option<()> {
+    let mut table_spans = |table: &toml_edit::Table| {
+        if !table.is_dotted() && !table.is_implicit() {
+            spans.push(table.span()?);
+        }
+        for (name, _) in table {
+            let (key, item) = table.get_key_value(name)?;
+            collect_spans(key, item, spans)?;
+        }
+        Some(())
+    };
+    match item {
+        toml_edit::Item::Table(table) => table_spans(table),
+        toml_edit::Item::ArrayOfTables(tables) => tables.iter().try_for_each(table_spans),
+        _ => {
+            spans.push(key.span()?.start..item.span()?.end);
+            Some(())
+        }
+    }
+}
+
+fn below_trailing_comments(before: &str, trailing: &str, after: String) -> String {
+    let added = before
+        .strip_suffix(trailing)
+        .filter(|_| trailing.contains('#'))
+        .and_then(|body| after.strip_prefix(body))
+        .and_then(|rest| rest.strip_suffix(trailing));
+    let Some(added) = added.map(|added| added.trim_start_matches('\n')) else {
+        return after;
+    };
+    if added.is_empty() {
+        return after;
+    }
+    let gap = match (trailing.ends_with("\n\n"), trailing.ends_with('\n')) {
+        (true, _) => "",
+        (_, true) => "\n",
+        _ => "\n\n",
+    };
+    format!("{before}{gap}{added}")
 }
 
 fn set_table(
@@ -379,45 +579,7 @@ pub fn load_files(files: &[PathBuf]) -> Result<Config, ConfigError> {
             Err(error) => return Err(error),
         };
 
-        let mut table = match text.parse::<toml::Table>() {
-            Ok(table) => table,
-            Err(error) => return Err(ConfigError::parse(path, &text, &error)),
-        };
-        let text = match retire(&mut table) {
-            true => toml::to_string(&table).map_err(|error| ConfigError::Schema {
-                message: format!("{}: {error}", path.display()),
-            })?,
-            false => text,
-        };
-        let panel_file = path.file_name().is_some_and(|name| name == PANEL_FILE)
-            || path
-                .parent()
-                .and_then(Path::file_name)
-                .is_some_and(|name| name == PANEL_DROPINS);
-        if let Some((key, value)) = table.iter().find(|(key, _)| {
-            PANEL_TABLES.contains(&key.as_str()) != panel_file
-                && (!panel_file || is_config_table(key))
-        }) {
-            let header = if value.is_array() {
-                format!("[[{key}]]")
-            } else {
-                format!("[{key}]")
-            };
-            return Err(ConfigError::Schema {
-                message: format!(
-                    "{}: {header} belongs in {}",
-                    path.display(),
-                    if panel_file { CONFIG_FILE } else { PANEL_FILE }
-                ),
-            });
-        }
-        let source = config::File::from_str(&text, config::FileFormat::Toml);
-        config::Config::builder()
-            .add_source(source.clone())
-            .build()
-            .and_then(config::Config::try_deserialize::<Config>)
-            .map_err(|error| ConfigError::schema(error, Some(path)))?;
-        builder = builder.add_source(source);
+        builder = builder.add_source(checked(path, text)?);
     }
 
     builder
@@ -425,6 +587,50 @@ pub fn load_files(files: &[PathBuf]) -> Result<Config, ConfigError> {
         .map_err(|error| ConfigError::schema(error, None))?
         .try_deserialize()
         .map_err(|error| ConfigError::schema(error, None))
+}
+
+fn checked(
+    path: &Path,
+    text: String,
+) -> Result<config::File<config::FileSourceString, config::FileFormat>, ConfigError> {
+    let mut table = match text.parse::<toml::Table>() {
+        Ok(table) => table,
+        Err(error) => return Err(ConfigError::parse(path, &text, &error)),
+    };
+    let text = match retire(&mut table) {
+        true => toml::to_string(&table).map_err(|error| ConfigError::Schema {
+            message: format!("{}: {error}", path.display()),
+        })?,
+        false => text,
+    };
+    let panel_file = path.file_name().is_some_and(|name| name == PANEL_FILE)
+        || path
+            .parent()
+            .and_then(Path::file_name)
+            .is_some_and(|name| name == PANEL_DROPINS);
+    if let Some((key, value)) = table.iter().find(|(key, _)| {
+        PANEL_TABLES.contains(&key.as_str()) != panel_file && (!panel_file || is_config_table(key))
+    }) {
+        let header = if value.is_array() {
+            format!("[[{key}]]")
+        } else {
+            format!("[{key}]")
+        };
+        return Err(ConfigError::Schema {
+            message: format!(
+                "{}: {header} belongs in {}",
+                path.display(),
+                if panel_file { CONFIG_FILE } else { PANEL_FILE }
+            ),
+        });
+    }
+    let source = config::File::from_str(&text, config::FileFormat::Toml);
+    config::Config::builder()
+        .add_source(source.clone())
+        .build()
+        .and_then(config::Config::try_deserialize::<Config>)
+        .map_err(|error| ConfigError::schema(error, Some(path)))?;
+    Ok(source)
 }
 
 fn is_config_table(key: &str) -> bool {

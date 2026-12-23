@@ -1,0 +1,161 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      title: _("Windows");
+
+      Adw.SpinRow {
+        title: _("Gaps");
+        subtitle: _("Pixels between windows");
+
+        adjustment: Gtk.Adjustment {
+          lower: 0;
+          upper: 64;
+          value: 16;
+          step-increment: 1;
+          page-increment: 5;
+        };
+      }
+
+      Adw.SpinRow {
+        title: _("Corner Radius");
+
+        adjustment: Gtk.Adjustment {
+          lower: 0;
+          upper: 32;
+          value: 12;
+          step-increment: 1;
+          page-increment: 5;
+        };
+      }
+
+      Adw.SwitchRow {
+        title: _("Hide Window Title Bars");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Focus");
+
+      Adw.SwitchRow ring {
+        title: _("Focus Ring");
+        active: true;
+      }
+
+      Adw.SpinRow ring_width {
+        title: _("Ring Width");
+
+        adjustment: Gtk.Adjustment {
+          lower: 1;
+          upper: 16;
+          value: 4;
+          step-increment: 1;
+          page-increment: 5;
+        };
+      }
+
+      Adw.SwitchRow {
+        title: _("Dim Unfocused Windows");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Layout");
+
+      Adw.ComboRow {
+        title: _("New Column Width");
+
+        model: Gtk.StringList {
+          strings [
+            _("One Third"),
+            _("Half"),
+            _("Two Thirds"),
+            _("Remembered"),
+          ]
+        };
+
+        selected: 1;
+      }
+
+      Adw.ComboRow {
+        title: _("Center Focused Column");
+
+        model: Gtk.StringList {
+          strings [
+            _("Never"),
+            _("Always"),
+            _("When It Does Not Fit"),
+          ]
+        };
+      }
+    }
+
+    Adw.PreferencesGroup workspaces {
+      title: _("Named Workspaces");
+
+      [header-suffix]
+      Gtk.Button add {
+        icon-name: "list-add-symbolic";
+        tooltip-text: _("Add Workspace");
+        valign: center;
+
+        styles [
+          "flat",
+        ]
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Screen Corners");
+
+      Adw.SwitchRow {
+        title: _("Open the Overview in the Top Left Corner");
+        active: true;
+      }
+
+      Adw.ComboRow {
+        title: _("Top Right");
+
+        model: Gtk.StringList {
+          strings [
+            _("Nothing"),
+            _("Overview"),
+            _("Lock Screen"),
+            _("Show Notifications"),
+          ]
+        };
+      }
+
+      Adw.ComboRow {
+        title: _("Bottom Left");
+
+        model: Gtk.StringList {
+          strings [
+            _("Nothing"),
+            _("Overview"),
+            _("Lock Screen"),
+            _("Show Notifications"),
+          ]
+        };
+      }
+
+      Adw.ComboRow {
+        title: _("Bottom Right");
+
+        model: Gtk.StringList {
+          strings [
+            _("Nothing"),
+            _("Overview"),
+            _("Lock Screen"),
+            _("Show Notifications"),
+          ]
+        };
+      }
+    }
+  };
+}

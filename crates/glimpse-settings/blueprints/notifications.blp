@@ -1,0 +1,334 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      Adw.SwitchRow dnd {
+        title: _("Do Not Disturb");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Pop-Ups");
+
+      Adw.SwitchRow popups {
+        title: _("Show Pop-Ups");
+        subtitle: _("New notifications still go to the history");
+      }
+
+      Adw.ActionRow {
+        title: _("Position");
+
+        Gtk.Grid {
+          column-spacing: 6;
+          row-spacing: 6;
+          margin-top: 9;
+          margin-bottom: 9;
+
+          Gtk.ToggleButton popup_top_left {
+            tooltip-text: _("Top Left");
+            width-request: 56;
+            height-request: 34;
+
+            styles [
+              "edge",
+            ]
+
+            layout {
+              column: 0;
+              row: 0;
+            }
+          }
+
+          Gtk.ToggleButton popup_top_center {
+            tooltip-text: _("Top Center");
+            group: popup_top_left;
+            width-request: 56;
+            height-request: 34;
+
+            styles [
+              "edge",
+            ]
+
+            layout {
+              column: 1;
+              row: 0;
+            }
+          }
+
+          Gtk.ToggleButton popup_top_right {
+            tooltip-text: _("Top Right");
+            group: popup_top_left;
+            width-request: 56;
+            height-request: 34;
+
+            styles [
+              "edge",
+            ]
+
+            layout {
+              column: 2;
+              row: 0;
+            }
+          }
+
+          Gtk.ToggleButton popup_bottom_left {
+            tooltip-text: _("Bottom Left");
+            group: popup_top_left;
+            width-request: 56;
+            height-request: 34;
+
+            styles [
+              "edge",
+            ]
+
+            layout {
+              column: 0;
+              row: 1;
+            }
+          }
+
+          Gtk.ToggleButton popup_bottom_center {
+            tooltip-text: _("Bottom Center");
+            group: popup_top_left;
+            width-request: 56;
+            height-request: 34;
+
+            styles [
+              "edge",
+            ]
+
+            layout {
+              column: 1;
+              row: 1;
+            }
+          }
+
+          Gtk.ToggleButton popup_bottom_right {
+            tooltip-text: _("Bottom Right");
+            group: popup_top_left;
+            width-request: 56;
+            height-request: 34;
+
+            styles [
+              "edge",
+            ]
+
+            layout {
+              column: 2;
+              row: 1;
+            }
+          }
+        }
+      }
+
+      Adw.SpinRow hide {
+        title: _("Hide After");
+        subtitle: _("Seconds");
+
+        adjustment: Gtk.Adjustment {
+          lower: 1;
+          upper: 60;
+          value: 4;
+          step-increment: 1;
+          page-increment: 5;
+        };
+      }
+
+      Adw.SpinRow most {
+        title: _("Most at Once");
+
+        adjustment: Gtk.Adjustment {
+          lower: 1;
+          upper: 20;
+          value: 6;
+          step-increment: 1;
+          page-increment: 5;
+        };
+      }
+
+      Adw.ActionRow test {
+        title: _("Send a Test Notification");
+        activatable: true;
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("History");
+
+      Adw.SpinRow keep {
+        title: _("Keep in History");
+
+        adjustment: Gtk.Adjustment {
+          lower: 0;
+          upper: 1000;
+          value: 100;
+          step-increment: 10;
+          page-increment: 50;
+        };
+      }
+
+      Adw.ActionRow clear {
+        title: _("Clear History");
+        activatable: true;
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.ActionRow {
+        title: _("On-Screen Display");
+        subtitle: _("Volume, brightness and other changes");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'osd_dialog'";
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+  };
+}
+
+Adw.Dialog osd_dialog {
+  title: _("On-Screen Display");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.SwitchRow osd {
+          title: _("On-Screen Display");
+          active: true;
+        }
+
+        Adw.ActionRow {
+          title: _("Position");
+
+          Gtk.Grid {
+            column-spacing: 6;
+            row-spacing: 6;
+            margin-top: 9;
+            margin-bottom: 9;
+
+            Gtk.ToggleButton osd_top_left {
+              tooltip-text: _("Top Left");
+              width-request: 56;
+              height-request: 34;
+
+              styles [
+                "edge",
+              ]
+
+              layout {
+                column: 0;
+                row: 0;
+              }
+            }
+
+            Gtk.ToggleButton osd_top_center {
+              tooltip-text: _("Top Center");
+              group: osd_top_left;
+              width-request: 56;
+              height-request: 34;
+
+              styles [
+                "edge",
+              ]
+
+              layout {
+                column: 1;
+                row: 0;
+              }
+            }
+
+            Gtk.ToggleButton osd_top_right {
+              tooltip-text: _("Top Right");
+              group: osd_top_left;
+              width-request: 56;
+              height-request: 34;
+
+              styles [
+                "edge",
+              ]
+
+              layout {
+                column: 2;
+                row: 0;
+              }
+            }
+
+            Gtk.ToggleButton osd_bottom_left {
+              tooltip-text: _("Bottom Left");
+              group: osd_top_left;
+              width-request: 56;
+              height-request: 34;
+
+              styles [
+                "edge",
+              ]
+
+              layout {
+                column: 0;
+                row: 1;
+              }
+            }
+
+            Gtk.ToggleButton osd_bottom_center {
+              tooltip-text: _("Bottom Center");
+              group: osd_top_left;
+              width-request: 56;
+              height-request: 34;
+
+              styles [
+                "edge",
+              ]
+
+              layout {
+                column: 1;
+                row: 1;
+              }
+            }
+
+            Gtk.ToggleButton osd_bottom_right {
+              tooltip-text: _("Bottom Right");
+              group: osd_top_left;
+              width-request: 56;
+              height-request: 34;
+
+              styles [
+                "edge",
+              ]
+
+              layout {
+                column: 2;
+                row: 1;
+              }
+            }
+          }
+        }
+
+        Adw.SpinRow osd_hide {
+          title: _("Hide After");
+          subtitle: _("Milliseconds");
+
+          adjustment: Gtk.Adjustment {
+            lower: 500;
+            upper: 10000;
+            value: 1500;
+            step-increment: 250;
+            page-increment: 1250;
+          };
+        }
+      }
+    };
+  };
+}

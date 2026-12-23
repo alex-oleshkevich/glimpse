@@ -1686,6 +1686,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "glimpse-settings"
+version = "0.19.1"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "chrono-tz",
+ "clap",
+ "futures-util",
+ "gettext-rs",
+ "gio-unix",
+ "glib-build-tools",
+ "glimpse-config",
+ "glimpse-dbus",
+ "glimpse-services",
+ "glimpse-utils",
+ "gtk4",
+ "libadwaita",
+ "relm4",
+ "serde",
+ "tempfile",
+ "tokio",
+ "toml",
+ "toml_edit",
+ "tracing",
+ "zbus",
+]
+
+[[package]]
 name = "glimpse-settings-daemon"
 version = "0.19.1"
 dependencies = [
