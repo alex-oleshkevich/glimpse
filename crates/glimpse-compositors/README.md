@@ -32,6 +32,9 @@ This crate touches no Wayland object.
   A backend saves the layout only after the confirmation.
 - **Every output command runs in the provider's one loop**, so none can overlap; the rest are refused while a
   layout waits for an answer.
+- **Settings and shortcuts are checked here, before any backend sees them**: known names, the types and ranges of
+  `settings.rs`, keys in their one spelling (`shortcuts.rs`), and no key that typing needs. A new setting is one
+  name in `contract::setting` and one line in `settings.rs`.
 - **One output stays lit.** A layout that turns off all of them is refused, and when the last lit one is
   unplugged the provider turns another on, and off again when a second one is back.
 - **A title-only change is signalled at most once a second.** The first one goes out at once;

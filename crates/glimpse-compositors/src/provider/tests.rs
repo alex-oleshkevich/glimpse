@@ -13,7 +13,10 @@ use super::*;
 use crate::backend::Undo;
 use crate::client::{Compositor1Proxy, CompositorProvider, Handle};
 use crate::contract::Capability;
-use crate::model::{Focus, KeyboardLayouts, Logical, Mode, OutputLayout, Rect};
+use crate::model::{
+    Focus, KeyboardLayouts, Logical, Mode, OutputLayout, Rect, Run, Setting, SettingChanges,
+    Shortcut,
+};
 
 #[derive(Default)]
 struct Shared {
@@ -265,6 +268,14 @@ impl Backend for Fake {
         Ok(true)
     }
 
+    async fn set_settings(&self, changes: SettingChanges) -> Result<(), Error> {
+        self.record(format!("set_settings {changes:?}"))
+    }
+
+    async fn set_shortcuts(&self, shortcuts: Vec<Shortcut>) -> Result<(), Error> {
+        self.record(format!("set_shortcuts {}", shortcuts.len()))
+    }
+
     async fn power_off_monitors(&self) -> Result<(), Error> {
         self.record("power_off_monitors".to_owned())
     }
@@ -435,6 +446,53 @@ async fn invalid_input_is_refused_before_the_backend_sees_it() {
         [
             format!("rename_workspace 1 {name}"),
             "stop_screencast 6".to_owned()
+        ]
+    );
+}
+
+#[tokio::test]
+async fn settings_and_shortcuts_are_checked_before_the_backend_sees_them() {
+    let bus = PrivateBus::start();
+    let (fake, _events, shared) = fake(None);
+    let (proxy, _task) = served(&bus, fake).await;
+    let one = |name: &str, value: Setting| settings::encode([(name.to_owned(), value)]);
+    let speed = |speed: f64| one("mouse.speed", Setting::Number(speed));
+    let shortcut = |keys: &str, run: Run| {
+        shortcuts::encode(&Shortcut {
+            keys: keys.to_owned(),
+            title: None,
+            run,
+            saved: false,
+        })
+    };
+    let shell = || Run::Shell("true".to_owned());
+
+    let unknown = one("mouse.colour", Setting::Flag(true));
+    assert!(refused(proxy.set_settings(unknown, Vec::new()).await));
+    assert!(refused(proxy.set_settings(speed(2.0), Vec::new()).await));
+    let reset = vec!["mouse.colour".to_owned()];
+    assert!(refused(proxy.set_settings(Item::new(), reset).await));
+    let quit = shortcut("Super+Q", Run::Compositor("quit".to_owned()));
+    assert!(refused(proxy.set_shortcuts(vec![quit]).await));
+    let twice = vec![shortcut("Super+Q", shell()), shortcut("Super+q", shell())];
+    assert!(refused(proxy.set_shortcuts(twice).await));
+    assert!(refused(proxy.set_shortcuts(vec![Item::new()]).await));
+    assert!(shared.calls().is_empty());
+
+    let reset = vec!["pointer.size".to_owned()];
+    proxy
+        .set_settings(speed(0.5), reset)
+        .await
+        .expect("valid settings");
+    proxy
+        .set_shortcuts(vec![shortcut("Super+Q", shell())])
+        .await
+        .expect("a valid shortcut");
+    assert_eq!(
+        shared.calls(),
+        [
+            "set_settings {\"mouse.speed\": Some(Number(0.5)), \"pointer.size\": None}",
+            "set_shortcuts 1"
         ]
     );
 }

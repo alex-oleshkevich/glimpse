@@ -22,6 +22,7 @@ use crate::model::{
 };
 use crate::outputs;
 use crate::sanitize::NAME_CAP;
+use crate::{settings, shortcuts};
 
 mod layouts;
 use layouts::{Action, Layouts};
@@ -641,6 +642,41 @@ impl<B: Backend> Object<B> {
 
     async fn outputs_included(&self) -> Result<bool, Error> {
         self.backend.outputs_included().await
+    }
+
+    async fn settings(&self) -> Result<(Item, Vec<String>, Vec<String>, bool), Error> {
+        let settings = self.backend.settings().await?;
+        Ok((
+            settings::encode(settings.values),
+            settings.changed,
+            settings.fixed,
+            settings.included,
+        ))
+    }
+
+    async fn set_settings(&self, values: Item, reset: Vec<String>) -> Result<(), Error> {
+        let reset = reset.into_iter().map(|name| (name, None));
+        let values = settings::decode(&values)?.into_iter();
+        let changes = reset
+            .chain(values.map(|(name, value)| (name, Some(value))))
+            .collect();
+        settings::check(&changes)?;
+        self.backend.set_settings(changes).await
+    }
+
+    async fn shortcuts(&self) -> Result<Vec<Item>, Error> {
+        let shortcuts = self.backend.shortcuts().await?;
+        Ok(shortcuts.iter().map(shortcuts::encode).collect())
+    }
+
+    async fn set_shortcuts(&self, shortcuts: Vec<Item>) -> Result<(), Error> {
+        let shortcuts = shortcuts
+            .iter()
+            .map(shortcuts::decode)
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(|| Error::Refused("a shortcut has no keys or no command".to_owned()))?;
+        shortcuts::check(&shortcuts)?;
+        self.backend.set_shortcuts(shortcuts).await
     }
 
     async fn power_off_monitors(&self) -> Result<(), Error> {

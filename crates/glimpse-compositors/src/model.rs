@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WindowId(pub u64);
 
@@ -163,6 +165,38 @@ pub struct Cast {
     pub output: Option<String>,
     pub session: Option<u64>,
     pub pw_node: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Setting {
+    Flag(bool),
+    Number(f64),
+    Text(String),
+}
+
+pub type SettingChanges = BTreeMap<String, Option<Setting>>;
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Settings {
+    pub values: BTreeMap<String, Setting>,
+    pub changed: Vec<String>,
+    pub fixed: Vec<String>,
+    pub included: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Run {
+    Program(Vec<String>),
+    Shell(String),
+    Compositor(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shortcut {
+    pub keys: String,
+    pub title: Option<String>,
+    pub run: Run,
+    pub saved: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]

@@ -13,13 +13,14 @@ use zbus::zvariant::OwnedValue;
 
 use crate::contract::{BUS_NAME, Capability, Error, Item, key};
 use crate::model::{
-    Cast, Focus, KeyboardLayouts, Logical, Mode, Output, OutputLayout, OutputMode, Rect, Transform,
-    Window, WindowId, Workspace, WorkspaceId,
+    Cast, Focus, KeyboardLayouts, Logical, Mode, Output, OutputLayout, OutputMode, Rect,
+    SettingChanges, Settings, Shortcut, Transform, Window, WindowId, Workspace, WorkspaceId,
 };
-use crate::outputs;
 use crate::sanitize::{
     NAME_CAP, capped_app_id_str, capped_edid_str, capped_name_str, capped_title_str, sanitize,
 };
+
+use crate::{outputs, settings, shortcuts};
 
 mod keyboard;
 pub use keyboard::{KeyboardBarrier, KeyboardUpdate};
@@ -65,6 +66,10 @@ pub trait Compositor1 {
     fn confirm_outputs(&self) -> zbus::Result<()>;
     fn revert_outputs(&self) -> zbus::Result<()>;
     fn outputs_included(&self) -> zbus::Result<bool>;
+    fn settings(&self) -> zbus::Result<(Item, Vec<String>, Vec<String>, bool)>;
+    fn set_settings(&self, values: Item, reset: Vec<String>) -> zbus::Result<()>;
+    fn shortcuts(&self) -> zbus::Result<Vec<Item>>;
+    fn set_shortcuts(&self, shortcuts: Vec<Item>) -> zbus::Result<()>;
     fn power_off_monitors(&self) -> zbus::Result<()>;
     fn stop_screencast(&self, session: u64) -> zbus::Result<()>;
     fn screenshot_window(&self, id: u64, path: &str) -> zbus::Result<()>;
@@ -410,6 +415,38 @@ impl Handle {
 
     pub async fn outputs_included(&self) -> Result<bool, Error> {
         call(self.0.proxy().await?.outputs_included()).await
+    }
+
+    pub async fn settings(&self) -> Result<Settings, Error> {
+        let (values, changed, fixed, included) = call(self.0.proxy().await?.settings()).await?;
+        Ok(Settings {
+            values: settings::decode(&values)?,
+            changed,
+            fixed,
+            included,
+        })
+    }
+
+    pub async fn set_settings(&self, changes: SettingChanges) -> Result<(), Error> {
+        let (values, reset): (Vec<_>, Vec<_>) =
+            changes.into_iter().partition(|(_, value)| value.is_some());
+        let values = values
+            .into_iter()
+            .filter_map(|(name, value)| Some((name, value?)));
+        let reset = reset.into_iter().map(|(name, _)| name).collect();
+        let proxy = self.0.proxy().await?;
+        call(proxy.set_settings(settings::encode(values), reset)).await
+    }
+
+    pub async fn shortcuts(&self) -> Result<Vec<Shortcut>, Error> {
+        let shortcuts = call(self.0.proxy().await?.shortcuts()).await?;
+        let shortcuts = shortcuts.iter().filter_map(shortcuts::decode);
+        Ok(shortcuts.map(Shortcut::capped).collect())
+    }
+
+    pub async fn set_shortcuts(&self, shortcuts: &[Shortcut]) -> Result<(), Error> {
+        let shortcuts = shortcuts.iter().map(shortcuts::encode).collect();
+        call(self.0.proxy().await?.set_shortcuts(shortcuts)).await
     }
 
     pub async fn power_off_monitors(&self) -> Result<(), Error> {

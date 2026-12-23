@@ -7,3 +7,5 @@ pub mod model;
 mod outputs;
 pub mod provider;
 pub mod sanitize;
+mod settings;
+pub mod shortcuts;

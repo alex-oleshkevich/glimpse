@@ -37,6 +37,22 @@
     <method name="OutputsIncluded">
       <arg type="b" direction="out"/>
     </method>
+    <method name="Settings">
+      <arg type="a{sv}" direction="out"/>
+      <arg type="as" direction="out"/>
+      <arg type="as" direction="out"/>
+      <arg type="b" direction="out"/>
+    </method>
+    <method name="SetSettings">
+      <arg name="values" type="a{sv}" direction="in"/>
+      <arg name="reset" type="as" direction="in"/>
+    </method>
+    <method name="Shortcuts">
+      <arg type="aa{sv}" direction="out"/>
+    </method>
+    <method name="SetShortcuts">
+      <arg name="shortcuts" type="aa{sv}" direction="in"/>
+    </method>
     <method name="PowerOffMonitors">
     </method>
     <method name="StopScreencast">

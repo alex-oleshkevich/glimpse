@@ -7,14 +7,17 @@ use futures_util::stream::{self, BoxStream};
 
 use crate::contract::{Capability, Error};
 use crate::event::Event;
-use crate::model::{KeyboardLayouts, OutputLayout, Rect, Snapshot, WindowId, WorkspaceId};
+use crate::model::{
+    KeyboardLayouts, OutputLayout, Rect, SettingChanges, Settings, Shortcut, Snapshot, WindowId,
+    WorkspaceId,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Undo(pub String);
 
 fn unsupported<T: Send>() -> impl Future<Output = Result<T, Error>> + Send {
     std::future::ready(Err(Error::Unsupported(
-        "this compositor cannot arrange outputs".to_owned(),
+        "this compositor cannot do this".to_owned(),
     )))
 }
 
@@ -83,6 +86,24 @@ pub trait Backend: Send + Sync + 'static {
         unsupported()
     }
     fn outputs_included(&self) -> impl Future<Output = Result<bool, Error>> + Send {
+        unsupported()
+    }
+    fn settings(&self) -> impl Future<Output = Result<Settings, Error>> + Send {
+        unsupported()
+    }
+    fn set_settings(
+        &self,
+        _changes: SettingChanges,
+    ) -> impl Future<Output = Result<(), Error>> + Send {
+        unsupported()
+    }
+    fn shortcuts(&self) -> impl Future<Output = Result<Vec<Shortcut>, Error>> + Send {
+        unsupported()
+    }
+    fn set_shortcuts(
+        &self,
+        _shortcuts: Vec<Shortcut>,
+    ) -> impl Future<Output = Result<(), Error>> + Send {
         unsupported()
     }
 }

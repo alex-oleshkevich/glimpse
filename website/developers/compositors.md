@@ -65,6 +65,7 @@ control characters stripped.
 | `rename-workspace` | `RenameWorkspace` | Yes | Yes |
 | `output-power` | `SetOutputEnabled` | Yes | Yes |
 | `output-layout` | `ApplyOutputs`, `ConfirmOutputs`, `RevertOutputs`, `OutputsIncluded` | Yes | No |
+| `settings` | `Settings`, `SetSettings`, `Shortcuts`, `SetShortcuts` | Yes | No |
 | `blank-screens` | `PowerOffMonitors` | Yes | No |
 | `window-screenshot` | `ScreenshotWindow` | Yes | No |
 | `window-geometry` | `WindowGeometries` | Yes | Yes |
@@ -90,6 +91,10 @@ next index from their copy of the state.
 | `ConfirmOutputs()` | Keep the layout and save it |
 | `RevertOutputs()` | Return to the previous layout at once |
 | `OutputsIncluded() → b` | Whether the compositor's configuration loads the saved layout |
+| `Settings() → (a{sv} values, as changed, as fixed, b included)` | The [settings](#settings) in force, the names whose value comes from Glimpse, the names Glimpse can't change, and whether the compositor loads Glimpse's file |
+| `SetSettings(a{sv} values, as reset)` | Save the values, and return the names in `reset` to the user's own configuration |
+| `Shortcuts() → aa{sv}` | The keyboard shortcuts in force: `keys s`, `title s?`, `saved b` (it comes from Glimpse), and one of `command as`, `shell s` or `action s` (one of the compositor's own actions) |
+| `SetShortcuts(aa{sv} shortcuts)` | Replace the shortcuts that come from Glimpse. Each has `keys s`, `title s?`, and `command as` or `shell s` |
 | `PowerOffMonitors()` | Blank the screens |
 | `StopScreencast(t session)` | Stop the cast whose `session` field matches |
 | `ScreenshotWindow(t id, s path)` | Write the screenshot to an absolute UTF-8 path, and reply only once the file is complete |
@@ -98,6 +103,30 @@ next index from their copy of the state.
 If the compositor doesn't report a window's geometry, leave that window out of `WindowGeometries`.
 On `niri`, tiled windows have no width or height in `glimpse-shot list`, and capturing one goes
 through `ScreenshotWindow`.
+
+### Settings
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `keyboard.layouts` | `s` | Up to four layout codes with an optional variant: `pl,us(dvorak)` |
+| `keyboard.options` | `s` | XKB options, separated by commas |
+| `keyboard.repeat-delay` | `d` | Milliseconds, 50 to 5000 |
+| `keyboard.repeat-rate` | `d` | Characters a second, 0 to 255 |
+| `keyboard.num-lock` | `b` | Num Lock at login |
+| `mouse.left-handed`, `mouse.acceleration`, `mouse.natural-scroll` | `b` | |
+| `mouse.speed`, `touchpad.speed` | `d` | -1 to 1 |
+| `mouse.scroll-speed` | `d` | Factor, 0 to 100 |
+| `touchpad.enabled`, `touchpad.off-while-typing`, `touchpad.off-with-mouse`, `touchpad.tap`, `touchpad.tap-drag`, `touchpad.natural-scroll` | `b` | |
+| `touchpad.click` | `s` | `fingers`, `areas`, or empty for the device's own |
+| `touchpad.scroll` | `s` | `two-finger`, `edge`, `button`, `off`, or empty for the device's own |
+| `pointer.focus-follows`, `pointer.follows-focus`, `pointer.hide-while-typing` | `b` | |
+| `pointer.hide-after` | `d` | Seconds without movement; 0 never hides the pointer |
+| `pointer.theme` | `s` | Cursor theme |
+| `pointer.size` | `d` | 1 to 255 |
+
+Write the modifiers in `keys` in this order: `Ctrl`, `Alt`, `Shift`, `Super`, `ISO_Level3_Shift`,
+`ISO_Level5_Shift`, then the XKB name of the key, as in `Ctrl+Super+Print`. A key that typing needs
+must have `Ctrl`, `Alt` or `Super` with it.
 
 ## Errors
 
@@ -111,8 +140,9 @@ Error names start with `me.aresa.Glimpse.Session.Compositor1.Error.` and end in 
 | `Failed` | Anything else went wrong |
 
 Answer with `Refused` for a workspace, window, output or session ID you don't know, for a workspace
-name over 128 characters or containing control characters, and for a screenshot path that isn't an
-absolute UTF-8 path.
+name over 128 characters or containing control characters, for a screenshot path that isn't an
+absolute UTF-8 path, for a setting or value outside the table above, and for a list of shortcuts that
+has the same keys twice.
 
 ## When there is no provider
 
