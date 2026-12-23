@@ -133,4 +133,5 @@ async fn show(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/config_alert.rs"]
+pub(crate) mod tests;

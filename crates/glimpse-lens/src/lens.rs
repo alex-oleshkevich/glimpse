@@ -319,4 +319,5 @@ fn moved(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/lens.rs"]
+pub(crate) mod tests;

@@ -115,7 +115,7 @@ impl WorldClock {
     }
 }
 
-fn phase<'a>(there: Option<&glib::DateTime>, icon_name: &'a str) -> Option<&'a str> {
+pub fn phase<'a>(there: Option<&glib::DateTime>, icon_name: &'a str) -> Option<&'a str> {
     match (icon_name.is_empty(), there) {
         (false, _) => Some(icon_name),
         (true, Some(there)) if DAY.contains(&there.hour()) => Some(DAY_ICON),
@@ -141,7 +141,7 @@ fn subtitle(day: Option<&str>, note: &str) -> Option<String> {
     }
 }
 
-fn day_note(here: &glib::DateTime, there: &glib::DateTime) -> Option<String> {
+pub fn day_note(here: &glib::DateTime, there: &glib::DateTime) -> Option<String> {
     let day = |moment: &glib::DateTime| (moment.year(), moment.day_of_year());
     match day(there).cmp(&day(here)) {
         std::cmp::Ordering::Greater => Some(gettext("Tomorrow")),

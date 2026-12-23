@@ -1029,4 +1029,5 @@ impl Kind {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/schema/applets.rs"]
+pub(crate) mod tests;

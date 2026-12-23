@@ -570,4 +570,5 @@ fn manual(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/services/night_light.rs"]
+pub(crate) mod tests;

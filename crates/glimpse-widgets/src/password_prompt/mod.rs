@@ -195,4 +195,5 @@ impl PasswordPrompt {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/password_prompt.rs"]
+pub(crate) mod tests;

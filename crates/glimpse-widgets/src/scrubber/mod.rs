@@ -40,4 +40,5 @@ pub fn clock(seconds: f64) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/scrubber.rs"]
+pub(crate) mod tests;

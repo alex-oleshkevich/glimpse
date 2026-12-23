@@ -103,12 +103,13 @@ pub use exec::{
     RowTypography, ScaleProps, SectionProps, SeparatorProps, Severity, SliderRowProps,
     SparklineProps, SpinnerProps, StackProps, SwatchProps, SwatchSize, SwitchProps,
     ToggleButtonProps, ToggleControl, ToggleRowProps, Tone, Transition, Tree, WireNode, Zone,
-    expand as exec_expand,
+    desktop_icon, expand as exec_expand,
 };
 pub use exec::{
     BarRequest as ExecBarRequest, Config as ExecConfig, Dependencies as ExecDependencies,
     DevRequest as ExecDevRequest, Exec, ExecHandle, ExecState, SlotState as ExecSlotState,
-    Status as ExecStatus, SystemdLauncher, UserEvent as ExecUserEvent,
+    Status as ExecStatus, SystemdLauncher, UserEvent as ExecUserEvent, adopt_processes,
+    launch_command,
 };
 pub use geolocation::{Geolocation, GeolocationDependencies, GeolocationHandle};
 pub use glimpse_compositors::{
@@ -150,7 +151,8 @@ pub use removable::{
     Busy as RemovableBusy, Capacity as RemovableCapacity, Config as RemovableConfig, Drive,
     DriveId, Encryption as RemovableEncryption, Failure as RemovableFailure,
     Mount as RemovableMount, Removable, RemovableError, RemovableHandle, RemovableState, Volume,
-    VolumeId,
+    VolumeId, drive_icon as removable_drive_icon, main_volume as removable_main_volume,
+    shown as removable_shown,
 };
 pub use session::{Dependencies as SessionDependencies, Session, SessionHandle};
 pub use session_actions::{

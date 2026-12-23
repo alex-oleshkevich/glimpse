@@ -6,11 +6,8 @@
 Presence tracking adds `Pinned` and `Visible` once known. `SetVisibility` takes a verb, connector,
 edge and duration in milliseconds. Panel and applet commands use the instance's private action group.
 
-`popover::launch` starts an argv in a transient user service with no shell, from the panel's
-environment or, when asked, from a clean one built with `env -i`. The service is kept until its
-cgroup empties so whatever a launcher forks survives it. A start job ending other than `done` is an
-error; an unavailable user manager falls back to a direct spawn. Its D-Bus half runs on relm4's
-tokio runtime, since zbus finds no reactor on the GLib executor.
+`popover::launch` takes the token on the main thread and runs `glimpse_services::launch_command` on
+relm4's tokio runtime, since zbus finds no reactor on the GLib executor.
 
 ## Visibility
 

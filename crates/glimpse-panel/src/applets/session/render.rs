@@ -121,4 +121,5 @@ fn duration(seconds: u64) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/session/render.rs"]
+pub(crate) mod tests;

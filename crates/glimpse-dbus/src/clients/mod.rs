@@ -173,6 +173,7 @@ pub mod geoclue;
 pub mod gtk_actions;
 pub mod idle;
 pub mod kdeconnect;
+pub mod launcher;
 pub mod login1;
 pub mod mpris;
 pub mod network_manager;
@@ -193,4 +194,5 @@ pub mod upower;
 pub mod weather;
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients.rs"]
+pub(crate) mod tests;

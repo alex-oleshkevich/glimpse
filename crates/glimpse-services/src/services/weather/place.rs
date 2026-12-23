@@ -134,4 +134,5 @@ struct SearchResult {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/weather/place.rs"]
+pub(crate) mod tests;

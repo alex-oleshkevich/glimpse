@@ -103,4 +103,5 @@ pub fn dropped(reason: DisconnectReason) -> Option<Failure> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/bluetooth/failure.rs"]
+pub(crate) mod tests;

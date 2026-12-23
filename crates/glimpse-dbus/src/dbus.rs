@@ -20,9 +20,10 @@ pub struct Buses {
 
 impl Buses {
     pub async fn connect() -> Self {
+        let (session, system) = tokio::join!(Connection::session(), Connection::system());
         Self {
-            session: bus("session", Connection::session().await),
-            system: bus("system", Connection::system().await),
+            session: bus("session", session),
+            system: bus("system", system),
         }
     }
 
@@ -149,4 +150,5 @@ where
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/dbus.rs"]
+pub(crate) mod tests;

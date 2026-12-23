@@ -586,4 +586,5 @@ fn tile_texture(frame: &Frame, bounds: Rect<BufferPx>) -> Option<gdk::MemoryText
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/render.rs"]
+pub(crate) mod tests;

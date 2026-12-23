@@ -33,4 +33,5 @@ pub fn init_translations() {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/i18n.rs"]
+pub(crate) mod tests;

@@ -227,4 +227,5 @@ async fn release(connection: &Connection, registry: &SharedRegistry, name: Strin
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/inhibitors/screen_saver.rs"]
+pub(crate) mod tests;

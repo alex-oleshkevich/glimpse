@@ -774,6 +774,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6f4e5af126dafd0741c2ad62d47f68b28602550102e5f0dd45c8a97fc8b49c29"
 
 [[package]]
+name = "emojis"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "589871e639330783bc20ad89d32ac1b049e02c273d96c907ca27478c8bc674a2"
+dependencies = [
+ "phf 0.13.1",
+]
+
+[[package]]
 name = "endi"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -876,6 +885,12 @@ checksum = "1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c"
 dependencies = [
  "simd-adler32",
 ]
+
+[[package]]
+name = "fend-core"
+version = "1.5.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7bf10938a7681e32b5b7d82ada720a04837f120e671c1e653309053e92c9e1e2"
 
 [[package]]
 name = "field-offset"
@@ -1481,6 +1496,7 @@ version = "0.19.1"
 dependencies = [
  "chrono",
  "futures-util",
+ "gettext-rs",
  "glimpse-dbus",
  "glimpse-utils",
  "rustix",
@@ -1509,6 +1525,46 @@ dependencies = [
  "tracing",
  "wayland-client",
  "wayland-protocols",
+ "zbus",
+]
+
+[[package]]
+name = "glimpse-launcher"
+version = "0.19.1"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "chrono-tz",
+ "clap",
+ "colorchoice-clap",
+ "emojis",
+ "fend-core",
+ "futures-util",
+ "gettext-rs",
+ "gio",
+ "gio-unix",
+ "glib",
+ "glib-build-tools",
+ "glimpse-compositors",
+ "glimpse-config",
+ "glimpse-dbus",
+ "glimpse-services",
+ "glimpse-utils",
+ "glimpse-widgets",
+ "gtk-mcp-agent",
+ "gtk4",
+ "gtk4-layer-shell",
+ "nucleo-matcher",
+ "rand",
+ "relm4",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "shadow-rs",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "uuid",
  "zbus",
 ]
 
@@ -3079,6 +3135,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "nucleo-matcher"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bf33f538733d1a5a3494b836ba913207f14d9d4a1d3cd67030c5061bdd2cac85"
+dependencies = [
+ "memchr",
+ "unicode-segmentation",
 ]
 
 [[package]]
@@ -4816,6 +4882,12 @@ name = "unicode-ident"
 version = "1.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75"
+
+[[package]]
+name = "unicode-segmentation"
+version = "1.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
 
 [[package]]
 name = "unicode-width"

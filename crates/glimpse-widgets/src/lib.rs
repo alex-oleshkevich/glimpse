@@ -114,7 +114,7 @@ pub use calendar_popover::CalendarPopover;
 pub use choice_list::{Choice, ChoiceList};
 pub use clipboard_list::{Actions as ClipActions, Clip, ClipAction, ClipboardList};
 pub use clipboard_popover::ClipboardPopover;
-pub use connection::roundtrip;
+pub use connection::{activation_token, roundtrip};
 pub use container::{Container, Paint as ContainerPaint};
 pub use display_list::{Display, DisplayList, DisplayLogical, DisplayMode};
 pub use display_popover::{DisplayPopover, NightLight};
@@ -205,7 +205,7 @@ pub use workspace_list::{Window as WorkspaceWindow, Workspace, WorkspaceList};
 pub use workspace_name_popover::WorkspaceNamePopover;
 pub use workspace_section::WorkspaceSection;
 pub use workspaces_popover::WorkspacesPopover;
-pub use world_clock::{WorldClock, Zone};
+pub use world_clock::{WorldClock, Zone, day_note, phase};
 
 pub(crate) const TEXT_MAX_CHARS: usize = 128;
 pub(crate) const ASK_MAX_CHARS: usize = 512;
@@ -389,4 +389,5 @@ pub fn register_resources() -> Result<(), glib::Error> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/mod.rs"]
+pub(crate) mod tests;

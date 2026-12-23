@@ -11,4 +11,5 @@ pub fn sample(path: &Path) -> Option<Capacity> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/removable/capacity.rs"]
+pub(crate) mod tests;

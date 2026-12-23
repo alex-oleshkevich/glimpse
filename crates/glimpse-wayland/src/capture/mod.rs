@@ -398,4 +398,5 @@ impl Memory {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/capture.rs"]
+pub(crate) mod tests;

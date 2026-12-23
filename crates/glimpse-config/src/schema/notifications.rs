@@ -94,4 +94,5 @@ where
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/schema/notifications.rs"]
+pub(crate) mod tests;

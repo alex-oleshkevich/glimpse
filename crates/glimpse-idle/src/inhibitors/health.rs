@@ -123,4 +123,5 @@ async fn owner_comm(connection: &zbus::Connection, name: &str) -> Option<String>
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/inhibitors/health.rs"]
+pub(crate) mod tests;

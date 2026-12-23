@@ -266,6 +266,7 @@ fn session_target_is_the_only_graphical_session_entrypoint() {
         "glimpse-sunset",
         "glimpse-notifications",
         "glimpse-idle",
+        "glimpse-launcher",
     ];
     let target = fs::read_to_string(directory.join("glimpse-session.target")).expect("target");
     assert!(target.contains("WantedBy=graphical-session.target"));

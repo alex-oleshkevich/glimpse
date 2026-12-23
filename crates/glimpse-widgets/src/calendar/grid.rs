@@ -80,4 +80,5 @@ pub fn month_grid(year: i32, month: u32, first_weekday: u32) -> [Cell; CELLS] {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/calendar/grid.rs"]
+pub(crate) mod tests;

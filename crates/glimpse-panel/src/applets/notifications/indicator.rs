@@ -403,4 +403,5 @@ fn token(widget: &NotificationsPopover) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/notifications/indicator.rs"]
+pub(crate) mod tests;

@@ -17,6 +17,7 @@ Services with configuration also reread it on their own when a file changes.
 | `glimpse-lock.service` | None | Always, no start limit; skipped while the Wayland display socket is missing |
 | `glimpse-notifications.service` | `me.aresa.Glimpse.Notifications`, `org.freedesktop.Notifications` | On failure |
 | `glimpse-agents.service` | `me.aresa.Glimpse.Session.Actions`, `me.aresa.Glimpse.Shell.Osd` | On failure |
+| `glimpse-launcher.service` | `me.aresa.Glimpse.Shell.Launcher` | On failure, except exit 4 (name already owned) and 5 (no layer shell) |
 | `glimpse-idle.service` | `me.aresa.Glimpse.Session.Idle`, `me.aresa.Glimpse.Idle.Portal`, `org.freedesktop.ScreenSaver` | On failure |
 | `glimpse-settings-daemon.service` | `me.aresa.Glimpse.Settings` | On failure |
 | `glimpse-compositor-niri.service` | `me.aresa.Glimpse.Session.Compositor` | On failure, except exit 4 (name already owned); requires `NIRI_SOCKET` and a successful probe |

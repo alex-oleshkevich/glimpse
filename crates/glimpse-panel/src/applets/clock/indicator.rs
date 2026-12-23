@@ -352,4 +352,5 @@ fn ticks_below_a_minute(format: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/clock/indicator.rs"]
+pub(crate) mod tests;

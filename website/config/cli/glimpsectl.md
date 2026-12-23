@@ -25,6 +25,7 @@ Commands:
   doctor         Check the configuration and every provider
   session        Restart, power off or suspend the system
   osd            Show or hide the on-screen display
+  launcher       Open or close the launcher
   help           Print this message or the help of the given subcommand(s)
 
 Options:
@@ -1127,6 +1128,59 @@ Hide the on-screen display
 
 ```text
 Usage: glimpsectl osd hide [OPTIONS]
+
+Options:
+  -h, --help                 Print help
+```
+
+## `glimpsectl launcher`
+
+Open or close the launcher
+
+```text
+Usage: glimpsectl launcher [OPTIONS] <COMMAND>
+
+Commands:
+  toggle  Show the launcher, or hide it when it is shown
+  show    Show the launcher, optionally with a query typed in
+  hide    Hide the launcher
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help                 Print help
+```
+
+### `glimpsectl launcher toggle`
+
+Show the launcher, or hide it when it is shown
+
+```text
+Usage: glimpsectl launcher toggle [OPTIONS]
+
+Options:
+  -h, --help                 Print help
+```
+
+### `glimpsectl launcher show`
+
+Show the launcher, optionally with a query typed in
+
+```text
+Usage: glimpsectl launcher show [OPTIONS] [QUERY]
+
+Arguments:
+  [QUERY]  Text to put in the search box
+
+Options:
+  -h, --help                 Print help
+```
+
+### `glimpsectl launcher hide`
+
+Hide the launcher
+
+```text
+Usage: glimpsectl launcher hide [OPTIONS]
 
 Options:
   -h, --help                 Print help

@@ -138,4 +138,5 @@ impl Heartbeat {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/services/heartbeat.rs"]
+pub(crate) mod tests;

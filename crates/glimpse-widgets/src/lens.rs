@@ -230,4 +230,5 @@ impl Lens {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/lens.rs"]
+pub(crate) mod tests;

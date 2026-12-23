@@ -629,4 +629,5 @@ impl Display {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/display/indicator.rs"]
+pub(crate) mod tests;

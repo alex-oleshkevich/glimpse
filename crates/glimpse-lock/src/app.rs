@@ -1480,4 +1480,5 @@ fn spawn_display_name(sender: ComponentSender<App>) {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/app.rs"]
+pub(crate) mod tests;

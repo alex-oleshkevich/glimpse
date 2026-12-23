@@ -238,4 +238,5 @@ pub fn openable(path: &std::path::Path) -> Result<(std::path::PathBuf, String), 
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/exec/render.rs"]
+pub(crate) mod tests;

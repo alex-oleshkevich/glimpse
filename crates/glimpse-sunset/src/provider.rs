@@ -193,4 +193,5 @@ fn snapshot(night_light: &NightLightHandle) -> NightLightSnapshot {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/provider.rs"]
+pub(crate) mod tests;

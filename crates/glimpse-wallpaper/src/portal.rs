@@ -346,4 +346,5 @@ impl WallpaperPortal {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/portal.rs"]
+pub(crate) mod tests;

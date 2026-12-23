@@ -31,6 +31,10 @@ impl Row {
         self.imp().clear_start();
     }
 
+    pub fn set_gicon(&self, icon: Option<&gtk4::gio::Icon>) {
+        self.imp().set_gicon(icon);
+    }
+
     pub fn set_end(&self, widget: &impl IsA<gtk4::Widget>) {
         self.imp().set_end(widget);
     }

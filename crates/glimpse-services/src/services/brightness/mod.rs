@@ -1177,4 +1177,5 @@ impl Brightness {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/brightness/mod.rs"]
+pub(crate) mod tests;

@@ -473,4 +473,5 @@ impl Sparkline {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/sparkline.rs"]
+pub(crate) mod tests;

@@ -56,4 +56,5 @@ fn locale_afternoon() -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/environment.rs"]
+pub(crate) mod tests;

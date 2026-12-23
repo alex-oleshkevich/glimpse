@@ -145,4 +145,5 @@ impl Schedule {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/schema/night_light.rs"]
+pub(crate) mod tests;

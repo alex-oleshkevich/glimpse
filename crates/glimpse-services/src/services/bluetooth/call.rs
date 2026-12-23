@@ -156,4 +156,5 @@ pub async fn pair(connection: &Connection, path: &str) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/bluetooth/call.rs"]
+pub(crate) mod tests;

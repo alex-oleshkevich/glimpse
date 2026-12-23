@@ -93,4 +93,5 @@ fn resolve_dir(value: &str, home: &Path) -> PathBuf {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/places/paths.rs"]
+pub(crate) mod tests;

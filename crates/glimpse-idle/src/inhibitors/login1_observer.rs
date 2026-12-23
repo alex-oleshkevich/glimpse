@@ -218,4 +218,5 @@ pub async fn start(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/inhibitors/login1_observer.rs"]
+pub(crate) mod tests;

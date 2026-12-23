@@ -1,5 +1,5 @@
 use gettextrs::gettext;
-use gio_unix::{DesktopAppInfo, prelude::*};
+use glimpse_services::desktop_icon;
 use glimpse_services::{AUDIO_NAME_CAP, AudioApp, AudioDevice, AudioDirection, AudioState};
 
 const MUTED: &str = "audio-volume-muted-symbolic";
@@ -131,20 +131,6 @@ pub fn app_icon(app: &AudioApp) -> String {
         .unwrap_or_else(|| APP_FALLBACK.to_owned())
 }
 
-fn desktop_icon(id: &str) -> Option<String> {
-    if id.is_empty() || id.contains('/') || id.contains('\0') {
-        return None;
-    }
-    let desktop_id = match id.ends_with(".desktop") {
-        true => id.to_owned(),
-        false => format!("{id}.desktop"),
-    };
-    DesktopAppInfo::new(&desktop_id)?
-        .icon()?
-        .to_string()
-        .map(|name| name.to_string())
-}
-
 pub(crate) fn app_name(app: &AudioApp) -> String {
     match app.name.is_empty() {
         true => gettext("Unknown application"),
@@ -153,4 +139,5 @@ pub(crate) fn app_name(app: &AudioApp) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/audio/render.rs"]
+pub(crate) mod tests;

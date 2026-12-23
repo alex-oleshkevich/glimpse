@@ -232,4 +232,5 @@ fn optional(value: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/provider.rs"]
+pub(crate) mod tests;

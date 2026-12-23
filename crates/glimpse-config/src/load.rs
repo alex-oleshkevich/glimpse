@@ -593,4 +593,5 @@ pub(crate) fn is_missing(error: &ConfigError) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/load/mod.rs"]
+pub(crate) mod tests;

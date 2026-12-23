@@ -739,4 +739,5 @@ fn cast(cast: &Cast) -> Item {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/provider.rs"]
+pub(crate) mod tests;

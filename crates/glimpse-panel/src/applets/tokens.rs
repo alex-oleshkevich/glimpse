@@ -48,4 +48,5 @@ pub fn render_lines<'a>(template: &str, resolve: impl Fn(&str) -> Option<&'a str
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/applets/tokens.rs"]
+pub(crate) mod tests;

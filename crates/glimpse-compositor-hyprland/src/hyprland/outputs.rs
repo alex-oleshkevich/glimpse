@@ -359,5 +359,6 @@ impl Dispatch<ZwlrOutputModeV1, ()> for State {
 delegate_noop!(State: ignore ZwlrOutputConfigurationHeadV1);
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/hyprland/outputs.rs"]
+pub(crate) mod tests;
 use std::collections::HashMap;

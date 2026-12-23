@@ -64,4 +64,5 @@ fn refuse(ask: Ask) {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/queue.rs"]
+pub(crate) mod tests;

@@ -59,4 +59,5 @@ pub fn rows(players: &[PlayerStatus], icons: &HashMap<String, ResolvedIcon>) -> 
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/mpris/popover.rs"]
+pub(crate) mod tests;

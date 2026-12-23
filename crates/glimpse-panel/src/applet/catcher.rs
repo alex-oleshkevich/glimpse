@@ -550,4 +550,5 @@ fn horizontal(side: Position) -> bool {
 }
 
 #[cfg(test)]
+#[path = "../../tests/unit/applet/catcher.rs"]
 pub(crate) mod tests;

@@ -267,4 +267,5 @@ pub fn facts(event: &Occasion, conflicts: &[String]) -> Vec<Fact> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/next_event/render.rs"]
+pub(crate) mod tests;

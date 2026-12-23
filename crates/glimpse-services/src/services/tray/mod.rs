@@ -759,4 +759,5 @@ fn unavailable(error: zbus::Error) -> CommandError {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/tray.rs"]
+pub(crate) mod tests;

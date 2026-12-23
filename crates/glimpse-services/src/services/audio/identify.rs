@@ -220,4 +220,5 @@ fn sanitize(value: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/audio/identify.rs"]
+pub(crate) mod tests;

@@ -8,7 +8,7 @@ fn reports_the_static_catalog_and_custom_panel_endpoints_in_stable_order() {
     let activatable = BTreeSet::from([host]);
 
     let endpoints = discover(&running, &activatable);
-    assert_eq!(endpoints.len(), 14);
+    assert_eq!(endpoints.len(), 15);
     assert!(
         endpoints
             .windows(2)

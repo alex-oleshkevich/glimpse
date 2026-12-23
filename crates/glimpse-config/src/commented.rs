@@ -87,4 +87,5 @@ fn is_the_shipped_defaults(text: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/commented.rs"]
+pub(crate) mod tests;

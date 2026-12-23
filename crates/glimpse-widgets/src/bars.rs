@@ -340,4 +340,5 @@ impl Bars {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/bars.rs"]
+pub(crate) mod tests;

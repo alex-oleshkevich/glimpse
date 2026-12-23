@@ -147,4 +147,5 @@ pub fn wait_reply(reader: &mut (impl Read + AsFd), budget: Duration) -> Result<(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/adapters/clipboard.rs"]
+pub(crate) mod tests;

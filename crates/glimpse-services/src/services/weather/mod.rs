@@ -705,4 +705,5 @@ fn bearing(degrees: Option<f64>) -> Option<u16> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/weather/mod.rs"]
+pub(crate) mod tests;

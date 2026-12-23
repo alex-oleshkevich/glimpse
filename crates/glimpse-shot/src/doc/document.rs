@@ -381,4 +381,5 @@ pub(crate) fn wholly_outside(mark: &Mark, bounds: Rect<BufferPx>, scale: f64) ->
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/doc/document.rs"]
+pub(crate) mod tests;

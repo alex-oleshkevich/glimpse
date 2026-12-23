@@ -120,4 +120,5 @@ fn accept(response: IppRequestResponse) -> Result<(), IppError> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/printing/call.rs"]
+pub(crate) mod tests;

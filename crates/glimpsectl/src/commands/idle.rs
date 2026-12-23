@@ -215,4 +215,5 @@ fn blocks(targets: &InhibitionTargets) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/commands/idle.rs"]
+pub(crate) mod tests;

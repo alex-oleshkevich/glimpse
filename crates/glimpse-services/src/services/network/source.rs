@@ -281,4 +281,5 @@ fn properties_changed(message: &Message) -> Option<Event> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/network/source.rs"]
+pub(crate) mod tests;

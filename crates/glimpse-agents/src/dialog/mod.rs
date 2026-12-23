@@ -191,4 +191,5 @@ pub fn register_resources() -> Result<(), glib::Error> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/dialog.rs"]
+pub(crate) mod tests;

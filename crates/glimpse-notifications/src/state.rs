@@ -265,4 +265,5 @@ impl PopupState {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/state.rs"]
+pub(crate) mod tests;

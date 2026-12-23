@@ -96,4 +96,5 @@ async fn stop_graphical_session(bus: &zbus::Connection) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/session/logout.rs"]
+pub(crate) mod tests;

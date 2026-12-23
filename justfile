@@ -7,7 +7,7 @@ set positional-arguments
 # Single source of truth for every script that walks the shipped binaries, passed to them as
 # GLIMPSE_BINARIES. Static TOML can't read it, so the cargo-deb/cargo-generate-rpm asset lists
 # still hand-duplicate it.
-binaries := "glimpsectl glimpse-panel glimpse-lock glimpse-wallpaper glimpse-sunset glimpse-notifications glimpse-agents glimpse-weather glimpse-calendar glimpse-idle glimpse-lens glimpse-shot glimpse-settings-daemon glimpse-compositor-niri glimpse-compositor-hyprland"
+binaries := "glimpsectl glimpse-panel glimpse-lock glimpse-wallpaper glimpse-sunset glimpse-notifications glimpse-agents glimpse-launcher glimpse-weather glimpse-calendar glimpse-idle glimpse-lens glimpse-shot glimpse-settings-daemon glimpse-compositor-niri glimpse-compositor-hyprland"
 
 [doc("list recipes")]
 default:
@@ -136,6 +136,10 @@ run-idle *ARGS:
 run-notifications *ARGS:
     cargo run -p glimpse-notifications -- "$@"
 
+[doc("run the launcher")]
+run-launcher *ARGS:
+    cargo run -p glimpse-launcher -- "$@"
+
 [doc("run weather provider")]
 run-weather *ARGS:
     cargo run -p glimpse-weather -- "$@"
@@ -173,6 +177,8 @@ preview BLUEPRINT *ARGS:
     case "{{ BLUEPRINT }}" in \
     	*crates/glimpse-agents/*) \
     		cargo run -q -p glimpse-agents --example agents-preview -- "{{ BLUEPRINT }}" {{ ARGS }} ;; \
+    	*crates/glimpse-launcher/*) \
+    		cargo run -q -p glimpse-launcher --example launcher-preview -- "{{ BLUEPRINT }}" {{ ARGS }} ;; \
     	*) \
     		cargo run -q -p glimpse-widgets --features preview --example preview -- "{{ BLUEPRINT }}" {{ ARGS }} ;; \
     esac

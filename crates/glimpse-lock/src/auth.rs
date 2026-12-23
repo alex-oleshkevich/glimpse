@@ -173,4 +173,5 @@ pub fn spawn(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/auth.rs"]
+pub(crate) mod tests;

@@ -130,4 +130,5 @@ impl Registry {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/status_notifier_watcher.rs"]
+pub(crate) mod tests;

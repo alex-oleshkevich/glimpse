@@ -1047,4 +1047,5 @@ fn merge_transport(held: &mut TransportProperties, from: TransportProperties) {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/bluetooth/mod.rs"]
+pub(crate) mod tests;

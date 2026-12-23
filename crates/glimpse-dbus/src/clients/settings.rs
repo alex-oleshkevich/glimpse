@@ -5,7 +5,9 @@ use tokio::sync::watch;
 use tokio_util::task::AbortOnDropHandle;
 use zbus::proxy::CacheProperties;
 
-use super::follower::{bounded, owner_lost};
+use super::follower::{
+    Follow, PropertyProvider, Provider, ProviderError, ProviderHandle, bounded, call, owner_lost,
+};
 use super::weather::GeoCoordinates;
 use super::{Properties, changes, get_all, required};
 
@@ -122,6 +124,90 @@ pub trait Settings1 {
     fn set_temporary_mode(&self, mode: u32) -> zbus::Result<()>;
 
     fn resume(&self) -> zbus::Result<()>;
+}
+
+pub type ModeProvider = Provider<ModeProviderState>;
+pub type ModeProviderHandle = ProviderHandle<ModeProviderState>;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModeProviderState {
+    pub current: Option<ModeStatus>,
+    pub unavailable: Option<String>,
+}
+
+impl Follow for ModeProviderState {
+    type Proxy = Settings1Proxy<'static>;
+    type Error = SettingsProviderError;
+
+    const NAME: &'static str = "desktop mode";
+
+    fn lost(reason: String, _: Option<&Self>) -> Self {
+        Self {
+            current: None,
+            unavailable: Some(reason),
+        }
+    }
+
+    fn reason(&self) -> Option<&str> {
+        self.unavailable.as_deref()
+    }
+}
+
+impl PropertyProvider for ModeProviderState {
+    const BUS_NAME: &'static str = GLIMPSE_SETTINGS_BUS_NAME;
+
+    async fn build(
+        connection: &zbus::Connection,
+        owner: zbus::names::OwnedUniqueName,
+    ) -> zbus::Result<Self::Proxy> {
+        Settings1Proxy::builder(connection)
+            .destination(owner)?
+            .cache_properties(CacheProperties::No)
+            .build()
+            .await
+    }
+
+    fn decode(snapshot: Properties) -> Result<Self, String> {
+        let status = decode_mode(&snapshot)?;
+        Ok(Self {
+            current: status.available.then_some(status.value),
+            unavailable: (!status.available).then_some(status.reason),
+        })
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SettingsProviderError {
+    #[error("settings provider unavailable: {0}")]
+    Unavailable(String),
+    #[error("settings provider call timed out")]
+    TimedOut,
+    #[error("settings provider call failed: {0}")]
+    Call(String),
+}
+
+impl ProviderError for SettingsProviderError {
+    fn unavailable(reason: String) -> Self {
+        Self::Unavailable(reason)
+    }
+
+    fn timed_out() -> Self {
+        Self::TimedOut
+    }
+
+    fn call(reason: String) -> Self {
+        Self::Call(reason)
+    }
+
+    fn named(_: &str, _: String) -> Option<Self> {
+        None
+    }
+}
+
+impl ModeProviderHandle {
+    pub async fn set_temporary_mode(&self, mode: Mode) -> Result<(), SettingsProviderError> {
+        call(self.proxy().await?.set_temporary_mode(mode.code())).await
+    }
 }
 
 pub struct SettingsProvider {
@@ -305,4 +391,5 @@ async fn follow(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/settings.rs"]
+pub(crate) mod tests;

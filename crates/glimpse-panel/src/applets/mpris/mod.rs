@@ -478,4 +478,5 @@ fn transport_repeat(repeat: Repeat) -> TransportRepeat {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/mpris.rs"]
+pub(crate) mod tests;

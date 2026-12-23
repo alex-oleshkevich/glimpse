@@ -1,18 +1,18 @@
 use std::path::PathBuf;
 
 use gettextrs::{gettext, ngettext};
+use glimpse_services::removable_shown as shown;
 use glimpse_services::{
     Drive as ServiceDrive, RemovableCapacity, RemovableFailure, RemovableState,
     Volume as ServiceVolume, VolumeId,
+};
+pub use glimpse_services::{
+    removable_drive_icon as drive_icon, removable_main_volume as main_volume,
 };
 use glimpse_widgets::{RemovableDrive, RemovableSpace, RemovableVolume};
 
 pub const ICON: &str = "drive-removable-media-symbolic";
 const NAME_CAP: usize = 60;
-
-fn shown(drive: &ServiceDrive) -> bool {
-    drive.media_available || !drive.volumes.is_empty()
-}
 
 fn visible(removable: &RemovableState) -> impl Iterator<Item = &ServiceDrive> {
     removable.drives.iter().filter(|drive| shown(drive))
@@ -66,51 +66,6 @@ pub fn activation(state: &RemovableState, id: &str) -> Option<Activation> {
     })
 }
 
-fn media_icon(media: glimpse_dbus::udisks2::Media) -> &'static str {
-    use glimpse_dbus::udisks2::Media;
-    match media {
-        Media::OpticalCd
-        | Media::OpticalCdR
-        | Media::OpticalCdRw
-        | Media::OpticalDvd
-        | Media::OpticalDvdR
-        | Media::OpticalDvdRw
-        | Media::OpticalDvdRam
-        | Media::OpticalDvdPlusR
-        | Media::OpticalDvdPlusRDl
-        | Media::OpticalDvdPlusRw
-        | Media::OpticalDvdPlusRwDl
-        | Media::OpticalBd
-        | Media::OpticalBdR
-        | Media::OpticalBdRe
-        | Media::OpticalHddvd
-        | Media::OpticalHddvdR
-        | Media::OpticalHddvdRw
-        | Media::OpticalMo
-        | Media::OpticalMrw
-        | Media::OpticalMrwW => "drive-optical-symbolic",
-        Media::Thumb
-        | Media::Flash
-        | Media::FlashCf
-        | Media::FlashMmc
-        | Media::FlashMs
-        | Media::FlashSd
-        | Media::FlashSdhc
-        | Media::FlashSdio
-        | Media::FlashSdxc
-        | Media::FlashSm => "media-flash-symbolic",
-        Media::Floppy | Media::FloppyJaz | Media::FloppyZip => "media-floppy-symbolic",
-        Media::Other => "drive-harddisk-usb-symbolic",
-    }
-}
-
-fn drive_icon(drive: &ServiceDrive) -> &'static str {
-    if drive.volumes.len() > 1 {
-        return "drive-multidisk-symbolic";
-    }
-    media_icon(drive.media)
-}
-
 fn free_text(capacity: RemovableCapacity) -> String {
     if capacity.available == 0 {
         return String::new();
@@ -135,16 +90,6 @@ fn fraction(capacity: Option<RemovableCapacity>) -> Option<f64> {
         return None;
     }
     Some(1.0 - (capacity.available as f64 / capacity.total as f64))
-}
-
-pub fn main_volume(drive: &ServiceDrive) -> Option<&ServiceVolume> {
-    drive.volumes.iter().reduce(|best, volume| {
-        if volume.size > best.size {
-            volume
-        } else {
-            best
-        }
-    })
 }
 
 fn space(drive: &ServiceDrive, main: &ServiceVolume) -> Option<RemovableSpace> {
@@ -245,4 +190,5 @@ pub fn wording(failure: RemovableFailure) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/removable/render.rs"]
+pub(crate) mod tests;

@@ -1015,4 +1015,5 @@ fn percent_to_volume(percent: u32) -> Volume {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/audio/pulse.rs"]
+pub(crate) mod tests;

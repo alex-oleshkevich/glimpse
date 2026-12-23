@@ -481,4 +481,5 @@ async fn read<T>(path: &str, read: impl Future<Output = zbus::Result<T>>) -> Opt
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/obex.rs"]
+pub(crate) mod tests;

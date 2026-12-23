@@ -347,4 +347,5 @@ impl Drop for Decoder {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/artwork.rs"]
+pub(crate) mod tests;

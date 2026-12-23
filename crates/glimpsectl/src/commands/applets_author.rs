@@ -352,4 +352,5 @@ fn new_with_catalog(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/commands/applets_author.rs"]
+pub(crate) mod tests;

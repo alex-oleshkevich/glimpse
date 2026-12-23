@@ -14,4 +14,5 @@ pub use session::Session;
 pub use widget::{Key, Widget};
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/lib.rs"]
+pub(crate) mod tests;

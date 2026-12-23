@@ -1,7 +1,8 @@
 mod imp;
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/osd_view.rs"]
+pub(crate) mod tests;
 
 use gettextrs::gettext;
 use gtk4::glib;

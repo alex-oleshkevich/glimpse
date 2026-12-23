@@ -123,4 +123,5 @@ where
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/schema/screenshot.rs"]
+pub(crate) mod tests;

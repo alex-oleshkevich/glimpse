@@ -167,4 +167,5 @@ pub fn decode_layout(layout: &MenuLayout) -> MenuNode {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/dbusmenu.rs"]
+pub(crate) mod tests;

@@ -137,4 +137,5 @@ fn apply_usage(widget: &gtk4::Widget, usage: &Usage) {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/privacy_popover.rs"]
+pub(crate) mod tests;

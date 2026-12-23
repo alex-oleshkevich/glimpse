@@ -481,8 +481,8 @@ a discussion, and `just preview` is faster than the panel for it.
 - **Iterate in `var/widget_examples/_shared.css`**, which hot-reloads, then port the settled values
   into `glimpse.css`. Keep the board on the same numbers afterwards, or the example stops being
   evidence of what ships.
-- **Synthetic clicks cannot reach a preview**, but the keyboard can — only inside a nested niri,
-  never on the user's session (`docs/live-testing.md`). `Tab` walks and `space` activates;
+- **Synthetic clicks cannot reach a preview**, but the keyboard can — only in the QEMU guest,
+  never on the user's session (`live-testing` skill). `Tab` walks and `space` activates;
   `Return` does not activate an `$ActionRow`.
 
 ## What belongs to the widget

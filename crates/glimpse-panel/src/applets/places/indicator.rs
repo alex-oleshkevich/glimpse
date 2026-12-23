@@ -167,4 +167,5 @@ impl Places {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/places/indicator.rs"]
+pub(crate) mod tests;

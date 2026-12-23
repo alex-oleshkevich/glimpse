@@ -445,4 +445,5 @@ fn failed(error: zbus::Error) -> CommandError {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/kdeconnect.rs"]
+pub(crate) mod tests;

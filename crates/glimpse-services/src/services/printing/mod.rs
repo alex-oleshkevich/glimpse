@@ -509,4 +509,5 @@ impl Printing {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/printing/mod.rs"]
+pub(crate) mod tests;

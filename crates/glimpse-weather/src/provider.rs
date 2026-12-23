@@ -163,4 +163,5 @@ fn kind_name(kind: u8) -> &'static str {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/provider.rs"]
+pub(crate) mod tests;

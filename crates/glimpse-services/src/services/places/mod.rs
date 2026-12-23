@@ -267,4 +267,5 @@ impl Places {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/places.rs"]
+pub(crate) mod tests;

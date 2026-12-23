@@ -218,4 +218,5 @@ fn shows_anything(container: &gtk4::Box) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/popover_shell.rs"]
+pub(crate) mod tests;

@@ -223,4 +223,5 @@ pub fn best_pixmap(pixmaps: &[TrayPixmap], target: i32) -> Option<usize> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/status_notifier_item.rs"]
+pub(crate) mod tests;

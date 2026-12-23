@@ -240,4 +240,5 @@ impl Drop for SourceGuard {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/context.rs"]
+pub(crate) mod tests;

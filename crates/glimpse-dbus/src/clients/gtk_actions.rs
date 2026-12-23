@@ -28,4 +28,5 @@ pub fn object_path(name: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/gtk_actions.rs"]
+pub(crate) mod tests;

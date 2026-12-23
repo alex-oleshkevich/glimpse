@@ -630,4 +630,5 @@ pub trait AgentManager {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/network_manager.rs"]
+pub(crate) mod tests;

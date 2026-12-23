@@ -97,4 +97,5 @@ pub fn rename(current: Option<&str>, typed: &str) -> Option<Option<String>> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/workspace_name/render.rs"]
+pub(crate) mod tests;

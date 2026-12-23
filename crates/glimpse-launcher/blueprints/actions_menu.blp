@@ -1,0 +1,16 @@
+using Gtk 4.0;
+
+template $ActionsMenu: Gtk.Popover {
+  has-arrow: false;
+  halign: end;
+
+  styles [
+    "launcher-actions",
+  ]
+
+  child: Gtk.ListBox list {
+    selection-mode: single;
+    activate-on-single-click: true;
+    accessible-role: menu;
+  };
+}

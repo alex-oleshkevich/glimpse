@@ -138,4 +138,5 @@ fn icon(name: &str) -> Option<gio::Icon> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/applets/command.rs"]
+pub(crate) mod tests;

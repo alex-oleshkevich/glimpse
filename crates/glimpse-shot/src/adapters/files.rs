@@ -35,4 +35,5 @@ impl Files for Disk {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/adapters/files.rs"]
+pub(crate) mod tests;

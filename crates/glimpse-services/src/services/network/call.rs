@@ -203,4 +203,5 @@ pub async fn activate_vpn(connection: &Connection, saved: &str) -> zbus::Result<
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/network/call.rs"]
+pub(crate) mod tests;

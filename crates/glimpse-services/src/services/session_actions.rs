@@ -47,6 +47,18 @@ impl Default for SessionActionsState {
     }
 }
 
+impl SessionActionsState {
+    pub fn capability(&self, action: &Action) -> Capability {
+        match action {
+            Action::Lock | Action::LogOut => Capability::Available,
+            Action::Suspend => self.suspend,
+            Action::Hibernate => self.hibernate,
+            Action::Reboot => self.reboot,
+            Action::PowerOff => self.power_off,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Inhibitor {
     pub what: String,
@@ -447,4 +459,5 @@ fn nonempty(value: String) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/services/session_actions.rs"]
+pub(crate) mod tests;

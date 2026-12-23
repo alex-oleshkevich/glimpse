@@ -102,4 +102,5 @@ fn parse(values: HashMap<String, OwnedValue>) -> fdo::Result<Message> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/osd.rs"]
+pub(crate) mod tests;

@@ -327,4 +327,5 @@ impl Prefs {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/gui/prefs.rs"]
+pub(crate) mod tests;

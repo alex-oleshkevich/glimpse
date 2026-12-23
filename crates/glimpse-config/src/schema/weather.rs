@@ -37,4 +37,5 @@ pub enum Provider {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/schema/weather.rs"]
+pub(crate) mod tests;

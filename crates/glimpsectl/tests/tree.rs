@@ -35,7 +35,7 @@ async fn json_tree_reports_bus_names_paths_interfaces_and_custom_instances() {
     assert!(output.status.success(), "{output:?}");
     let endpoints: Vec<serde_json::Value> =
         serde_json::from_slice(&output.stdout).expect("JSON endpoints");
-    assert_eq!(endpoints.len(), 14);
+    assert_eq!(endpoints.len(), 15);
     for (interface, bus_name, path) in [
         (
             "me.aresa.Glimpse.Shell.Panel1",

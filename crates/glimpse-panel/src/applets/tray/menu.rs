@@ -219,4 +219,5 @@ fn install(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/tray/menu.rs"]
+pub(crate) mod tests;

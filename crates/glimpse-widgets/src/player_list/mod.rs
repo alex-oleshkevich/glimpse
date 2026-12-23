@@ -128,4 +128,5 @@ fn byline(player: &Player) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/player_list.rs"]
+pub(crate) mod tests;

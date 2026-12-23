@@ -1982,4 +1982,5 @@ fn toast_text(text: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/gui/overlay.rs"]
+pub(crate) mod tests;

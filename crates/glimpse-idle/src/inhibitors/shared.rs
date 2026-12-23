@@ -57,4 +57,5 @@ impl SharedRegistry {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/inhibitors/shared.rs"]
+pub(crate) mod tests;

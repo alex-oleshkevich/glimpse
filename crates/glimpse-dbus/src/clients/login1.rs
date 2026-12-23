@@ -205,4 +205,5 @@ pub fn current_uid() -> u32 {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/login1.rs"]
+pub(crate) mod tests;

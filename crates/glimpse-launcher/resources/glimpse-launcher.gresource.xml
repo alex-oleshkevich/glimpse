@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<gresources>
+    <gresource prefix="/me/aresa/GlimpseShell">
+        <file>launcher/window.ui</file>
+        <file>launcher/list_page.ui</file>
+        <file>launcher/grid_page.ui</file>
+        <file>launcher/answer_row.ui</file>
+        <file>launcher/grid_cell.ui</file>
+        <file>launcher/actions_menu.ui</file>
+        <file>launcher/action_item.ui</file>
+    </gresource>
+</gresources>

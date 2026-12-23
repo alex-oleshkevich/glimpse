@@ -136,4 +136,5 @@ impl Keyboard {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/keyboard/indicator.rs"]
+pub(crate) mod tests;

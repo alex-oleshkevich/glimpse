@@ -731,4 +731,5 @@ impl Applet for Clipboard {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/clipboard/indicator.rs"]
+pub(crate) mod tests;

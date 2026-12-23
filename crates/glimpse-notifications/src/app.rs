@@ -1118,4 +1118,5 @@ fn from_record(record: &NotificationRecord, when: String) -> Notification {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/app.rs"]
+pub(crate) mod tests;

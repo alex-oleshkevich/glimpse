@@ -117,4 +117,5 @@ fn keep(path: PathBuf) -> Result<String, String> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/mpris/art.rs"]
+pub(crate) mod tests;

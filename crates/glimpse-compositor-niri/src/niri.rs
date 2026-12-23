@@ -1,6 +1,7 @@
 mod event;
 #[cfg(test)]
-mod testing;
+#[path = "../tests/unit/niri/testing.rs"]
+pub(crate) mod testing;
 
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsStr;
@@ -423,4 +424,5 @@ fn wait_for_close_write(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/niri.rs"]
+pub(crate) mod tests;

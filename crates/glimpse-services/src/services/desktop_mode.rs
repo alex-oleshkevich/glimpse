@@ -354,4 +354,5 @@ impl DesktopMode {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/services/desktop_mode.rs"]
+pub(crate) mod tests;

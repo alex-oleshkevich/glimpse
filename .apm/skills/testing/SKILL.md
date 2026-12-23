@@ -1,6 +1,6 @@
 ---
 name: testing
-description: Testing in glimpse — which layer a test belongs to, where test code lives (a sibling tests.rs or tests/*.rs, never inline), why GTK tests are #[ignore]d and run one per process, the manual test fixtures in scripts/, splitting pure logic out of GTK- and Ctx-coupled code so it can be tested headlessly, and the mutation check that decides whether an assertion is load-bearing. Use when writing or judging any test in this workspace, when a change has no obvious place to be tested, and before claiming a change is verified. Trigger on the activity, not the wording.
+description: Testing in glimpse — which layer a test belongs to, where unit and integration test code lives, why GTK tests are #[ignore]d and run one per process, the manual test fixtures in scripts/, splitting pure logic out of GTK- and Ctx-coupled code so it can be tested headlessly, and the mutation check that decides whether an assertion is load-bearing. Use when writing or judging any test in this workspace, when a change has no obvious place to be tested, and before claiming a change is verified. Trigger on the activity, not the wording.
 ---
 
 # testing
@@ -11,9 +11,10 @@ between them — in code that needed a display or a daemon, so nothing tested it
 **Verified against the tree.** `just` is the only entry point; a recipe that is missing or wrong gets
 fixed in the `justfile` rather than worked around with a raw `cargo` invocation.
 
-**Tests never share a file with the code they test.** A module's tests go in a sibling `tests.rs`, or
-a `tests/` directory of files, declared with `#[cfg(test)] mod tests;`; a crate's integration tests
-go in its `tests/*.rs`. An inline `mod tests { … }` is a defect wherever it appears.
+**Unit tests live under `tests/unit/`.** Declare them in the owning source module with
+`#[cfg(test)] #[path = "../tests/unit/foo.rs"] pub(crate) mod tests;`, adjusting the path relative to
+the declaring file. A split test module uses `foo/mod.rs`; crate integration tests stay in
+`tests/*.rs` and retain their existing module ownership.
 
 ## Which tier
 
@@ -155,9 +156,7 @@ Every change to code that runs (not docs) is live-tested before the epic closes 
 one epic-level acceptance task when the beads share a surface), by a cheap capable model in a fresh
 session that did not write it: a sonnet subagent, or pi with DeepSeek
 (`pi -p --no-session -ne --no-mcp -ns -np --model openrouter/deepseek/deepseek-v4-flash-latest`).
-It follows the `live-testing` skill and runs ONE nested niri whose window moves to eDP-1
-immediately, never DP-2; it injects input only with the nested `WAYLAND_DISPLAY` set in the same
-command. Anything needing real outputs (gamma, multi-monitor) runs in the `var/vm` QEMU box. Its
+It follows the `live-testing` skill and runs everything in the headless `var/vm` QEMU guest. Its
 brief names the acceptance criteria to drive and whether it can read images (pixel analysis with
 `magick ... txt:` otherwise); its report says what it saw, not what it assumed.
 
@@ -168,7 +167,7 @@ brief names the acceptance criteria to drive and whether it can read images (pix
   deliberately broken version of the code it covers.
 - Anything that could only be asserted with a display has an `#[ignore]`d GTK test, or is stated
   as uncovered — never implied to be covered.
-- Every test sits in a `tests.rs` or `tests/*.rs`, none inline.
+- Unit tests live under `tests/unit/`; integration tests stay in `tests/*.rs`.
 - Anything no test can reach at all leaves the change as a numbered manual list in the reply, with an
   expectation and a failure condition per step.
 - `just verify` is clean: `fmt-check`, `check`, `lint` (`-D warnings`, plus units and blueprints) and

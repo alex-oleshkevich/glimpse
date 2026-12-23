@@ -27,6 +27,8 @@ config = { version = "0.15.25", default-features = false, features = ["toml"] }
 ddc = "0.2.2"
 ddc-i2c = { version = "0.2.2", default-features = false, features = ["i2c-linux"] }
 dirs = "6"
+emojis = "0.9.1"
+fend-core = "1.5.9"
 futures-util = { version = "0.3", features = ["sink"] }
 gettext-rs = "0.8.0"
 gio = "0.22"
@@ -53,10 +55,12 @@ libpulse-binding = "2.30.1"
 minijinja = { version = "2.24.0", features = ["json"] }
 zeroize = { version = "1.9.0", features = ["zeroize_derive"] }
 notify = "8.2"
+nucleo-matcher = "0.3.1"
 palette = { version = "0.7.7", default-features = false, features = ["std"] }
 pam-client2 = { version = "0.5.5", default-features = false }
 pipewire = "0.10.1"
 png = "0.18.1"
+rand = "0.10"
 regex = "1"
 relm4 = { version = "0.11", features = ["gnome_50", "libadwaita"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
@@ -79,6 +83,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 udev = { version = "0.9.3", features = ["send"] }
 url = "2.5.8"
+uuid = { version = "1", features = ["v4", "v7"] }
 wayland-client = { version = "0.31.15", features = ["system"] }
 wayland-protocols = { version = "0.32.12", features = ["client", "staging", "unstable"] }
 wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }

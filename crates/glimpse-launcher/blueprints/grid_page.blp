@@ -1,0 +1,47 @@
+using Gtk 4.0;
+
+template $GridPage: Gtk.Widget {
+  layout-manager: BoxLayout {
+    orientation: vertical;
+  };
+
+  Gtk.Stack stack {
+    vexpand: true;
+
+    Gtk.StackPage {
+      name: "results";
+
+      child: Gtk.ScrolledWindow scroller {
+        hscrollbar-policy: never;
+        vexpand: true;
+
+        child: Gtk.GridView grid {
+          can-focus: false;
+
+          styles [
+            "launcher-grid",
+          ]
+        };
+      };
+    }
+
+    Gtk.StackPage {
+      name: "empty";
+
+      child: $Placeholder placeholder {
+        valign: center;
+        icon-name: "edit-find-symbolic";
+      };
+    }
+  }
+
+  Gtk.Label name {
+    xalign: 0;
+    ellipsize: end;
+    single-line-mode: true;
+
+    styles [
+      "launcher-grid__name",
+    ]
+  }
+}

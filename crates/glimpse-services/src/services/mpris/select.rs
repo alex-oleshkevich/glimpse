@@ -107,4 +107,5 @@ fn same_media(a: &Player, b: &Player) -> bool {
 }
 
 #[cfg(test)]
-pub(in crate::services::mpris) mod tests;
+#[path = "../../../tests/unit/services/mpris/select.rs"]
+pub(crate) mod tests;

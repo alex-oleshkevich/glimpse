@@ -389,4 +389,5 @@ fn sorted(ids: &HashSet<usize>) -> Vec<usize> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/idle.rs"]
+pub(crate) mod tests;

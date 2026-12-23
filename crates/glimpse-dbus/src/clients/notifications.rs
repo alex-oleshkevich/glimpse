@@ -436,4 +436,5 @@ impl NotificationsProviderHandle {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/notifications.rs"]
+pub(crate) mod tests;

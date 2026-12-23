@@ -1583,4 +1583,5 @@ fn emit(dispatch: &Dispatch, slot: u64, key: Key, name: &str, args: Vec<Value>, 
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/exec/dom.rs"]
+pub(crate) mod tests;

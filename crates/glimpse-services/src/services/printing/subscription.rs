@@ -206,4 +206,5 @@ fn field<'a>(bytes: &'a [u8], cursor: &mut usize) -> Result<&'a [u8], String> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/printing/subscription.rs"]
+pub(crate) mod tests;

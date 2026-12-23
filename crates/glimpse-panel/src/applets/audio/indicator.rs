@@ -744,4 +744,5 @@ impl Audio {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/audio/indicator.rs"]
+pub(crate) mod tests;

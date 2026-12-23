@@ -273,4 +273,5 @@ fn preview(kind: Kind, data: &[u8]) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/clipboard/history.rs"]
+pub(crate) mod tests;

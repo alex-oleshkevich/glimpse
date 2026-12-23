@@ -1,7 +1,8 @@
 mod event;
 mod outputs;
 #[cfg(test)]
-mod testing;
+#[path = "../tests/unit/hyprland/testing.rs"]
+pub(crate) mod testing;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -743,4 +744,5 @@ fn rename_command(dialect: Dialect, selector: &str, name: Option<&str>) -> Strin
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/hyprland.rs"]
+pub(crate) mod tests;

@@ -33,4 +33,5 @@ impl Default for Clipboard {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/schema/clipboard.rs"]
+pub(crate) mod tests;

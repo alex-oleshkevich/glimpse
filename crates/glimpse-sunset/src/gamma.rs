@@ -332,4 +332,5 @@ fn say(error: impl std::fmt::Display) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/gamma.rs"]
+pub(crate) mod tests;

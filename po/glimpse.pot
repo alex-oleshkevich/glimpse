@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-18 14:04+0100\n"
+"POT-Creation-Date: 2026-12-23 17:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -61,6 +61,7 @@ msgstr ""
 #: crates/glimpse-agents/src/app/view.rs:57
 #: crates/glimpse-agents/src/app/view.rs:86
 #: crates/glimpse-agents/src/app/view.rs:106
+#: crates/glimpse-launcher/src/builtin/generators.rs:77
 #: crates/glimpse-widgets/blueprints/password_prompt.blp:27
 msgid "Password"
 msgstr ""
@@ -195,6 +196,11 @@ msgid "Received “{file}”"
 msgstr ""
 
 #: crates/glimpse-agents/src/obex/notify.rs:69
+#: crates/glimpse-launcher/src/builtin/apps.rs:106
+#: crates/glimpse-launcher/src/builtin/devices.rs:91
+#: crates/glimpse-launcher/src/builtin/emoji.rs:39
+#: crates/glimpse-launcher/src/builtin/places.rs:26
+#: crates/glimpse-launcher/src/builtin/shell.rs:86
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:220
 #: crates/glimpse-panel/src/applets/network/render.rs:103
 #: crates/glimpse-widgets/blueprints/removable_device.blp:30
@@ -256,6 +262,7 @@ msgid "The requested power action is unavailable or inhibited"
 msgstr ""
 
 #: crates/glimpse-agents/src/session.rs:56
+#: crates/glimpse-launcher/src/builtin/session.rs:44
 #: crates/glimpse-panel/src/applets/exec/mod.rs:391
 #: crates/glimpse-widgets/blueprints/session_popover.blp:38
 #: crates/glimpse-widgets/blueprints/session_sheet.blp:161
@@ -275,6 +282,7 @@ msgid "Power off?"
 msgstr ""
 
 #: crates/glimpse-agents/src/session.rs:58
+#: crates/glimpse-launcher/src/builtin/session.rs:43
 #: crates/glimpse-widgets/blueprints/session_popover.blp:33
 msgid "Log out"
 msgstr ""
@@ -319,6 +327,607 @@ msgid "{count} calendar cannot be read"
 msgid_plural "{count} calendars cannot be read"
 msgstr[0] ""
 msgstr[1] ""
+
+#: crates/glimpse-dbus/src/clients/power_profiles.rs:39
+msgid "Power saver"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/power_profiles.rs:40
+msgid "Balanced"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/power_profiles.rs:41
+msgid "Performance"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:808
+#: crates/glimpse-widgets/blueprints/workspace_name_popover.blp:31
+msgid "Clear"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:809
+msgid "Mainly clear"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:810
+msgid "Partly cloudy"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:811
+msgid "Overcast"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:812
+msgid "Fog"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:813
+msgid "Drizzle"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:814
+msgid "Freezing drizzle"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:815
+msgid "Light rain"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:816
+#: crates/glimpse-panel/src/applets/weather/render.rs:173
+msgid "Rain"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:817
+msgid "Heavy rain"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:818
+msgid "Freezing rain"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:819
+msgid "Light snow"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:820
+#: crates/glimpse-panel/src/applets/weather/render.rs:172
+msgid "Snow"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:821
+msgid "Heavy snow"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:822
+msgid "Snow grains"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:823
+msgid "Sleet"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:824
+msgid "Rain showers"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:825
+msgid "Snow showers"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:826
+msgid "Thunderstorm"
+msgstr ""
+
+#: crates/glimpse-dbus/src/clients/weather.rs:827
+msgid "Thunderstorm with hail"
+msgstr ""
+
+#: crates/glimpse-launcher/blueprints/window.blp:21
+msgid "Back"
+msgstr ""
+
+#: crates/glimpse-launcher/blueprints/window.blp:33
+#: crates/glimpse-launcher/src/app.rs:632
+msgid "Search apps and commands"
+msgstr ""
+
+#: crates/glimpse-launcher/blueprints/window.blp:66
+msgid "Actions (Ctrl+K)"
+msgstr ""
+
+#: crates/glimpse-launcher/blueprints/window.blp:72
+msgid "Actions"
+msgstr ""
+
+#: crates/glimpse-launcher/blueprints/window.blp:76
+msgid "Ctrl+K"
+msgstr ""
+
+#: crates/glimpse-launcher/src/app.rs:327
+msgid "Could not open the link"
+msgstr ""
+
+#: crates/glimpse-launcher/src/app.rs:519
+#: crates/glimpse-launcher/src/app.rs:530
+#: crates/glimpse-shot/src/gui/overlay.rs:1979
+msgid "Copied"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/answers.rs:26
+msgid "Weather"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/answers.rs:76
+#: crates/glimpse-panel/src/applets/agenda.rs:161
+msgid "Join meeting"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/answers.rs:81
+#: crates/glimpse-panel/src/applets/agenda.rs:174
+msgid "Open event"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/answers.rs:98
+#: crates/glimpse-panel/src/applets/agenda.rs:83
+msgid "All day"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/answers.rs:133
+msgid "Answers"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/apps.rs:324
+#: crates/glimpse-widgets/blueprints/audio_popover.blp:84
+msgid "Applications"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/apps.rs:372
+msgid "Could not open {app}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/calculator.rs:79
+msgid "Copy result"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/calculator.rs:84
+msgid "Copy expression"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/calculator.rs:103
+msgid "Calculator"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/clipboard.rs:74
+#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:141
+msgid "Image · {size}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/clipboard.rs:79
+#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:290
+msgid "Unpin"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/clipboard.rs:81
+#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:289
+msgid "Pin"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/clipboard.rs:85
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:97
+#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:291
+msgid "Forget"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/clipboard.rs:90
+#: crates/glimpse-widgets/blueprints/clipboard_popover.blp:37
+msgid "Pinned"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/clipboard.rs:92
+#: crates/glimpse-launcher/src/builtin/clock.rs:116
+#: crates/glimpse-launcher/src/builtin/color.rs:48
+#: crates/glimpse-launcher/src/builtin/emoji.rs:24
+#: crates/glimpse-launcher/src/builtin/generators.rs:51
+#: crates/glimpse-widgets/src/clipboard_list/mod.rs:265
+msgid "Copy"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/clipboard.rs:112
+#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:458
+#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:473
+#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:586
+#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:610
+#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:641
+#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:669
+#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:691
+#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:713
+#: crates/glimpse-widgets/blueprints/clipboard_popover.blp:12
+msgid "Clipboard"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/clipboard.rs:140
+msgid "Could not copy the entry"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/clipboard.rs:160
+msgid "Could not pin the entry"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/clipboard.rs:174
+msgid "Could not forget the entry"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/clock.rs:125
+msgid "Time zones"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/color.rs:49
+#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:210
+msgid "Copy as {format}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/color.rs:65
+#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:202
+#: crates/glimpse-panel/src/applets/printing/render.rs:139
+#: crates/glimpse-widgets/blueprints/shot_preferences.blp:109
+#: crates/glimpse-widgets/blueprints/shot_shortcuts.blp:88
+msgid "Color"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/devices.rs:71
+msgid "Wi-Fi network"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/devices.rs:93
+msgid "Mount"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/devices.rs:96
+#: crates/glimpse-widgets/blueprints/removable_device.blp:35
+msgid "Eject"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/devices.rs:125
+msgid "Could not connect {device}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/devices.rs:127
+msgid "Could not disconnect {device}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/devices.rs:194
+msgid "Could not mount {drive}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/devices.rs:210
+msgid "Could not eject {drive}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/devices.rs:275
+#: crates/glimpse-widgets/blueprints/power_popover.blp:116
+msgid "Devices"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/emoji.rs:34
+#: crates/glimpse-launcher/src/builtin/emoji.rs:53
+#: crates/glimpse-launcher/src/builtin/emoji.rs:65
+msgid "Emoji"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/emoji.rs:54
+msgid "Filter emoji"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/generators.rs:63
+msgid "UUID v4"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/generators.rs:69
+msgid "UUID v7"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/generators.rs:89
+msgid "Generators"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/glimpse.rs:42
+#: crates/glimpse-panel/src/applets/display/indicator.rs:397
+#: crates/glimpse-widgets/blueprints/display_popover.blp:50
+msgid "Night light"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/glimpse.rs:43
+msgid "Dark style"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/glimpse.rs:44
+#: crates/glimpse-panel/src/applets/notifications/render.rs:53
+msgid "Do not disturb"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/glimpse.rs:74
+#: crates/glimpse-launcher/src/builtin/toggles.rs:111
+#: crates/glimpse-launcher/src/builtin/toggles.rs:122
+#: crates/glimpse-launcher/src/builtin/toggles.rs:135
+#: crates/glimpse-launcher/src/builtin/toggles.rs:152
+msgid "Unavailable"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/glimpse.rs:240
+msgid "Quick settings"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/media.rs:37
+#: crates/glimpse-widgets/src/lib.rs:325
+#: crates/glimpse-widgets/src/printing_popover/mod.rs:121
+msgid "Pause"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/media.rs:39
+#: crates/glimpse-widgets/blueprints/player_row.blp:16
+#: crates/glimpse-widgets/blueprints/track_card.blp:64
+#: crates/glimpse-widgets/blueprints/transport.blp:42
+#: crates/glimpse-widgets/src/lib.rs:326
+msgid "Play"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/media.rs:44
+msgid "Next track"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/media.rs:49
+msgid "Previous track"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/media.rs:99
+msgid "Media"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/media.rs:164
+msgid "Could not control {player}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/mod.rs:324
+msgid "Could not change {setting}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/phone.rs:43
+msgid "Ring {device}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/phone.rs:45
+msgid "Ring"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/phone.rs:51
+msgid "Send clipboard to {device}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/phone.rs:53
+msgid "Send"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/phone.rs:79
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:315
+msgid "Phone"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/phone.rs:123
+msgid "Could not reach {device}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/places.rs:18
+#: crates/glimpse-panel/src/applets/places/render.rs:57
+#: crates/glimpse-panel/tests/unit/applets/places/render.rs:118
+msgid "Home"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/places.rs:49
+#: crates/glimpse-panel/src/applets/places/indicator.rs:64
+#: crates/glimpse-panel/src/applets/places/indicator.rs:84
+#: crates/glimpse-panel/src/applets/places/render.rs:20
+#: crates/glimpse-widgets/blueprints/places_popover.blp:12
+#: crates/glimpse-widgets/blueprints/places_popover.blp:24
+msgid "Places"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/session.rs:40
+#: crates/glimpse-widgets/blueprints/session_popover.blp:12
+msgid "Lock"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/session.rs:41
+#: crates/glimpse-widgets/blueprints/session_popover.blp:17
+#: crates/glimpse-widgets/blueprints/session_sheet.blp:111
+#: crates/glimpse-widgets/src/inhibitor_list/mod.rs:145
+msgid "Suspend"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/session.rs:42
+#: crates/glimpse-panel/src/applets/session/render.rs:60
+#: crates/glimpse-panel/src/applets/session/render.rs:62
+#: crates/glimpse-widgets/blueprints/session_popover.blp:22
+msgid "Hibernate"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/session.rs:45
+#: crates/glimpse-widgets/blueprints/session_popover.blp:43
+msgid "Shut down"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/session.rs:76
+#: crates/glimpse-launcher/src/builtin/toggles.rs:115
+#: crates/glimpse-launcher/src/builtin/toggles.rs:126
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:218
+msgid "Blocked"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/session.rs:102
+#: crates/glimpse-panel/src/app.rs:536
+#: crates/glimpse-panel/src/applets/session/mod.rs:88
+msgid "Session"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/session.rs:135
+msgid "{action} failed"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/shell.rs:42
+msgid "Run"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/shell.rs:43
+msgid "Run in terminal"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/shell.rs:46
+msgid "Copy command"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/shell.rs:66
+msgid "Shell"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/shell.rs:81
+#: crates/glimpse-launcher/src/builtin/shell.rs:108
+msgid "Shell history"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/shell.rs:109
+msgid "Filter history"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/shell.rs:127
+msgid "Could not run the command"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/toggles.rs:62
+#: crates/glimpse-panel/src/applets/network/indicator.rs:151
+#: crates/glimpse-widgets/blueprints/network_popover.blp:16
+#: crates/glimpse-widgets/blueprints/network_popover.blp:54
+msgid "Wi-Fi"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/toggles.rs:63
+#: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:271
+#: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:296
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:61
+#: crates/glimpse-widgets/blueprints/bluetooth_popover.blp:16
+msgid "Bluetooth"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/toggles.rs:64
+#: crates/glimpse-widgets/blueprints/idle_popover.blp:16
+#: crates/glimpse-widgets/blueprints/power_popover.blp:73
+#: crates/glimpse-widgets/blueprints/power_popover.blp:80
+msgid "Keep awake"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/toggles.rs:65
+msgid "Mute speaker"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/toggles.rs:66
+#: crates/glimpse-widgets/blueprints/privacy_popover.blp:33
+msgid "Mute microphone"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/toggles.rs:177
+#: crates/glimpse-launcher/src/builtin/toggles.rs:354
+msgid "Power profile"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/toggles.rs:317
+msgid "Toggles"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/windows.rs:25
+#: crates/glimpse-launcher/src/builtin/windows.rs:142
+#: crates/glimpse-widgets/blueprints/shot_capture_page.blp:69
+#: crates/glimpse-widgets/blueprints/shot_capture_page.blp:85
+#: crates/glimpse-widgets/blueprints/shot_capture_page.blp:129
+#: crates/glimpse-widgets/blueprints/shot_preferences.blp:75
+#: data/me.aresa.Glimpse.Shot.desktop:22
+msgid "Window"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/windows.rs:38
+msgid "Switch to"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/windows.rs:103
+msgid "Windows"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/windows.rs:146
+msgid "Could not switch to {window}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/host/mod.rs:965
+#: crates/glimpse-panel/src/applets/clock/popover.rs:30
+#: crates/glimpse-panel/src/applets/weather/render.rs:111
+#: crates/glimpse-widgets/blueprints/calendar.blp:43
+msgid "Today"
+msgstr ""
+
+#: crates/glimpse-launcher/src/host/mod.rs:966
+#: crates/glimpse-widgets/blueprints/clipboard_popover.blp:44
+msgid "Recent"
+msgstr ""
+
+#: crates/glimpse-launcher/src/host/mod.rs:967
+#: crates/glimpse-widgets/blueprints/calendar_popover.blp:46
+msgid "World clock"
+msgstr ""
+
+#: crates/glimpse-launcher/src/host/mod.rs:968
+msgid "Suggestions"
+msgstr ""
+
+#: crates/glimpse-launcher/src/host/mod.rs:1054
+#: crates/glimpse-widgets/src/printing_popover/mod.rs:123
+msgid "Retry"
+msgstr ""
+
+#: crates/glimpse-launcher/src/host/mod.rs:1056
+msgid "Results from this plugin are missing"
+msgstr ""
+
+#: crates/glimpse-launcher/src/host/mod.rs:1064
+msgid "{plugin} did not answer"
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/actions_menu.rs:128
+msgid "Enter"
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/actions_menu.rs:129
+msgid "Shift+Enter"
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/grid_page.rs:261
+#: crates/glimpse-launcher/src/ui/list_page.rs:134
+msgid "No results"
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/grid_page.rs:262
+#: crates/glimpse-launcher/src/ui/list_page.rs:135
+msgid "Press Esc to clear the search."
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/grid_page.rs:264
+#: crates/glimpse-launcher/src/ui/list_page.rs:132
+msgid "Nothing here yet"
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/list_page.rs:352
+msgid "off"
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/list_page.rs:352
+msgid "on"
+msgstr ""
 
 #: crates/glimpse-lens/src/session.rs:239
 msgid "total {length}px, {count} segment"
@@ -424,11 +1033,6 @@ msgstr ""
 msgid "now"
 msgstr ""
 
-#: crates/glimpse-panel/src/app.rs:536
-#: crates/glimpse-panel/src/applets/session/mod.rs:87
-msgid "Session"
-msgstr ""
-
 #: crates/glimpse-panel/src/app.rs:538
 msgid "Could not complete the session action"
 msgstr ""
@@ -459,7 +1063,7 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/audio/indicator.rs:346
 #: crates/glimpse-panel/src/applets/display/indicator.rs:410
 #: crates/glimpse-panel/src/applets/display/indicator.rs:421
-#: crates/glimpse-panel/src/applets/idle/keep_awake.rs:126
+#: crates/glimpse-panel/src/applets/idle/keep_awake.rs:97
 #: crates/glimpse-panel/src/applets/network/render.rs:97
 #: crates/glimpse-panel/src/applets/privacy/indicator.rs:169
 msgid "That did not work."
@@ -475,10 +1079,6 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/agenda.rs:80
 msgid "All day · day {day} of {days}"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/agenda.rs:83
-msgid "All day"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/agenda.rs:91
@@ -530,18 +1130,10 @@ msgstr ""
 msgid "Join Webex"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/agenda.rs:161
-msgid "Join meeting"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/agenda.rs:174
-msgid "Open event"
-msgstr ""
-
 #: crates/glimpse-panel/src/applets/agenda.rs:194
 #: crates/glimpse-panel/src/applets/printing/render.rs:330
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:359
 #: crates/glimpse-panel/src/applets/privacy/render.rs:73
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:359
 msgid "Location"
 msgstr ""
 
@@ -565,12 +1157,12 @@ msgid "{minutes} min"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/agenda.rs:226
-#: crates/glimpse-panel/src/applets/power/render.rs:374
+#: crates/glimpse-panel/src/applets/power/render.rs:372
 msgid "{hours} h"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/agenda.rs:227
-#: crates/glimpse-panel/src/applets/weather/render.rs:257
+#: crates/glimpse-panel/src/applets/weather/render.rs:232
 msgid "{hours} h {minutes} min"
 msgstr ""
 
@@ -652,19 +1244,19 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: crates/glimpse-panel/src/applets/audio/render.rs:82
-#: crates/glimpse-panel/src/applets/audio/render/tests.rs:91
+#: crates/glimpse-panel/tests/unit/applets/audio/render.rs:91
 #: crates/glimpse-widgets/src/widget_demo_popover/imp.rs:61
 msgid "Muted"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/audio/render.rs:84
-#: crates/glimpse-panel/src/applets/display/render.rs:117
+#: crates/glimpse-panel/src/applets/display/render.rs:118
 #: crates/glimpse-widgets/src/lib.rs:384
 msgid "{percent}%"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/audio/render.rs:150
-#: crates/glimpse-panel/src/applets/audio/render/tests.rs:206
+#: crates/glimpse-panel/src/applets/audio/render.rs:136
+#: crates/glimpse-panel/tests/unit/applets/audio/render.rs:206
 msgid "Unknown application"
 msgstr ""
 
@@ -692,13 +1284,6 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:134
 #: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:177
 msgid "Could not remove the device"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:271
-#: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:296
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:61
-#: crates/glimpse-widgets/blueprints/bluetooth_popover.blp:16
-msgid "Bluetooth"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:39
@@ -748,11 +1333,6 @@ msgid ""
 "mode."
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:97
-#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:291
-msgid "Forget"
-msgstr ""
-
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:108
 msgid "Unknown device"
 msgstr ""
@@ -766,10 +1346,6 @@ msgstr[1] ""
 
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:211
 msgid "{level}%"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:218
-msgid "Blocked"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:221
@@ -788,7 +1364,7 @@ msgid "Type"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:232
-#: crates/glimpse-panel/src/applets/power/render.rs:111
+#: crates/glimpse-panel/src/applets/power/render.rs:113
 #: crates/glimpse-widgets/blueprints/power_popover.blp:41
 msgid "Battery"
 msgstr ""
@@ -860,66 +1436,58 @@ msgstr ""
 msgid "Bluetooth could not complete that."
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:325
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:308
 msgid "Headset"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:326
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:309
 msgid "Headphones"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:327
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:310
 msgid "Speaker"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:328
-#: crates/glimpse-panel/src/applets/display/render.rs:78
-#: crates/glimpse-panel/src/applets/display/render/tests.rs:194
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:311
+#: crates/glimpse-panel/src/applets/display/render.rs:79
 #: crates/glimpse-panel/src/applets/keyboard/indicator.rs:101
+#: crates/glimpse-panel/tests/unit/applets/display/render.rs:194
 #: crates/glimpse-widgets/blueprints/keyboard_popover.blp:12
 msgid "Keyboard"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:329
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:312
 msgid "Mouse"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:330
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:313
 msgid "Gamepad"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:331
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:314
 msgid "Tablet"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:332
-msgid "Phone"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:333
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:316
 msgid "Computer"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:334
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:317
 #: crates/glimpse-widgets/blueprints/display_popover.blp:12
 msgid "Display"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:335
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:318
 #: crates/glimpse-panel/src/applets/printing/render.rs:130
 msgid "Printer"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:336
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:319
 msgid "Device"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:351
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:334
 msgid "Vendor codec"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:141
-msgid "Image · {size}"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:143
@@ -943,17 +1511,6 @@ msgstr ""
 msgid "Open in browser"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:202
-#: crates/glimpse-panel/src/applets/printing/render.rs:139
-#: crates/glimpse-widgets/blueprints/shot_preferences.blp:109
-#: crates/glimpse-widgets/blueprints/shot_shortcuts.blp:88
-msgid "Color"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:210
-msgid "Copy as {format}"
-msgstr ""
-
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:218
 msgid "Path"
 msgstr ""
@@ -964,14 +1521,6 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:279
 msgid "Send to device"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:289
-msgid "Pin"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:290
-msgid "Unpin"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:301
@@ -988,18 +1537,6 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:444
 msgid "Save image"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:458
-#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:473
-#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:586
-#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:610
-#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:641
-#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:669
-#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:691
-#: crates/glimpse-panel/src/applets/clipboard/indicator.rs:713
-#: crates/glimpse-widgets/blueprints/clipboard_popover.blp:12
-msgid "Clipboard"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:460
@@ -1050,14 +1587,8 @@ msgstr ""
 msgid "Week {number}"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/clock/popover.rs:30
-#: crates/glimpse-panel/src/applets/weather/render.rs:136
-#: crates/glimpse-widgets/blueprints/calendar.blp:43
-msgid "Today"
-msgstr ""
-
 #: crates/glimpse-panel/src/applets/clock/popover.rs:31
-#: crates/glimpse-panel/src/applets/weather/render.rs:137
+#: crates/glimpse-panel/src/applets/weather/render.rs:112
 #: crates/glimpse-widgets/src/world_clock/mod.rs:147
 msgid "Tomorrow"
 msgstr ""
@@ -1101,11 +1632,6 @@ msgstr ""
 msgid "Could not change the brightness"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/display/indicator.rs:397
-#: crates/glimpse-widgets/blueprints/display_popover.blp:50
-msgid "Night light"
-msgstr ""
-
 #: crates/glimpse-panel/src/applets/display/indicator.rs:407
 msgid "The brightness service is unavailable."
 msgstr ""
@@ -1123,21 +1649,21 @@ msgid "The night light is not running."
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/display/indicator.rs:420
-#: crates/glimpse-panel/src/applets/idle/keep_awake.rs:124
+#: crates/glimpse-panel/src/applets/idle/keep_awake.rs:95
 msgid "That took too long."
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/display/render.rs:114
+#: crates/glimpse-panel/src/applets/display/render.rs:115
 msgid "{name}: {percent}%"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/exec/dom.rs:1294
-#: crates/glimpse-panel/src/applets/exec/dom/tests.rs:406
+#: crates/glimpse-panel/tests/unit/applets/exec/dom.rs:406
 msgid "Unsupported: {name}"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/exec/dom.rs:1299
-#: crates/glimpse-panel/src/applets/exec/dom/tests.rs:411
+#: crates/glimpse-panel/tests/unit/applets/exec/dom.rs:411
 msgid "This applet asked for an element glimpse does not render"
 msgstr ""
 
@@ -1167,24 +1693,24 @@ msgid "Not running"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/exec/render.rs:19
-#: crates/glimpse-panel/src/applets/exec/render/tests.rs:110
+#: crates/glimpse-panel/tests/unit/applets/exec/render.rs:110
 msgid "The applet stopped"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/exec/render.rs:21
-#: crates/glimpse-panel/src/applets/exec/render/tests.rs:128
+#: crates/glimpse-panel/tests/unit/applets/exec/render.rs:128
 msgid "The applet keeps exiting. It restarts on its own."
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/idle/keep_awake.rs:14
+#: crates/glimpse-panel/src/applets/idle/keep_awake.rs:15
 msgid "Awake until {time}"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/idle/keep_awake.rs:119
+#: crates/glimpse-panel/src/applets/idle/keep_awake.rs:90
 msgid "Could not change keep awake"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/idle/keep_awake.rs:123
+#: crates/glimpse-panel/src/applets/idle/keep_awake.rs:94
 msgid "The idle service is unavailable."
 msgstr ""
 
@@ -1304,7 +1830,7 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/mpris/render.rs:34
 #: crates/glimpse-panel/src/applets/printing/render.rs:302
 #: crates/glimpse-panel/src/applets/printing/render.rs:360
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:407
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:407
 msgid "Stopped"
 msgstr ""
 
@@ -1327,12 +1853,6 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/network/indicator.rs:79
 #: crates/glimpse-widgets/blueprints/places_popover.blp:51
 msgid "Network"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/network/indicator.rs:151
-#: crates/glimpse-widgets/blueprints/network_popover.blp:16
-#: crates/glimpse-widgets/blueprints/network_popover.blp:54
-msgid "Wi-Fi"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/network/indicator.rs:183
@@ -1409,9 +1929,9 @@ msgid "Not connected"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/network/render.rs:50
-#: crates/glimpse-panel/src/applets/network/render/tests.rs:56
-#: crates/glimpse-panel/src/applets/network/render/tests.rs:64
-#: crates/glimpse-panel/src/applets/network/render/tests.rs:77
+#: crates/glimpse-panel/tests/unit/applets/network/render.rs:56
+#: crates/glimpse-panel/tests/unit/applets/network/render.rs:64
+#: crates/glimpse-panel/tests/unit/applets/network/render.rs:77
 msgid "Metered connection"
 msgstr ""
 
@@ -1468,7 +1988,7 @@ msgid "Open, encrypted"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/network/render.rs:206
-#: crates/glimpse-panel/src/applets/network/render/tests.rs:281
+#: crates/glimpse-panel/tests/unit/applets/network/render.rs:281
 msgid "{count} more network"
 msgid_plural "{count} more networks"
 msgstr[0] ""
@@ -1478,7 +1998,7 @@ msgstr[1] ""
 #: crates/glimpse-panel/src/applets/next_event/render.rs:252
 #: crates/glimpse-panel/src/applets/printing/render.rs:133
 #: crates/glimpse-panel/src/applets/printing/render.rs:332
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:374
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:374
 #: crates/glimpse-widgets/src/display_list/mod.rs:157
 msgid "Status"
 msgstr ""
@@ -1573,10 +2093,6 @@ msgstr ""
 msgid "Clear all"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/notifications/render.rs:53
-msgid "Do not disturb"
-msgstr ""
-
 #: crates/glimpse-panel/src/applets/notifications/render.rs:55
 msgid "{count} waiting, do not disturb is on"
 msgid_plural "{count} waiting, do not disturb is on"
@@ -1606,14 +2122,6 @@ msgstr ""
 msgid "{count}d"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/places/indicator.rs:64
-#: crates/glimpse-panel/src/applets/places/indicator.rs:84
-#: crates/glimpse-panel/src/applets/places/render.rs:20
-#: crates/glimpse-widgets/blueprints/places_popover.blp:12
-#: crates/glimpse-widgets/blueprints/places_popover.blp:24
-msgid "Places"
-msgstr ""
-
 #: crates/glimpse-panel/src/applets/places/indicator.rs:86
 msgid "Could not empty the trash"
 msgstr ""
@@ -1622,16 +2130,11 @@ msgstr ""
 msgid "Some items could not be deleted."
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/places/render.rs:57
-#: crates/glimpse-panel/src/applets/places/render/tests.rs:118
-msgid "Home"
-msgstr ""
-
 #: crates/glimpse-panel/src/applets/power/mod.rs:214
 #: crates/glimpse-panel/src/applets/power/mod.rs:236
 #: crates/glimpse-panel/src/applets/power/mod.rs:289
 #: crates/glimpse-panel/src/applets/power/mod.rs:317
-#: crates/glimpse-panel/src/applets/power/render.rs:27
+#: crates/glimpse-panel/src/applets/power/render.rs:29
 #: crates/glimpse-widgets/blueprints/power_popover.blp:12
 #: crates/glimpse-widgets/blueprints/status_island.blp:22
 #: crates/glimpse-widgets/blueprints/status_island.blp:25
@@ -1651,162 +2154,150 @@ msgstr ""
 msgid "Could not change the charge limit"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:130
+#: crates/glimpse-panel/src/applets/power/render.rs:132
 msgid "Power draw"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:131
+#: crates/glimpse-panel/src/applets/power/render.rs:133
 msgid "{watts} W"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:136
+#: crates/glimpse-panel/src/applets/power/render.rs:138
 msgid "Health"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:143
+#: crates/glimpse-panel/src/applets/power/render.rs:145
 msgid "Energy"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:149
+#: crates/glimpse-panel/src/applets/power/render.rs:151
 msgid "Capacity when new"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:154
+#: crates/glimpse-panel/src/applets/power/render.rs:156
 msgid "Cycles"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:157
+#: crates/glimpse-panel/src/applets/power/render.rs:159
 msgid "Technology"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:160
+#: crates/glimpse-panel/src/applets/power/render.rs:162
 #: crates/glimpse-panel/src/applets/printing/render.rs:329
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:358
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:358
 #: crates/glimpse-widgets/src/display_list/mod.rs:167
 msgid "Model"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:163
+#: crates/glimpse-panel/src/applets/power/render.rs:165
 #: crates/glimpse-widgets/src/display_list/mod.rs:164
 msgid "Make"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:173
+#: crates/glimpse-panel/src/applets/power/render.rs:175
 msgid "Limit charge to {percent}%"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:220
+#: crates/glimpse-panel/src/applets/power/render.rs:222
 msgid "Until full"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:223
+#: crates/glimpse-panel/src/applets/power/render.rs:225
 msgid "Remaining"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:232
+#: crates/glimpse-panel/src/applets/power/render.rs:234
 msgid "Since unplugged"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:309
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:454
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:467
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:535
+#: crates/glimpse-panel/src/applets/power/render.rs:307
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:454
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:467
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:535
 msgid "Now"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:327
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:440
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:519
+#: crates/glimpse-panel/src/applets/power/render.rs:325
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:440
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:519
 msgid "{time} · {percent}%"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:359
-#: crates/glimpse-panel/src/applets/power/render/tests.rs:787
+#: crates/glimpse-panel/src/applets/power/render.rs:357
+#: crates/glimpse-panel/tests/unit/applets/power/render.rs:787
 msgid "Kept awake"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:362
+#: crates/glimpse-panel/src/applets/power/render.rs:360
 msgid "Held by {app}"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:363
+#: crates/glimpse-panel/src/applets/power/render.rs:361
 msgid "Held by you"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:372
+#: crates/glimpse-panel/src/applets/power/render.rs:370
 msgid "Less than a minute"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:373
+#: crates/glimpse-panel/src/applets/power/render.rs:371
 msgid "{minutes} m"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:375
+#: crates/glimpse-panel/src/applets/power/render.rs:373
 msgid "{hours} h {minutes} m"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:383
+#: crates/glimpse-panel/src/applets/power/render.rs:381
 msgid "Charging"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:384
+#: crates/glimpse-panel/src/applets/power/render.rs:382
 msgid "Discharging"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:385
+#: crates/glimpse-panel/src/applets/power/render.rs:383
 #: crates/glimpse-widgets/src/places_popover/mod.rs:163
 msgid "Empty"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:386
+#: crates/glimpse-panel/src/applets/power/render.rs:384
 msgid "Fully charged"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:387
+#: crates/glimpse-panel/src/applets/power/render.rs:385
 msgid "Not charging"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:402
-msgid "Power saver"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/power/render.rs:403
-msgid "Balanced"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/power/render.rs:404
-msgid "Performance"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/power/render.rs:412
+#: crates/glimpse-panel/src/applets/power/render.rs:401
 msgid "Unavailable: laptop on lap"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:413
+#: crates/glimpse-panel/src/applets/power/render.rs:402
 msgid "Unavailable: too hot"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:444
+#: crates/glimpse-panel/src/applets/power/render.rs:425
 msgid "Li-ion"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:445
+#: crates/glimpse-panel/src/applets/power/render.rs:426
 msgid "Li-poly"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:446
+#: crates/glimpse-panel/src/applets/power/render.rs:427
 msgid "LiFePO4"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:447
+#: crates/glimpse-panel/src/applets/power/render.rs:428
 msgid "Lead acid"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:448
+#: crates/glimpse-panel/src/applets/power/render.rs:429
 msgid "NiCd"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/power/render.rs:449
+#: crates/glimpse-panel/src/applets/power/render.rs:430
 msgid "NiMH"
 msgstr ""
 
@@ -1829,7 +2320,7 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/printing/indicator.rs:112
 #: crates/glimpse-panel/src/applets/printing/render.rs:301
 #: crates/glimpse-panel/src/applets/printing/render.rs:334
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:374
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:374
 #: crates/glimpse-widgets/blueprints/printing_popover.blp:12
 msgid "Printing"
 msgstr ""
@@ -1974,7 +2465,7 @@ msgid "Aborted"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/printing/render.rs:351
-#: crates/glimpse-panel/src/applets/printing/render/tests.rs:402
+#: crates/glimpse-panel/tests/unit/applets/printing/render.rs:402
 msgid "Not accepting jobs"
 msgstr ""
 
@@ -2035,60 +2526,60 @@ msgstr ""
 msgid "Could not eject that drive"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/removable/render.rs:118
+#: crates/glimpse-panel/src/applets/removable/render.rs:73
 msgid "{available} free"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/removable/render.rs:154
+#: crates/glimpse-panel/src/applets/removable/render.rs:99
 #: crates/glimpse-widgets/blueprints/removable_device.blp:20
 msgid "Space"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/removable/render.rs:184
+#: crates/glimpse-panel/src/applets/removable/render.rs:129
 msgid "In use by an app"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/removable/render.rs:187
+#: crates/glimpse-panel/src/applets/removable/render.rs:132
 msgid "No space left"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/removable/render.rs:234
+#: crates/glimpse-panel/src/applets/removable/render.rs:179
 msgid "That drive is not mounted."
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/removable/render.rs:235
+#: crates/glimpse-panel/src/applets/removable/render.rs:180
 msgid "The drive is busy with something else."
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/removable/render.rs:236
+#: crates/glimpse-panel/src/applets/removable/render.rs:181
 msgid "That drive is already mounted."
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/removable/render.rs:237
+#: crates/glimpse-panel/src/applets/removable/render.rs:182
 msgid "This computer is not authorized to do that."
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/removable/render.rs:238
+#: crates/glimpse-panel/src/applets/removable/render.rs:183
 msgid "That is not supported for this drive."
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/removable/render.rs:239
+#: crates/glimpse-panel/src/applets/removable/render.rs:184
 msgid "That option is not permitted."
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/removable/render.rs:240
+#: crates/glimpse-panel/src/applets/removable/render.rs:185
 msgid "The drive did not respond in time."
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/removable/render.rs:241
+#: crates/glimpse-panel/src/applets/removable/render.rs:186
 msgid "That would wake a sleeping drive."
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/removable/render.rs:242
+#: crates/glimpse-panel/src/applets/removable/render.rs:187
 msgid "The action was cancelled."
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/removable/render.rs:243
+#: crates/glimpse-panel/src/applets/removable/render.rs:188
 msgid "The drive could not complete that."
 msgstr ""
 
@@ -2098,12 +2589,6 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/session/render.rs:26
 msgid "Blocked by an active inhibitor."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/session/render.rs:60
-#: crates/glimpse-panel/src/applets/session/render.rs:62
-#: crates/glimpse-widgets/blueprints/session_popover.blp:22
-msgid "Hibernate"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/session/render.rs:61
@@ -2145,206 +2630,123 @@ msgstr ""
 msgid "No reading yet"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:16
-#: crates/glimpse-widgets/blueprints/workspace_name_popover.blp:31
-msgid "Clear"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:17
-msgid "Mainly clear"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:18
-msgid "Partly cloudy"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:19
-msgid "Overcast"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:20
-msgid "Fog"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:21
-msgid "Drizzle"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:22
-msgid "Freezing drizzle"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:23
-msgid "Light rain"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:24
-#: crates/glimpse-panel/src/applets/weather/render.rs:198
-msgid "Rain"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:25
-msgid "Heavy rain"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:26
-msgid "Freezing rain"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:27
-msgid "Light snow"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:28
-#: crates/glimpse-panel/src/applets/weather/render.rs:197
-msgid "Snow"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:29
-msgid "Heavy snow"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:30
-msgid "Snow grains"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:31
-msgid "Sleet"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:32
-msgid "Rain showers"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:33
-msgid "Snow showers"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:34
-msgid "Thunderstorm"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:35
-msgid "Thunderstorm with hail"
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/weather/render.rs:84
+#: crates/glimpse-panel/src/applets/weather/render.rs:59
 msgid "feels like {temperature}"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:205
+#: crates/glimpse-panel/src/applets/weather/render.rs:180
 msgid "{what} starting in {count} minute"
 msgid_plural "{what} starting in {count} minutes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:215
+#: crates/glimpse-panel/src/applets/weather/render.rs:190
 msgid "{what} starting in {count} hour"
 msgid_plural "{what} starting in {count} hours"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:236
+#: crates/glimpse-panel/src/applets/weather/render.rs:211
 msgid "°C"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:237
+#: crates/glimpse-panel/src/applets/weather/render.rs:212
 msgid "°F"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:265
+#: crates/glimpse-panel/src/applets/weather/render.rs:240
 msgctxt "wind"
 msgid "N"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:266
+#: crates/glimpse-panel/src/applets/weather/render.rs:241
 msgctxt "wind"
 msgid "NE"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:267
+#: crates/glimpse-panel/src/applets/weather/render.rs:242
 msgctxt "wind"
 msgid "E"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:268
+#: crates/glimpse-panel/src/applets/weather/render.rs:243
 msgctxt "wind"
 msgid "SE"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:269
+#: crates/glimpse-panel/src/applets/weather/render.rs:244
 msgctxt "wind"
 msgid "S"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:270
+#: crates/glimpse-panel/src/applets/weather/render.rs:245
 msgctxt "wind"
 msgid "SW"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:271
+#: crates/glimpse-panel/src/applets/weather/render.rs:246
 msgctxt "wind"
 msgid "W"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:272
+#: crates/glimpse-panel/src/applets/weather/render.rs:247
 msgctxt "wind"
 msgid "NW"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:279
+#: crates/glimpse-panel/src/applets/weather/render.rs:254
 msgid "km/h"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:280
+#: crates/glimpse-panel/src/applets/weather/render.rs:255
 msgid "mph"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:291
+#: crates/glimpse-panel/src/applets/weather/render.rs:266
 msgid "{amount} mm"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:292
+#: crates/glimpse-panel/src/applets/weather/render.rs:267
 msgid "{amount} in"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:299
+#: crates/glimpse-panel/src/applets/weather/render.rs:274
 msgid "Wind"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:302
+#: crates/glimpse-panel/src/applets/weather/render.rs:277
 msgid "Humidity"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:305
+#: crates/glimpse-panel/src/applets/weather/render.rs:280
 msgid "Precipitation"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:313
+#: crates/glimpse-panel/src/applets/weather/render.rs:288
 msgid "High"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:317
+#: crates/glimpse-panel/src/applets/weather/render.rs:292
 msgid "Low"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:323
+#: crates/glimpse-panel/src/applets/weather/render.rs:298
 msgid "Chance of rain"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:332
+#: crates/glimpse-panel/src/applets/weather/render.rs:307
 msgid "Sunrise"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:335
+#: crates/glimpse-panel/src/applets/weather/render.rs:310
 msgid "Sunset"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:338
+#: crates/glimpse-panel/src/applets/weather/render.rs:313
 msgid "Day length"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/weather/render.rs:384
+#: crates/glimpse-panel/src/applets/weather/render.rs:359
 msgid ""
 "{place}\n"
 "{condition}, {temperature}, feels like {feels-like}"
@@ -2419,7 +2821,7 @@ msgstr ""
 #: crates/glimpse-shot/src/gui/app.rs:523
 #: crates/glimpse-shot/src/gui/app.rs:653
 #: crates/glimpse-shot/src/gui/app.rs:938 crates/glimpse-shot/src/notify.rs:288
-#: crates/glimpse-shot/src/notify/tests.rs:305
+#: crates/glimpse-shot/tests/unit/notify.rs:305
 #: crates/glimpse-widgets/blueprints/shot_result_page.blp:58
 #: data/me.aresa.Glimpse.Shot.desktop:3
 msgid "Screenshot"
@@ -2473,10 +2875,6 @@ msgstr ""
 
 #: crates/glimpse-shot/src/gui/overlay.rs:1978
 msgid "Saved"
-msgstr ""
-
-#: crates/glimpse-shot/src/gui/overlay.rs:1979
-msgid "Copied"
 msgstr ""
 
 #: crates/glimpse-shot/src/gui/prefs.rs:97
@@ -2535,30 +2933,30 @@ msgstr ""
 
 #: crates/glimpse-shot/src/gui/result.rs:1152
 #: crates/glimpse-shot/src/notify.rs:415
-#: crates/glimpse-shot/src/notify/tests.rs:321
+#: crates/glimpse-shot/tests/unit/notify.rs:321
 msgid "Show in Folder"
 msgstr ""
 
 #: crates/glimpse-shot/src/notify.rs:401
-#: crates/glimpse-shot/src/notify/tests.rs:307
+#: crates/glimpse-shot/tests/unit/notify.rs:307
 msgid "Screenshot saved"
 msgstr ""
 
 #: crates/glimpse-shot/src/notify.rs:402
-#: crates/glimpse-shot/src/notify/tests.rs:340
+#: crates/glimpse-shot/tests/unit/notify.rs:340
 msgid "Screenshot copied"
 msgstr ""
 
 #: crates/glimpse-shot/src/notify.rs:413
-#: crates/glimpse-shot/src/notify/tests.rs:319
+#: crates/glimpse-shot/tests/unit/notify.rs:319
 msgctxt "notification action"
 msgid "Open"
 msgstr ""
 
 #: crates/glimpse-shot/src/portal.rs:127
-#: crates/glimpse-shot/src/portal/tests.rs:41
-#: crates/glimpse-shot/src/portal/tests.rs:42
-#: crates/glimpse-shot/src/portal/tests.rs:599
+#: crates/glimpse-shot/tests/unit/portal.rs:41
+#: crates/glimpse-shot/tests/unit/portal.rs:42
+#: crates/glimpse-shot/tests/unit/portal.rs:599
 #: crates/glimpse-widgets/src/shot_banner/mod.rs:56
 msgid "An application"
 msgstr ""
@@ -2622,10 +3020,6 @@ msgstr ""
 msgid "Mute"
 msgstr ""
 
-#: crates/glimpse-widgets/blueprints/audio_popover.blp:84
-msgid "Applications"
-msgstr ""
-
 #: crates/glimpse-widgets/blueprints/bluetooth_popover.blp:55
 msgid "Nearby devices"
 msgstr ""
@@ -2649,20 +3043,8 @@ msgstr ""
 msgid "Some events on this day aren’t shown."
 msgstr ""
 
-#: crates/glimpse-widgets/blueprints/calendar_popover.blp:46
-msgid "World clock"
-msgstr ""
-
 #: crates/glimpse-widgets/blueprints/clipboard_popover.blp:29
 msgid "Search clipboard"
-msgstr ""
-
-#: crates/glimpse-widgets/blueprints/clipboard_popover.blp:37
-msgid "Pinned"
-msgstr ""
-
-#: crates/glimpse-widgets/blueprints/clipboard_popover.blp:44
-msgid "Recent"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/display_popover.blp:31
@@ -2681,12 +3063,6 @@ msgstr ""
 
 #: crates/glimpse-widgets/blueprints/display_popover.blp:89
 msgid "Blank the screens"
-msgstr ""
-
-#: crates/glimpse-widgets/blueprints/idle_popover.blp:16
-#: crates/glimpse-widgets/blueprints/power_popover.blp:73
-#: crates/glimpse-widgets/blueprints/power_popover.blp:80
-msgid "Keep awake"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/idle_popover.blp:28
@@ -2795,23 +3171,12 @@ msgstr ""
 msgid "Empty the trash"
 msgstr ""
 
-#: crates/glimpse-widgets/blueprints/player_row.blp:16
-#: crates/glimpse-widgets/blueprints/track_card.blp:64
-#: crates/glimpse-widgets/blueprints/transport.blp:42
-#: crates/glimpse-widgets/src/lib.rs:326
-msgid "Play"
-msgstr ""
-
 #: crates/glimpse-widgets/blueprints/power_popover.blp:54
 msgid "History"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/power_popover.blp:67
 msgid "Power mode"
-msgstr ""
-
-#: crates/glimpse-widgets/blueprints/power_popover.blp:116
-msgid "Devices"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/printing_popover.blp:24
@@ -2826,30 +3191,8 @@ msgstr ""
 msgid "In use now"
 msgstr ""
 
-#: crates/glimpse-widgets/blueprints/privacy_popover.blp:33
-msgid "Mute microphone"
-msgstr ""
-
-#: crates/glimpse-widgets/blueprints/removable_device.blp:35
-msgid "Eject"
-msgstr ""
-
 #: crates/glimpse-widgets/blueprints/scrubber.blp:17
 msgid "Seek"
-msgstr ""
-
-#: crates/glimpse-widgets/blueprints/session_popover.blp:12
-msgid "Lock"
-msgstr ""
-
-#: crates/glimpse-widgets/blueprints/session_popover.blp:17
-#: crates/glimpse-widgets/blueprints/session_sheet.blp:111
-#: crates/glimpse-widgets/src/inhibitor_list/mod.rs:145
-msgid "Suspend"
-msgstr ""
-
-#: crates/glimpse-widgets/blueprints/session_popover.blp:43
-msgid "Shut down"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/session_sheet.blp:42
@@ -2900,14 +3243,6 @@ msgstr ""
 
 #: crates/glimpse-widgets/blueprints/shot_capture_page.blp:47
 msgid "Capture a Screen (S)"
-msgstr ""
-
-#: crates/glimpse-widgets/blueprints/shot_capture_page.blp:69
-#: crates/glimpse-widgets/blueprints/shot_capture_page.blp:85
-#: crates/glimpse-widgets/blueprints/shot_capture_page.blp:129
-#: crates/glimpse-widgets/blueprints/shot_preferences.blp:75
-#: data/me.aresa.Glimpse.Shot.desktop:22
-msgid "Window"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/shot_capture_page.blp:70
@@ -3474,10 +3809,6 @@ msgstr ""
 msgid "Unmute"
 msgstr ""
 
-#: crates/glimpse-widgets/src/clipboard_list/mod.rs:265
-msgid "Copy"
-msgstr ""
-
 #: crates/glimpse-widgets/src/display_list/mod.rs:133
 msgid "The last enabled display can't be turned off"
 msgstr ""
@@ -3567,11 +3898,6 @@ msgstr ""
 msgid "Hibernate key"
 msgstr ""
 
-#: crates/glimpse-widgets/src/lib.rs:325
-#: crates/glimpse-widgets/src/printing_popover/mod.rs:121
-msgid "Pause"
-msgstr ""
-
 #: crates/glimpse-widgets/src/notification_card/imp.rs:155
 msgid "Unread"
 msgstr ""
@@ -3598,11 +3924,11 @@ msgstr ""
 msgid "Clear these notifications"
 msgstr ""
 
-#: crates/glimpse-widgets/src/osd_view/mod.rs:32
+#: crates/glimpse-widgets/src/osd_view/mod.rs:33
 msgid "{label}, {percent} percent"
 msgstr ""
 
-#: crates/glimpse-widgets/src/osd_view/mod.rs:35
+#: crates/glimpse-widgets/src/osd_view/mod.rs:36
 msgid "{percent} percent"
 msgstr ""
 
@@ -3617,10 +3943,6 @@ msgid "Delete {n} item for good?"
 msgid_plural "Delete {n} items for good?"
 msgstr[0] ""
 msgstr[1] ""
-
-#: crates/glimpse-widgets/src/printing_popover/mod.rs:123
-msgid "Retry"
-msgstr ""
 
 #: crates/glimpse-widgets/src/privacy_popover/mod.rs:92
 msgid "Stop sharing"

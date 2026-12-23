@@ -337,4 +337,5 @@ pub fn details(state: &NetworkState, id: &str) -> Option<Details> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/network/render.rs"]
+pub(crate) mod tests;

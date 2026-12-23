@@ -124,4 +124,5 @@ impl Calendar {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/calendar.rs"]
+pub(crate) mod tests;

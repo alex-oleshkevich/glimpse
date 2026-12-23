@@ -451,4 +451,5 @@ async fn perform_session_action(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/logind.rs"]
+pub(crate) mod tests;

@@ -796,4 +796,5 @@ async fn panel_reload(connection: &Connection, app_id: &str) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/commands/panel.rs"]
+pub(crate) mod tests;

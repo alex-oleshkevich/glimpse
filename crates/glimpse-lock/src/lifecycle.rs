@@ -457,4 +457,5 @@ impl Lifecycle {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/lifecycle/mod.rs"]
+pub(crate) mod tests;

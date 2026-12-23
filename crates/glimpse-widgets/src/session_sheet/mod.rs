@@ -103,4 +103,5 @@ impl SessionSheet {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/session_sheet.rs"]
+pub(crate) mod tests;

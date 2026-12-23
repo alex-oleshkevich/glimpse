@@ -253,4 +253,5 @@ fn initials(name: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/lock_stage.rs"]
+pub(crate) mod tests;

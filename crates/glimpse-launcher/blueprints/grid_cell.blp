@@ -1,0 +1,17 @@
+using Gtk 4.0;
+
+template $GridCell: Gtk.Widget {
+  layout-manager: BinLayout {};
+
+  styles [
+    "grid-cell",
+  ]
+
+  Gtk.Label glyph {
+    accessible-role: presentation;
+
+    styles [
+      "grid-cell__glyph",
+    ]
+  }
+}

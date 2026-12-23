@@ -86,6 +86,7 @@
     --container-light: var(--light-1);
     --container-dark: var(--dark-5);
     --row-height: 2.85rem;
+    --row-height-answer: 4.6rem;
     --row-padding: 0 0.8rem;
     --row-radius: 0.7rem;
     --row-gap: 10px;
@@ -578,6 +579,13 @@ listrow.row--destructive progressbar.meter-row__bar progress {
 
 .row__title {
     font-size: var(--gl-text-body);
+}
+
+.row__dot {
+    min-width: 0.45rem;
+    min-height: 0.45rem;
+    border-radius: 999px;
+    background-color: var(--gl-accent, #3584e4);
 }
 
 .row__subtitle {
@@ -2300,4 +2308,192 @@ listrow.slider-row > box {
     font-size: var(--gl-text-caption, 0.8rem);
     color: var(--gl-muted, alpha(currentColor, 0.65));
     padding-top: 0.25rem;
+}
+
+window.launcher-surface {
+    background-color: transparent;
+}
+
+.launcher-card {
+    min-width: 50.4rem;
+    min-height: 33rem;
+    margin: 2.5rem;
+    border-radius: var(--applet-popover-radius, 0.95rem);
+    background-color: var(--applet-popover-bg, #36363a);
+    color: var(--applet-popover-fg, currentColor);
+    font-family: var(--gl-font-family, sans-serif);
+    box-shadow: var(--gl-elevation-floating, 0 6px 20px alpha(black, 0.4));
+}
+
+.launcher-search {
+    padding: 0.6rem 0.8rem;
+    border-spacing: 0.5rem;
+    border-bottom: 1px solid var(--gl-border, alpha(currentColor, 0.15));
+}
+
+.launcher-search entry {
+    min-height: 2.6rem;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    background: none;
+    font-size: var(--gl-text-title, 1.2rem);
+}
+
+.launcher-search entry > text > placeholder {
+    color: var(--gl-muted, alpha(currentColor, 0.65));
+}
+
+.launcher-search entry > image {
+    color: var(--gl-dim, alpha(currentColor, 0.38));
+}
+
+.launcher-list {
+    padding: 0.4rem;
+}
+
+.launcher-card listrow.answer-row {
+    min-height: var(--row-height-answer, 4.6rem);
+}
+
+listrow.row--selected {
+    background-color: var(--row-active-bg, var(--gl-active, alpha(currentColor, 0.16)));
+}
+
+.launcher-card listrow.row--warning .row__title {
+    color: var(--row-tone-warning, var(--gl-warning-text, currentColor));
+}
+
+.launcher-card listrow.row--error .row__title {
+    color: var(--row-tone-error, var(--gl-danger-text, currentColor));
+}
+
+.answer-row > box {
+    border-spacing: 0;
+}
+
+.answer-row__value {
+    font-size: var(--gl-text-display, 2.4rem);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.answer-row__expression {
+    font-size: var(--gl-text-caption, 0.85rem);
+    color: var(--gl-muted, alpha(currentColor, 0.65));
+}
+
+.launcher-grid {
+    padding: 0.4rem;
+    background: none;
+}
+
+.launcher-grid > child {
+    border-radius: var(--row-radius, 0.7rem);
+}
+
+.launcher-grid > child:hover {
+    background-color: var(--row-hover-bg, var(--gl-hover, alpha(currentColor, 0.08)));
+}
+
+.launcher-grid > child:selected {
+    background-color: var(--row-active-bg, var(--gl-active, alpha(currentColor, 0.16)));
+    color: inherit;
+}
+
+.grid-cell {
+    min-width: 3rem;
+    min-height: 3rem;
+}
+
+.grid-cell__glyph {
+    font-size: var(--gl-text-title, 1.2rem);
+}
+
+.launcher-grid__name {
+    padding: 0.3rem 1rem;
+    color: var(--gl-muted, alpha(currentColor, 0.65));
+}
+
+.launcher-footer {
+    padding: 0.35rem 0.6rem 0.35rem 1rem;
+    border-spacing: 0.5rem;
+    border-top: 1px solid var(--gl-border, alpha(currentColor, 0.15));
+}
+
+.launcher-status {
+    font-size: var(--gl-text-caption, 0.85rem);
+    color: var(--gl-muted, alpha(currentColor, 0.65));
+}
+
+.launcher-footer menubutton > button {
+    min-height: 1.9rem;
+    padding: 0 0.6rem;
+    font-size: var(--gl-text-caption, 0.85rem);
+    font-weight: normal;
+}
+
+.launcher-footer menubutton > button > box {
+    border-spacing: 0.5rem;
+}
+
+.launcher-search > button {
+    min-width: 2rem;
+    min-height: 2rem;
+    padding: 0;
+    border-radius: var(--row-radius, 0.7rem);
+}
+
+.launcher-card listrow .row__icon {
+    -gtk-icon-size: 1.375rem;
+    color: var(--gl-surface-fg, currentColor);
+}
+
+.launcher-card listrow.row--app .row__icon {
+    -gtk-icon-size: 1.65rem;
+}
+
+.launcher-card .row__chevron {
+    color: var(--gl-dim, alpha(currentColor, 0.38));
+}
+
+.launcher-actions row:focus-visible {
+    outline-color: transparent;
+}
+
+.launcher-actions > contents {
+    padding: 0.3rem;
+    min-width: 14rem;
+    border-radius: var(--gl-radius, 0.95rem);
+    background-color: var(--gl-surface, #36363a);
+    color: var(--gl-surface-fg, currentColor);
+    box-shadow: var(--gl-elevation-floating, 0 6px 20px alpha(black, 0.4));
+}
+
+.launcher-actions list {
+    background: none;
+}
+
+.launcher-actions row {
+    min-height: var(--row-height, 2.85rem);
+    padding: 0 0.7rem;
+    border-radius: var(--row-radius, 0.7rem);
+}
+
+.launcher-actions row:selected {
+    background-color: var(--row-active-bg, var(--gl-active, alpha(currentColor, 0.16)));
+    color: inherit;
+}
+
+.launcher-actions row > box {
+    border-spacing: 1rem;
+}
+
+.launcher-actions__accel {
+    font-size: var(--gl-text-caption, 0.85rem);
+    color: var(--gl-dim, alpha(currentColor, 0.38));
+}
+
+.launcher-actions__destructive {
+    color: var(--row-tone-destructive, var(--gl-danger-text, currentColor));
 }

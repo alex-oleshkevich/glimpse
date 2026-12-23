@@ -82,4 +82,5 @@ pub fn trimmed(rendered: &str, cap: usize) -> Option<String> {
 }
 
 #[cfg(test)]
-pub(in crate::applets::mpris) mod tests;
+#[path = "../../../tests/unit/applets/mpris/render.rs"]
+pub(crate) mod tests;

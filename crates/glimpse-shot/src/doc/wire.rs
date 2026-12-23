@@ -508,4 +508,5 @@ fn stroke_from_u8(value: u8) -> Stroke {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/doc/wire.rs"]
+pub(crate) mod tests;

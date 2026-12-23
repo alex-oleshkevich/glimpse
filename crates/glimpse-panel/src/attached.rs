@@ -552,4 +552,5 @@ pub async fn export(
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/attached.rs"]
+pub(crate) mod tests;

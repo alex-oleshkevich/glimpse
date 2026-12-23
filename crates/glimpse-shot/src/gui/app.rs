@@ -1153,4 +1153,5 @@ fn interrupted(code: u8) {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/gui/app.rs"]
+pub(crate) mod tests;

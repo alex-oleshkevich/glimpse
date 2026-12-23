@@ -246,4 +246,5 @@ async fn release_at(registry: Arc<SharedRegistry>, id: u64, deadline: u64, now: 
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/inhibitors/control.rs"]
+pub(crate) mod tests;

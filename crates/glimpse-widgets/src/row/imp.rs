@@ -149,7 +149,22 @@ impl Row {
     fn sync_lead(&self) {
         let occupied = self.start.first_child().is_some();
         reveal(&*self.start, occupied);
-        reveal(&*self.icon, !occupied && self.icon.icon_name().is_some());
+        reveal(
+            &*self.icon,
+            !occupied && self.icon.storage_type() != gtk4::ImageType::Empty,
+        );
+    }
+
+    pub(crate) fn set_gicon(&self, icon: Option<&gtk4::gio::Icon>) {
+        if crate::icons_equal(self.icon.gicon().as_ref(), icon) {
+            return;
+        }
+        match icon {
+            Some(icon) => self.icon.set_from_gicon(icon),
+            None => self.icon.clear(),
+        }
+        self.sync_lead();
+        self.obj().notify_icon_name();
     }
 
     pub(crate) fn set_end(&self, widget: &impl IsA<gtk4::Widget>) {

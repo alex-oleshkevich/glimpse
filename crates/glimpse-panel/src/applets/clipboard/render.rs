@@ -132,4 +132,5 @@ pub fn matches(entry: &ClipboardEntry, query: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/clipboard/render.rs"]
+pub(crate) mod tests;

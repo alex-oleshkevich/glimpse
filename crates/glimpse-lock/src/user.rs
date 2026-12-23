@@ -53,4 +53,5 @@ fn portable(name: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/user.rs"]
+pub(crate) mod tests;

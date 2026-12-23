@@ -25,4 +25,5 @@ fn send_ready(path: &OsStr) -> io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/readiness.rs"]
+pub(crate) mod tests;

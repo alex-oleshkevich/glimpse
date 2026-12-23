@@ -46,4 +46,5 @@ pub struct ConfigArg {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/args.rs"]
+pub(crate) mod tests;

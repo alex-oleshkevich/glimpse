@@ -56,4 +56,5 @@ impl Backlight for CompositeBacklight {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/brightness/composite.rs"]
+pub(crate) mod tests;

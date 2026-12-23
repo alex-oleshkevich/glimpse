@@ -160,4 +160,5 @@ pub(super) fn iana_names(document: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/calendar/zones.rs"]
+pub(crate) mod tests;

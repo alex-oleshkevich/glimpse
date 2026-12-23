@@ -243,4 +243,5 @@ fn box_blur(rgb: &mut [f32], width: usize, height: usize, radius: usize, horizon
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/doc/redact.rs"]
+pub(crate) mod tests;

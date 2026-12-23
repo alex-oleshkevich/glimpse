@@ -46,4 +46,5 @@ pub fn sanitize_body(body: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/markup.rs"]
+pub(crate) mod tests;

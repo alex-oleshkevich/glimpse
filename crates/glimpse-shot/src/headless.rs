@@ -584,4 +584,5 @@ fn whole(px: f64) -> i64 {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/headless.rs"]
+pub(crate) mod tests;

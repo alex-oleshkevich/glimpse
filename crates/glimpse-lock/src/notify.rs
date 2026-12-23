@@ -112,4 +112,5 @@ pub fn spawn() -> mpsc::UnboundedSender<Notice> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/notify.rs"]
+pub(crate) mod tests;

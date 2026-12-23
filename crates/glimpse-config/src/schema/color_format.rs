@@ -118,4 +118,5 @@ fn percent(value: f32) -> u32 {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/schema/color_format.rs"]
+pub(crate) mod tests;

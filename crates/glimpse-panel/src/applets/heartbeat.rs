@@ -78,4 +78,5 @@ fn stepped(period_ms: u64, direction: Direction) -> Option<u64> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/applets/heartbeat.rs"]
+pub(crate) mod tests;

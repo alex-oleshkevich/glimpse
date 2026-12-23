@@ -467,4 +467,5 @@ impl Applet for Network {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/network/indicator.rs"]
+pub(crate) mod tests;

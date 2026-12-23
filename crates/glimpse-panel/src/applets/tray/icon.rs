@@ -219,4 +219,5 @@ fn fingerprint(pixmap: &TrayPixmap) -> u64 {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/applets/tray/icon.rs"]
+pub(crate) mod tests;

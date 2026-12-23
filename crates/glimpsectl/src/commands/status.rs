@@ -212,4 +212,5 @@ pub async fn status(connection: &Connection, json: bool) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/commands/status.rs"]
+pub(crate) mod tests;

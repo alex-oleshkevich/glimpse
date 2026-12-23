@@ -299,4 +299,5 @@ fn read(path: &Path) -> Result<String, String> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/probe.rs"]
+pub(crate) mod tests;

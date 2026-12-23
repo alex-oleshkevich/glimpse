@@ -382,4 +382,5 @@ pub(crate) fn panic_reason(panic: &(dyn Any + Send)) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../tests/unit/service.rs"]
+pub(crate) mod tests;

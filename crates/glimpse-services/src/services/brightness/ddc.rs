@@ -198,4 +198,5 @@ fn write_blocking(bus: u32, value: u32) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/brightness/ddc.rs"]
+pub(crate) mod tests;

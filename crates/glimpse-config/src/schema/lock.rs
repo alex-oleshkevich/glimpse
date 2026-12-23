@@ -98,4 +98,5 @@ impl Default for Clock {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/schema/lock.rs"]
+pub(crate) mod tests;

@@ -47,4 +47,5 @@ pub fn workspace_token(workspace: &WorkspaceInfo) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/applets/workspace.rs"]
+pub(crate) mod tests;

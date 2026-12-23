@@ -1,4 +1,5 @@
 mod catalog;
+mod launch;
 mod launcher;
 mod spawn;
 mod tree;
@@ -19,9 +20,10 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{CommandError, Ctx, Input, Service, ServiceEndpoint, Sub};
 
+pub use launch::{adopt_processes, launch_command};
 pub use launcher::{Launcher, SystemdLauncher, UnitState};
 
-pub use catalog::{Catalog, DesktopCatalog, Entry, expand};
+pub use catalog::{Catalog, DesktopCatalog, Entry, desktop_icon, expand};
 pub use tree::{
     ActionRowProps, AddonProps, Align, BarsProps, BoxProps, ButtonProps, CalendarMarker,
     CalendarProps, CheckButtonProps, ChoiceItem, ChoiceListProps, ClassName, ContainerProps,
@@ -1699,4 +1701,5 @@ impl Service for Exec {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/exec/mod.rs"]
+pub(crate) mod tests;

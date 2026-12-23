@@ -1651,4 +1651,5 @@ impl Sheet {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/gui/canvas.rs"]
+pub(crate) mod tests;

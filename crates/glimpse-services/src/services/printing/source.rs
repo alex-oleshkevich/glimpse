@@ -401,4 +401,5 @@ fn ipp_str_value(value: &IppValue) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../../tests/unit/services/printing/source.rs"]
+pub(crate) mod tests;

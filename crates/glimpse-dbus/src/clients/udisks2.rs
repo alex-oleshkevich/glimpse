@@ -268,4 +268,5 @@ pub fn decode_filesystem(properties: &Properties) -> FilesystemProperties {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/udisks2.rs"]
+pub(crate) mod tests;

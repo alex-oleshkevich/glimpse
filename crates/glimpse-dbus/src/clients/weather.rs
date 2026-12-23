@@ -1,5 +1,6 @@
 use super::Properties;
 use chrono::{DateTime, Utc};
+use gettextrs::gettext;
 use glimpse_utils::clean;
 use zbus::proxy::CacheProperties;
 use zbus::zvariant::{DeserializeDict, SerializeDict, Type, Value};
@@ -802,5 +803,32 @@ fn decode_severity(severity: u8) -> AlertSeverity {
     }
 }
 
+pub fn wording(condition: Condition) -> Option<String> {
+    Some(match condition {
+        Condition::ClearSky => gettext("Clear"),
+        Condition::MainlyClear => gettext("Mainly clear"),
+        Condition::PartlyCloudy => gettext("Partly cloudy"),
+        Condition::Overcast => gettext("Overcast"),
+        Condition::Fog => gettext("Fog"),
+        Condition::Drizzle => gettext("Drizzle"),
+        Condition::FreezingDrizzle => gettext("Freezing drizzle"),
+        Condition::LightRain => gettext("Light rain"),
+        Condition::Rain => gettext("Rain"),
+        Condition::HeavyRain => gettext("Heavy rain"),
+        Condition::FreezingRain => gettext("Freezing rain"),
+        Condition::LightSnow => gettext("Light snow"),
+        Condition::Snow => gettext("Snow"),
+        Condition::HeavySnow => gettext("Heavy snow"),
+        Condition::SnowGrains => gettext("Snow grains"),
+        Condition::Sleet => gettext("Sleet"),
+        Condition::RainShowers => gettext("Rain showers"),
+        Condition::SnowShowers => gettext("Snow showers"),
+        Condition::Thunderstorm => gettext("Thunderstorm"),
+        Condition::ThunderstormWithHail => gettext("Thunderstorm with hail"),
+        Condition::Unknown => return None,
+    })
+}
+
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/clients/weather.rs"]
+pub(crate) mod tests;

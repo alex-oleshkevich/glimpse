@@ -294,4 +294,5 @@ pub(crate) fn visible_count(total: usize, max: u32) -> usize {
 }
 
 #[cfg(test)]
-mod tests;
+#[path = "../../tests/unit/tray_strip.rs"]
+pub(crate) mod tests;
