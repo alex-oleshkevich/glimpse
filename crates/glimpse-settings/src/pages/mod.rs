@@ -85,6 +85,7 @@ impl Page {
                 | Self::Services
                 | Self::Keyboard
                 | Self::Mouse
+                | Self::Shortcuts
                 | Self::Apps
                 | Self::Datetime
                 | Self::About
@@ -312,7 +313,7 @@ pub fn load(
         Page::Services => launch_bound::<services::Services>(live, sender),
         Page::Keyboard => launch_bound::<keyboard::Keyboard>(live, sender),
         Page::Mouse => launch_bound::<mouse::Mouse>(live, sender),
-        Page::Shortcuts => launch_kept::<shortcuts::Shortcuts>((), sender),
+        Page::Shortcuts => launch_bound::<shortcuts::Shortcuts>(live, sender),
         Page::Windows => launch_kept::<windows::Windows>((), sender),
         Page::Apps => launch_bound::<apps::Apps>(live, sender),
         Page::Privacy => launch::<privacy::Privacy>((), sender),

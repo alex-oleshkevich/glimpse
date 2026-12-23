@@ -760,6 +760,7 @@ fn only_finished_pages_are_listed_and_searched() {
         Page::Services,
         Page::Keyboard,
         Page::Mouse,
+        Page::Shortcuts,
         Page::Apps,
         Page::Datetime,
         Page::About,
@@ -1179,4 +1180,36 @@ fn a_layout_label_is_saved_under_the_name_of_the_layout() {
         .harness
         .find(|label: &gtk::Label| label.label() == "ENGL");
     assert!(badge.is_some());
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_shortcut_is_added_replaced_removed_and_brought_back() {
+    let harness = Harness::new();
+    harness.send(Input::Open(Page::Shortcuts, None));
+    let compositor = harness.app.model().compositor.clone();
+    let keys = |title: &str| {
+        let shortcuts = compositor.shortcuts();
+        let held = shortcuts
+            .iter()
+            .find(|held| held.title.as_deref() == Some(title));
+        held.map(|held| held.keys.clone())
+    };
+    assert_eq!(keys("Terminal").as_deref(), Some("Super+Return"));
+    let lock: adw::ActionRow = harness.row("Lock the Screen");
+    assert_eq!(lock.subtitle().as_deref(), Some("Set in config.kdl"));
+
+    let terminal: adw::ActionRow = harness.row("Terminal");
+    terminal
+        .activate_action("row.remove", None)
+        .expect("the action");
+    wait(250);
+    assert_eq!(keys("Terminal"), None);
+    harness.send(Input::Reset);
+    assert!(!compositor.shortcuts().iter().any(|held| held.saved));
+    let screenshot: adw::ActionRow = harness.row("Take a Screenshot");
+    adw::prelude::ActionRowExt::activate(&screenshot);
+    wait(400);
+    let dialog = harness.dialog().expect("a dialog");
+    assert_eq!(dialog.title(), "Take a Screenshot");
 }

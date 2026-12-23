@@ -13,6 +13,8 @@ and show only with `--sample`, which saves nothing.
   until the provider answers, and one change is on its way at a time.
 - **A layout's label is saved under the English name from `evdev.lst`**, because niri reports names, not codes. The page
   shows the translation from `xkeyboard-config`.
+- **A captured shortcut is the key's first symbol without modifiers, Latin if any layout has one**, because niri compares
+  that one. Media keys get back the `XF86` prefix that GDK leaves out.
 - **`[geolocation]` is written and reset as one table**; part of it is an invalid file.
 - **Every number row stays inside the range the schema accepts.**
 - **A page is one blueprint and one relm4 component.** `ui!` loads the blueprint as a relm4 widget

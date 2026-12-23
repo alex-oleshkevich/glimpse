@@ -1,11 +1,12 @@
-use std::cell::{Cell, OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, Ref, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::gettext;
 use glimpse_compositors::client::{CompositorProvider, CompositorState, Handle};
 use glimpse_compositors::contract::{Capability, Error, setting};
-use glimpse_compositors::model::{Setting, SettingChanges, Settings};
+use glimpse_compositors::model::{Run, Setting, SettingChanges, Settings, Shortcut};
+use glimpse_compositors::shortcuts::same;
 use glimpse_dbus::PENDING;
 
 use crate::cli;
@@ -36,6 +37,7 @@ pub enum Reading {
 struct State {
     reading: Reading,
     settings: Settings,
+    shortcuts: Vec<Shortcut>,
     outputs_included: Option<bool>,
     sent: SettingChanges,
     queued: SettingChanges,
@@ -116,6 +118,7 @@ impl Compositor {
         let state = State {
             reading,
             settings: sample(),
+            shortcuts: sample_shortcuts(),
             outputs_included: Some(false),
             ..State::default()
         };
@@ -177,9 +180,14 @@ impl Compositor {
         if Link::from(handle.snapshot()).reading() != Reading::Ready {
             return;
         }
-        let answers =
-            relm4::spawn(async move { (handle.settings().await, handle.outputs_included().await) });
-        let Ok((settings, outputs)) = answers.await else {
+        let answers = relm4::spawn(async move {
+            (
+                handle.settings().await,
+                handle.shortcuts().await,
+                handle.outputs_included().await,
+            )
+        });
+        let Ok((settings, shortcuts, outputs)) = answers.await else {
             return;
         };
         let state = &mut *self.state.borrow_mut();
@@ -196,6 +204,7 @@ impl Compositor {
                 };
             }
         }
+        state.shortcuts = shortcuts.unwrap_or_default();
         state.outputs_included = outputs.ok();
     }
 
@@ -217,6 +226,10 @@ impl Compositor {
                 listener(self);
             }
         });
+    }
+
+    pub fn shortcuts(&self) -> Ref<'_, Vec<Shortcut>> {
+        Ref::map(self.state.borrow(), |state| &state.shortcuts)
     }
 
     pub fn outputs_included(&self) -> Option<bool> {
@@ -312,6 +325,42 @@ impl Compositor {
         self.show();
     }
 
+    pub fn save_shortcuts(
+        self: &Rc<Self>,
+        shortcuts: Vec<Shortcut>,
+        done: impl FnOnce(bool) + 'static,
+    ) {
+        {
+            let state = &mut *self.state.borrow_mut();
+            if !self.live {
+                state.shortcuts = sample_shortcuts();
+            }
+            let new = |held: &Shortcut| shortcuts.iter().any(|new| same(&new.keys, &held.keys));
+            state.shortcuts.retain(|held| !held.saved && !new(held));
+            state.shortcuts.extend(shortcuts.iter().cloned());
+        }
+        self.show();
+        let handle = self.handle.borrow().clone();
+        let Some(handle) = handle else {
+            return done(!self.live);
+        };
+        let this = Rc::clone(self);
+        relm4::spawn_local(async move {
+            let saved = relm4::spawn(async move { handle.set_shortcuts(&shortcuts).await });
+            let saved = saved.await.is_ok_and(|saved| {
+                saved
+                    .inspect_err(|error| tracing::warn!(%error, "the shortcuts were not saved"))
+                    .is_ok()
+            });
+            if !saved {
+                this.fail();
+            }
+            this.ask().await;
+            this.show();
+            done(saved);
+        });
+    }
+
     pub fn notice(&self) -> Option<(String, bool)> {
         let state = self.state.borrow();
         let text = match &state.reading {
@@ -380,6 +429,39 @@ impl Compositor {
         });
         ui
     }
+}
+
+fn sample_shortcuts() -> Vec<Shortcut> {
+    let shortcut = |keys: &str, title: Option<&str>, run, saved| Shortcut {
+        keys: keys.to_owned(),
+        title: title.map(str::to_owned),
+        run,
+        saved,
+    };
+    let action = |keys, action: &str| shortcut(keys, None, Run::Compositor(action.into()), false);
+    let program = |keys, words: &str, saved| {
+        let words = words.split(' ').map(str::to_owned).collect();
+        shortcut(keys, None, Run::Program(words), saved)
+    };
+    vec![
+        action("Super+BackSpace", "close-window"),
+        action("Super+O", "toggle-overview"),
+        action("Super+Left", "focus-column-left"),
+        action("Super+Right", "focus-column-right"),
+        action("Shift+Super+Left", "move-column-left"),
+        action("Shift+Super+Right", "move-column-right"),
+        action("Super+WheelScrollDown", "focus-workspace-down"),
+        program("Super+E", "nautilus", false),
+        program("Super+Escape", "loginctl lock-session", false),
+        program("Shift+Super+S", "glimpse-shot --region", true),
+        program("Super+F10", "glimpsectl panel toggle", true),
+        shortcut(
+            "Super+Return",
+            Some("Terminal"),
+            Run::Shell("ghostty".to_owned()),
+            true,
+        ),
+    ]
 }
 
 fn sample() -> Settings {

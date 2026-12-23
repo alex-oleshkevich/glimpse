@@ -1,25 +1,21 @@
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::LazyLock;
 
 use adw::prelude::*;
 use gettextrs::gettext;
+use glimpse_compositors::model::{Run, Shortcut};
+use glimpse_compositors::shortcuts::{blocks_typing, canonical, same};
+use gtk4::glib::translate::{FromGlib, IntoGlib};
 use gtk4::{gdk, glib};
 use relm4::prelude::*;
 
-use super::{Kept, Output, prompt, undo};
+use super::{Lists, Output, Restore, undo};
+use crate::bind::Bindings;
+use crate::compositor::Compositor;
 use crate::item::{Act, Event, Item, List};
 use crate::ui::ui;
-
-const NIRI: [(&str, &str); 8] = [
-    ("Close Window", "<Super>BackSpace"),
-    ("Open the Overview", "<Super>o"),
-    ("Focus Column Left", "<Super>Left"),
-    ("Focus Column Right", "<Super>Right"),
-    ("Move Column Left", "<Shift><Super>Left"),
-    ("Move Column Right", "<Shift><Super>Right"),
-    ("nautilus", "<Super>e"),
-    ("firefox", "<Super>b"),
-];
 
 ui!(View: adw::ToolbarView = "shortcuts" {
     search: gtk::SearchEntry,
@@ -27,7 +23,6 @@ ui!(View: adw::ToolbarView = "shortcuts" {
     custom: adw::PreferencesGroup,
     add: gtk::Button,
     niri_count: gtk::Label,
-    reset: adw::ButtonRow,
     niri: adw::PreferencesGroup,
 });
 
@@ -35,6 +30,7 @@ ui!(ShortcutDialog: adw::Dialog = "shortcut" {
     fields: adw::PreferencesGroup,
     name: adw::EntryRow,
     command: adw::EntryRow,
+    origin: adw::PreferencesGroup,
     capture: adw::ActionRow,
     keys: adw::ShortcutLabel,
     warning: adw::PreferencesGroup,
@@ -43,73 +39,136 @@ ui!(ShortcutDialog: adw::Dialog = "shortcut" {
     accept: gtk::Button,
 });
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct Shortcut {
-    name: String,
-    command: String,
-    keys: String,
-    builtin: bool,
+static KEY_NAMES: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
+    let symbols = (0x20..0x7f)
+        .chain(0xfe00..0x1_0000)
+        .chain(0x1008_fe00..0x1009_0000);
+    symbols
+        .filter_map(|symbol| xkb_name(unsafe { gdk::Key::from_glib(symbol) }))
+        .map(|name| (name.to_lowercase(), name))
+        .collect()
+});
+
+fn xkb_name(key: gdk::Key) -> Option<String> {
+    let name = key.name()?;
+    Some(match key.into_glib() >> 16 {
+        0x1008 => format!("XF86{name}"),
+        _ => name.into(),
+    })
 }
 
-fn defaults() -> Vec<Shortcut> {
-    let shortcut = |name: String, command: &str, keys: &str, builtin| Shortcut {
-        name,
-        command: command.into(),
-        keys: keys.into(),
-        builtin,
-    };
-    vec![
-        shortcut(gettext("Take a Screenshot"), "", "<Shift><Super>s", true),
-        shortcut(gettext("Show or Hide the Panel"), "", "<Super>F10", true),
-        shortcut(gettext("Lock the Screen"), "", "<Super>Escape", true),
-        shortcut(gettext("Pause Night Light"), "", "", true),
-        shortcut(gettext("Open Settings"), "", "", true),
-        shortcut("Terminal".into(), "ghostty", "<Super>Return", false),
+fn actions() -> [(String, &'static [&'static str]); 5] {
+    [
+        (gettext("Take a Screenshot"), &["glimpse-shot", "--region"]),
+        (
+            gettext("Show or Hide the Panel"),
+            &["glimpsectl", "panel", "toggle"],
+        ),
+        (gettext("Lock the Screen"), &["loginctl", "lock-session"]),
+        (
+            gettext("Pause Night Light"),
+            &["glimpsectl", "night-light", "pause"],
+        ),
+        (gettext("Open Settings"), &["glimpse-settings"]),
     ]
 }
 
-pub fn taken<'a>(shortcuts: &'a [Shortcut], at: Option<usize>, keys: &str) -> Option<&'a str> {
-    if keys.is_empty() {
-        return None;
+fn command(run: &Run) -> String {
+    match run {
+        Run::Program(words) => words.join(" "),
+        Run::Shell(command) => command.clone(),
+        Run::Compositor(action) => {
+            let action = action.replace('-', " ");
+            let mut letters = action.chars();
+            let first = letters.next().map(|letter| letter.to_ascii_uppercase());
+            first.into_iter().chain(letters).collect()
+        }
     }
-    shortcuts
-        .iter()
-        .enumerate()
-        .filter(|(index, _)| Some(*index) != at)
-        .find(|(_, shortcut)| shortcut.keys == keys)
-        .map(|(_, shortcut)| shortcut.name.as_str())
 }
 
-fn taken_by_niri(keys: &str) -> Option<&'static str> {
-    NIRI.iter()
-        .find(|(_, bound)| *bound == keys)
-        .map(|(name, _)| *name)
+fn runs(shortcut: &Shortcut, action: &[&str]) -> bool {
+    !matches!(shortcut.run, Run::Compositor(_)) && command(&shortcut.run) == action.join(" ")
+}
+
+fn title(shortcut: &Shortcut) -> String {
+    let action = actions().into_iter().find(|(_, it)| runs(shortcut, it));
+    let known = action.map(|(name, _)| name);
+    let named = shortcut.title.clone().or(known);
+    named.unwrap_or_else(|| command(&shortcut.run))
+}
+
+fn accelerator(keys: &str) -> Option<String> {
+    let (held, key) = keys.rsplit_once('+').unwrap_or(("", keys));
+    let mut accelerator = String::new();
+    for modifier in held.split('+').filter(|modifier| !modifier.is_empty()) {
+        accelerator += match modifier {
+            "Ctrl" => "<Control>",
+            "Alt" => "<Alt>",
+            "Shift" => "<Shift>",
+            "Super" => "<Super>",
+            _ => return None,
+        };
+    }
+    Some(accelerator + KEY_NAMES.get(&key.to_lowercase())?)
+}
+
+fn plain(symbols: &[(gdk::KeymapKey, gdk::Key)], layout: i32) -> Option<gdk::Key> {
+    let plain = || symbols.iter().filter(|(at, _)| at.level() == 0);
+    let here = plain().find(|(at, _)| at.group() == layout);
+    let (_, here) = here.or_else(|| plain().next())?;
+    let latin = |key: &gdk::Key| key.to_unicode().map(|letter| letter.is_ascii());
+    if latin(here).unwrap_or(true) {
+        return Some(*here);
+    }
+    let elsewhere = plain().find(|(_, key)| latin(key) == Some(true));
+    Some(elsewhere.map_or(*here, |(_, key)| *key))
+}
+
+fn pressed(key: gdk::Key, state: gdk::ModifierType) -> Option<String> {
+    let modifiers = [
+        (gdk::ModifierType::CONTROL_MASK, "Ctrl"),
+        (gdk::ModifierType::ALT_MASK, "Alt"),
+        (gdk::ModifierType::SHIFT_MASK, "Shift"),
+        (gdk::ModifierType::SUPER_MASK, "Super"),
+    ];
+    let held = modifiers.iter().filter(|(mask, _)| state.contains(*mask));
+    let mut name = xkb_name(key)?;
+    if name.len() == 1 {
+        name.make_ascii_uppercase();
+    }
+    let parts: Vec<&str> = held.map(|(_, name)| *name).chain([&*name]).collect();
+    canonical(&parts.join("+"))
 }
 
 pub struct Shortcuts {
     view: View,
-    shortcuts: Vec<Shortcut>,
+    bindings: Rc<Bindings>,
     search: String,
     builtin: List,
     custom: List,
     niri: List,
+    editing: Option<Rc<ShortcutDialog>>,
 }
 
 #[derive(Debug, Clone)]
 pub enum Input {
+    Changed,
     Builtin(Event),
     Custom(Event),
     Niri,
     Search(String),
     Add,
-    Save(Option<usize>, Shortcut),
-    Reset,
     Restore(Vec<Shortcut>),
+}
+
+enum Edited {
+    Builtin(usize),
+    Custom(Option<Shortcut>),
 }
 
 #[relm4::component(pub)]
 impl SimpleComponent for Shortcuts {
-    type Init = ();
+    type Init = Rc<Bindings>;
     type Input = Input;
     type Output = Output;
 
@@ -127,218 +186,326 @@ impl SimpleComponent for Shortcuts {
             add {
                 connect_clicked => Input::Add,
             },
-            #[template_child]
-            niri_count {
-                set_label: &NIRI.len().to_string(),
-            },
-            #[template_child]
-            reset {
-                connect_activated => Input::Reset,
-            },
         }
     }
 
-    fn init(_: (), root: Self::Root, sender: ComponentSender<Self>) -> ComponentParts<Self> {
-        let mut model = Shortcuts {
+    fn init(
+        bindings: Rc<Bindings>,
+        root: Self::Root,
+        sender: ComponentSender<Self>,
+    ) -> ComponentParts<Self> {
+        let model = Shortcuts {
             view: root.clone(),
-            shortcuts: defaults(),
+            bindings,
             search: String::new(),
             builtin: List::new(&root.builtin, sender.input_sender(), Input::Builtin),
             custom: List::new(&root.custom, sender.input_sender(), Input::Custom),
             niri: List::new(&root.niri, sender.input_sender(), |_| Input::Niri),
+            editing: None,
         };
         let widgets = view_output!();
-        let niri = NIRI
-            .iter()
-            .map(|(name, keys)| Item {
-                keys: Some((*keys).into()),
-                ..Item::new(*name)
-            })
-            .collect();
-        model.niri.show(niri);
-        model.render();
+        let input = sender.input_sender().clone();
+        model.bindings.follow_compositor(move |_| {
+            let _ = input.send(Input::Changed);
+        });
+        let compositor = Rc::clone(model.bindings.compositor());
+        let (held, back) = (Rc::clone(&compositor), Rc::clone(&compositor));
+        model.bindings.keep(Lists {
+            title: gettext("Shortcuts"),
+            changed: Box::new(move || !saved(&compositor).is_empty()),
+            reset: Rc::new(move || back.save_shortcuts(Vec::new(), |_| {})),
+            current: Box::new(move || {
+                let (compositor, before) = (Rc::clone(&held), saved(&held));
+                Rc::new(move || compositor.save_shortcuts(before.clone(), |_| {})) as Restore
+            }),
+        });
         ComponentParts { model, widgets }
     }
 
     fn update(&mut self, message: Input, sender: ComponentSender<Self>) {
         match message {
-            Input::Builtin(event) => self.act(true, event, &sender),
-            Input::Custom(event) => self.act(false, event, &sender),
-            Input::Niri => {}
+            Input::Changed | Input::Niri => {}
+            Input::Builtin(Event::Activate(at)) => {
+                let action = self.actions().nth(at).map(|(at, _)| at);
+                if let Some(at) = action {
+                    self.edit(Edited::Builtin(at));
+                }
+            }
+            Input::Builtin(_) => {}
+            Input::Custom(event) => self.act(event, &sender),
             Input::Search(text) => self.search = text,
-            Input::Add => self.edit(None, &sender),
-            Input::Save(at, shortcut) => {
-                for (index, held) in self.shortcuts.iter_mut().enumerate() {
-                    if Some(index) != at && !shortcut.keys.is_empty() && held.keys == shortcut.keys
-                    {
-                        held.keys.clear();
-                    }
-                }
-                match at.and_then(|at| self.shortcuts.get_mut(at)) {
-                    Some(held) => *held = shortcut,
-                    None => self.shortcuts.push(shortcut),
-                }
+            Input::Add => self.edit(Edited::Custom(None)),
+            Input::Restore(shortcuts) => {
+                let compositor = self.bindings.compositor();
+                compositor.save_shortcuts(shortcuts, |_| {});
             }
-            Input::Reset => {
-                let before = std::mem::replace(&mut self.shortcuts, defaults());
-                let message = Input::Restore(before);
-                let title = gettext("Shortcuts reset");
-                let _ = sender.output(undo(title, sender.input_sender(), message));
-            }
-            Input::Restore(shortcuts) => self.shortcuts = shortcuts,
         }
         self.render();
     }
 }
 
-impl Kept for Shortcuts {
-    type State = Vec<Shortcut>;
+fn saved(compositor: &Compositor) -> Vec<Shortcut> {
+    let shortcuts = compositor.shortcuts();
+    let saved = shortcuts.iter().filter(|shortcut| shortcut.saved);
+    saved.cloned().collect()
+}
 
-    fn title() -> String {
-        gettext("Shortcuts")
-    }
+fn bound(compositor: &Compositor, action: &[&str]) -> Option<Shortcut> {
+    let shortcuts = compositor.shortcuts();
+    let bound = shortcuts.iter().filter(|shortcut| runs(shortcut, action));
+    bound.max_by_key(|shortcut| shortcut.saved).cloned()
+}
 
-    fn state(&self) -> Self::State {
-        self.shortcuts.clone()
-    }
-
-    fn restore(state: Self::State) -> Input {
-        Input::Restore(state)
+fn keyed(keys: &str, item: Item) -> Item {
+    let accelerator = accelerator(keys);
+    Item {
+        value: match accelerator.is_none() {
+            true => keys.to_owned(),
+            false => String::new(),
+        },
+        keys: accelerator,
+        ..item
     }
 }
 
 impl Shortcuts {
-    fn shown(&self, builtin: bool) -> impl Iterator<Item = (usize, &Shortcut)> {
-        self.shortcuts
-            .iter()
-            .enumerate()
-            .filter(move |(_, shortcut)| shortcut.builtin == builtin)
-            .filter(|(_, shortcut)| {
-                format!("{} {}", shortcut.name, shortcut.command)
-                    .to_lowercase()
-                    .contains(self.search.trim())
-            })
+    fn found(&self, text: &str) -> bool {
+        text.to_lowercase().contains(self.search.trim())
     }
 
-    fn act(&mut self, builtin: bool, event: Event, sender: &ComponentSender<Self>) {
+    fn actions(&self) -> impl Iterator<Item = (usize, (String, &'static [&'static str]))> {
+        let all = actions().into_iter().enumerate();
+        all.filter(|(_, (name, _))| self.found(name))
+    }
+
+    fn custom(&self) -> Vec<Shortcut> {
+        let mut custom = saved(self.bindings.compositor());
+        custom.retain(|shortcut| {
+            !actions().iter().any(|(_, action)| runs(shortcut, action))
+                && self.found(&format!("{} {}", title(shortcut), command(&shortcut.run)))
+        });
+        custom
+    }
+
+    fn act(&mut self, event: Event, sender: &ComponentSender<Self>) {
         let (row, act) = match event {
             Event::Activate(at) => (at, Act::Edit),
             Event::Act(at, act) => (at, act),
             _ => return,
         };
-        let Some(at) = self.shown(builtin).nth(row).map(|(at, _)| at) else {
+        let Some(shortcut) = self.custom().into_iter().nth(row) else {
             return;
         };
-        if act == Act::Remove {
-            let before = self.shortcuts.clone();
-            self.shortcuts.remove(at);
-            let title = gettext("Shortcut removed");
-            let message = Input::Restore(before);
-            let _ = sender.output(undo(title, sender.input_sender(), message));
-        } else {
-            self.edit(Some(at), sender);
+        if act != Act::Remove {
+            self.edit(Edited::Custom(Some(shortcut)));
+            return;
         }
+        let compositor = self.bindings.compositor();
+        let before = saved(compositor);
+        let mut rest = before.clone();
+        rest.retain(|held| *held != shortcut);
+        compositor.save_shortcuts(rest, |_| {});
+        let title = gettext("Shortcut removed");
+        let message = Input::Restore(before);
+        let _ = sender.output(undo(title, sender.input_sender(), message));
     }
 
-    fn edit(&self, at: Option<usize>, sender: &ComponentSender<Self>) {
-        let ui = <ShortcutDialog as relm4::WidgetTemplate>::init(());
-        let held = at.and_then(|at| self.shortcuts.get(at)).cloned();
-        let builtin = held.as_ref().is_some_and(|held| held.builtin);
-        match &held {
-            Some(held) => {
-                ui.set_title(&held.name);
-                ui.name.set_text(&held.name);
-                ui.command.set_text(&held.command);
-                ui.keys.set_accelerator(&held.keys);
-            }
-            None => ui.set_title(&gettext("Add Shortcut")),
-        }
+    fn edit(&mut self, edited: Edited) {
+        let compositor = Rc::clone(self.bindings.compositor());
+        let ui = Rc::new(<ShortcutDialog as relm4::WidgetTemplate>::init(()));
         ui.conflict.set_use_markup(false);
-        ui.fields.set_visible(!builtin);
+        let action = match &edited {
+            Edited::Builtin(at) => actions().into_iter().nth(*at),
+            Edited::Custom(_) => None,
+        };
+        let held = match (&action, edited) {
+            (Some((_, action)), _) => bound(&compositor, action),
+            (None, Edited::Custom(held)) => held,
+            _ => None,
+        };
+        match (&action, &held) {
+            (Some((name, _)), _) => {
+                ui.set_title(name);
+                ui.fields.set_visible(false);
+                if held.as_ref().is_some_and(|held| !held.saved) {
+                    let origin =
+                        gettext("Set in config.kdl. A shortcut chosen here is added to it");
+                    ui.origin.set_description(Some(&origin));
+                }
+            }
+            (None, Some(held)) => {
+                ui.set_title(&title(held));
+                ui.name.set_text(&title(held));
+                ui.command.set_text(&command(&held.run));
+            }
+            (None, None) => ui.set_title(&gettext("Add Shortcut")),
+        }
 
-        let keys = Rc::new(RefCell::new(held.map(|held| held.keys).unwrap_or_default()));
+        let builtin = action.is_some();
+        let replaces = held.clone().filter(|held| held.saved);
+        let keys = Rc::new(RefCell::new(held.map_or(String::new(), |held| held.keys)));
         let review = {
-            let (keys, all) = (Rc::clone(&keys), self.shortcuts.clone());
-            let (warning, conflict) = (ui.warning.downgrade(), ui.conflict.downgrade());
-            let (label, accept) = (ui.keys.downgrade(), ui.accept.downgrade());
-            let (name, command) = (ui.name.downgrade(), ui.command.downgrade());
-            Rc::new(move || {
+            let (keys, replaces) = (Rc::clone(&keys), replaces.clone());
+            let (compositor, ui) = (Rc::clone(&compositor), Rc::downgrade(&ui));
+            let action = action.clone();
+            move || {
+                let Some(ui) = ui.upgrade() else { return };
                 let keys = keys.borrow();
-                let ours = taken(&all, at, &keys);
-                let theirs = taken_by_niri(&keys);
-                if let (Some(warning), Some(conflict)) = (warning.upgrade(), conflict.upgrade()) {
-                    warning.set_visible(ours.or(theirs).is_some());
-                    conflict.set_title(
-                        &gettext("Already used by “{name}”")
-                            .replace("{name}", ours.or(theirs).unwrap_or_default()),
-                    );
-                    conflict.set_subtitle(&match ours.is_some() {
+                let shortcuts = compositor.shortcuts();
+                let taken = shortcuts.iter().find(|held| {
+                    let itself = Some(*held) == replaces.as_ref()
+                        || action
+                            .as_ref()
+                            .is_some_and(|(_, action)| runs(held, action));
+                    !itself && same(&held.keys, &keys)
+                });
+                ui.warning.set_visible(taken.is_some());
+                if let Some(taken) = taken {
+                    let title = title(taken);
+                    let name = gettext("Already used by “{name}”").replace("{name}", &title);
+                    ui.conflict.set_title(&name);
+                    ui.conflict.set_subtitle(&match taken.saved {
                         true => gettext("Saving takes the shortcut away from it"),
                         false => gettext("It is set in config.kdl. Saving replaces it"),
                     });
                 }
-                if let Some(label) = label.upgrade() {
-                    label.set_accelerator(&keys);
+                let accelerator = accelerator(&keys);
+                ui.keys
+                    .set_accelerator(accelerator.as_deref().unwrap_or_default());
+                ui.keys.set_disabled_text(&match keys.is_empty() {
+                    true => gettext("Not Set"),
+                    false => keys.clone(),
+                });
+                let filled = [ui.name.text(), ui.command.text()];
+                let filled = filled.iter().all(|text| !text.trim().is_empty());
+                ui.accept
+                    .set_sensitive(builtin || (filled && !keys.is_empty()));
+                ui.accept.set_label(&match taken.is_some() {
+                    true => gettext("Replace"),
+                    false => gettext("Save"),
+                });
+                if let Some(child) = ui.child() {
+                    let vertical = gtk::Orientation::Vertical;
+                    let (_, height, ..) = child.measure(vertical, ui.content_width());
+                    ui.set_content_height(height);
                 }
-                if let (Some(accept), Some(name), Some(command)) =
-                    (accept.upgrade(), name.upgrade(), command.upgrade())
-                {
-                    let filled =
-                        !name.text().trim().is_empty() && !command.text().trim().is_empty();
-                    accept.set_sensitive(builtin || filled);
-                    accept.set_label(&match ours.or(theirs).is_some() {
-                        true => gettext("Replace"),
-                        false => gettext("Save"),
-                    });
-                }
-            })
+            }
         };
         review();
+        let review: Rc<dyn Fn()> = Rc::new(review);
         for entry in [&ui.name, &ui.command] {
             let review = Rc::clone(&review);
             entry.connect_changed(move |_| review());
         }
         capture(&ui, &keys, &review);
 
-        let (name, command) = (ui.name.clone(), ui.command.clone());
-        let input = sender.input_sender().clone();
-        prompt(&ui, &*self.view, &ui.cancel, &ui.accept, move || {
-            let shortcut = Shortcut {
-                name: name.text().into(),
-                command: command.text().into(),
-                keys: keys.borrow().clone(),
-                builtin,
-            };
-            let _ = input.send(Input::Save(at, shortcut));
+        let dialog = Rc::downgrade(&ui);
+        ui.cancel.connect_clicked(move |_| {
+            if let Some(dialog) = dialog.upgrade() {
+                dialog.close();
+            }
         });
+        let weak = Rc::downgrade(&ui);
+        ui.accept.connect_clicked(move |accept| {
+            let Some(dialog) = weak.upgrade() else { return };
+            let keys = keys.borrow().clone();
+            let mut shortcuts = saved(&compositor);
+            shortcuts.retain(|held| Some(held) != replaces.as_ref() && !same(&held.keys, &keys));
+            let text = dialog.command.text();
+            let (title, run) = match (&action, &replaces) {
+                (Some((name, action)), _) => (
+                    name.clone(),
+                    Run::Program(action.iter().map(|word| (*word).to_owned()).collect()),
+                ),
+                (None, Some(held)) if command(&held.run) == text.as_str() => {
+                    (dialog.name.text().into(), held.run.clone())
+                }
+                _ => (
+                    dialog.name.text().into(),
+                    Run::Shell(text.trim().to_owned()),
+                ),
+            };
+            if !keys.is_empty() {
+                shortcuts.push(Shortcut {
+                    keys,
+                    title: Some(title),
+                    run,
+                    saved: true,
+                });
+            }
+            accept.set_child(Some(&adw::Spinner::new()));
+            accept.set_sensitive(false);
+            let review = Rc::clone(&review);
+            compositor.save_shortcuts(shortcuts, move |saved| {
+                review();
+                if saved {
+                    dialog.close();
+                }
+            });
+        });
+        ui.set_default_widget(Some(&ui.accept));
+        ui.present(Some(&*self.view));
+        self.editing = Some(ui);
     }
 
     fn render(&mut self) {
-        for builtin in [true, false] {
-            let mut items: Vec<Item> = self
-                .shown(builtin)
-                .map(|(_, shortcut)| Item {
-                    subtitle: shortcut.command.clone(),
-                    keys: Some(shortcut.keys.clone()),
-                    activatable: true,
-                    menu: match builtin {
-                        true => Vec::new(),
-                        false => vec![
-                            (Act::Edit, gettext("Edit…")),
-                            (Act::Remove, gettext("Remove")),
-                        ],
+        let compositor = Rc::clone(self.bindings.compositor());
+        self.view.builtin.set_sensitive(compositor.ready());
+        self.view.custom.set_sensitive(compositor.ready());
+
+        let mut items: Vec<Item> = self
+            .actions()
+            .map(|(_, (name, action))| {
+                let bound = bound(&compositor, action);
+                let item = Item {
+                    subtitle: match bound.as_ref().is_some_and(|bound| !bound.saved) {
+                        true => gettext("Set in config.kdl"),
+                        false => String::new(),
                     },
-                    ..Item::new(&shortcut.name)
-                })
-                .collect();
+                    activatable: true,
+                    ..Item::new(name)
+                };
+                match bound {
+                    Some(bound) => keyed(&bound.keys, item),
+                    None => Item {
+                        keys: Some(String::new()),
+                        ..item
+                    },
+                }
+            })
+            .collect();
+        let mut custom: Vec<Item> = self
+            .custom()
+            .iter()
+            .map(|shortcut| {
+                let item = Item {
+                    subtitle: command(&shortcut.run),
+                    activatable: true,
+                    menu: vec![
+                        (Act::Edit, gettext("Edit…")),
+                        (Act::Remove, gettext("Remove")),
+                    ],
+                    ..Item::new(title(shortcut))
+                };
+                keyed(&shortcut.keys, item)
+            })
+            .collect();
+        for items in [&mut items, &mut custom] {
             if items.is_empty() {
                 items.push(Item::empty(gettext("No shortcuts")));
             }
-            match builtin {
-                true => self.builtin.show(items),
-                false => self.custom.show(items),
-            }
         }
+        self.builtin.show(items);
+        self.custom.show(custom);
+
+        let shortcuts = compositor.shortcuts();
+        let niri: Vec<_> = shortcuts
+            .iter()
+            .filter(|shortcut| !shortcut.saved)
+            .map(|shortcut| keyed(&shortcut.keys, Item::new(title(shortcut))))
+            .collect();
+        self.view.niri_count.set_label(&niri.len().to_string());
+        self.niri.show(niri);
     }
 }
 
@@ -346,49 +513,68 @@ fn toplevel(widget: &impl IsA<gtk::Widget>) -> Option<gdk::Toplevel> {
     widget.native()?.surface()?.downcast().ok()
 }
 
-fn capture(ui: &ShortcutDialog, keys: &Rc<RefCell<String>>, review: &Rc<impl Fn() + 'static>) {
+fn capture(ui: &ShortcutDialog, keys: &Rc<RefCell<String>>, review: &Rc<dyn Fn()>) {
     let listening = Rc::new(Cell::new(false));
     let hint = ui.capture.subtitle().unwrap_or_default();
+    let end = {
+        let (listening, row) = (Rc::clone(&listening), ui.capture.clone());
+        move || {
+            row.set_subtitle(&hint);
+            if listening.replace(false)
+                && let Some(toplevel) = toplevel(&row)
+            {
+                toplevel.restore_system_shortcuts();
+            }
+        }
+    };
     ui.capture.connect_activated({
         let listening = Rc::clone(&listening);
         move |row| {
-            listening.set(true);
             row.set_subtitle(&gettext("Press the keys. Esc cancels, Backspace clears"));
-            if let Some(toplevel) = toplevel(row) {
+            if !listening.replace(true)
+                && let Some(toplevel) = toplevel(row)
+            {
                 toplevel.inhibit_system_shortcuts(None::<&gdk::Event>);
             }
         }
     });
+    let closed = end.clone();
+    ui.connect_closed(move |_| closed());
 
     let controller = gtk::EventControllerKey::new();
     controller.set_propagation_phase(gtk::PropagationPhase::Capture);
     controller.connect_key_pressed({
         let (keys, review) = (Rc::clone(keys), Rc::clone(review));
         let row = ui.capture.downgrade();
-        move |controller, key, _, state| {
+        move |controller, key, code, state| {
             if !listening.get() {
                 return glib::Propagation::Proceed;
             }
-            let modifier = controller
-                .current_event()
-                .and_then(|event| event.downcast::<gdk::KeyEvent>().ok())
-                .is_some_and(|event| event.is_modifier());
-            if modifier {
+            let event = controller.current_event();
+            let event = event.and_then(|event| event.downcast::<gdk::KeyEvent>().ok());
+            if event.as_ref().is_some_and(gdk::KeyEvent::is_modifier) {
                 return glib::Propagation::Stop;
             }
             let state = state & gtk::accelerator_get_default_mod_mask();
             match key {
                 gdk::Key::Escape if state.is_empty() => {}
                 gdk::Key::BackSpace if state.is_empty() => keys.borrow_mut().clear(),
-                _ => *keys.borrow_mut() = gtk::accelerator_name(key.to_lower(), state).into(),
-            }
-            listening.set(false);
-            if let Some(row) = row.upgrade() {
-                row.set_subtitle(&hint);
-                if let Some(toplevel) = toplevel(&row) {
-                    toplevel.restore_system_shortcuts();
+                _ => {
+                    let display = controller.widget().map(|widget| widget.display());
+                    let symbols = display.and_then(|display| display.map_keycode(code));
+                    let layout = event.map_or(0, |event| event.layout());
+                    let key = plain(&symbols.unwrap_or_default(), layout as i32).unwrap_or(key);
+                    let new = pressed(key, state).filter(|keys| !blocks_typing(keys));
+                    let Some(new) = new else {
+                        if let Some(row) = row.upgrade() {
+                            row.set_subtitle(&gettext("Add Super, Ctrl or Alt"));
+                        }
+                        return glib::Propagation::Stop;
+                    };
+                    *keys.borrow_mut() = new;
                 }
             }
+            end();
             review();
             glib::Propagation::Stop
         }
@@ -398,4 +584,4 @@ fn capture(ui: &ShortcutDialog, keys: &Rc<RefCell<String>>, review: &Rc<impl Fn(
 
 #[cfg(test)]
 #[path = "../../tests/unit/pages/shortcuts.rs"]
-pub(crate) mod tests;
+mod tests;
