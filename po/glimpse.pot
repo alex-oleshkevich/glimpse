@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-23 17:51+0100\n"
+"POT-Creation-Date: 2026-12-23 17:52+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -592,7 +592,8 @@ msgid "Description"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/agenda.rs:220
-#: crates/glimpse-settings/src/pages/power.rs:256
+#: crates/glimpse-settings/src/pages/power.rs:98
+#: crates/glimpse-settings/src/pages/power.rs:211
 msgid "{minutes} min"
 msgstr ""
 
@@ -603,6 +604,7 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/agenda.rs:227
 #: crates/glimpse-panel/src/applets/weather/render.rs:257
+#: crates/glimpse-settings/src/pages/power.rs:212
 msgid "{hours} h {minutes} min"
 msgstr ""
 
@@ -830,7 +832,7 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/power/render.rs:111
 #: crates/glimpse-settings/blueprints/bluetooth.blp:144
 #: crates/glimpse-settings/blueprints/power.blp:10
-#: crates/glimpse-settings/blueprints/power.blp:13
+#: crates/glimpse-settings/blueprints/power.blp:14
 #: crates/glimpse-widgets/blueprints/power_popover.blp:41
 msgid "Battery"
 msgstr ""
@@ -1770,7 +1772,7 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/power/render.rs:160
 #: crates/glimpse-panel/src/applets/printing/render.rs:329
 #: crates/glimpse-panel/src/applets/printing/render/tests.rs:358
-#: crates/glimpse-settings/blueprints/power.blp:190
+#: crates/glimpse-settings/blueprints/power.blp:162
 #: crates/glimpse-widgets/src/display_list/mod.rs:167
 msgid "Model"
 msgstr ""
@@ -1835,23 +1837,28 @@ msgid "{hours} h {minutes} m"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/power/render.rs:383
+#: crates/glimpse-settings/src/pages/power.rs:227
 msgid "Charging"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/power/render.rs:384
+#: crates/glimpse-settings/src/pages/power.rs:232
 msgid "Discharging"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/power/render.rs:385
+#: crates/glimpse-settings/src/pages/power.rs:234
 #: crates/glimpse-widgets/src/places_popover/mod.rs:163
 msgid "Empty"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/power/render.rs:386
+#: crates/glimpse-settings/src/pages/power.rs:235
 msgid "Fully charged"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/power/render.rs:387
+#: crates/glimpse-settings/src/pages/power.rs:236
 msgid "Not charging"
 msgstr ""
 
@@ -1860,12 +1867,12 @@ msgid "Power saver"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/power/render.rs:403
-#: crates/glimpse-settings/blueprints/power.blp:74
+#: crates/glimpse-settings/blueprints/power.blp:70
 msgid "Balanced"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/power/render.rs:404
-#: crates/glimpse-settings/blueprints/power.blp:63
+#: crates/glimpse-settings/blueprints/power.blp:59
 msgid "Performance"
 msgstr ""
 
@@ -2012,6 +2019,7 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/printing/render.rs:213
 #: crates/glimpse-settings/blueprints/displays.blp:233
+#: crates/glimpse-settings/src/pages/power.rs:90
 msgid "Custom"
 msgstr ""
 
@@ -2903,6 +2911,8 @@ msgstr ""
 #: crates/glimpse-settings/blueprints/wifi.blp:244
 #: crates/glimpse-settings/src/pages/displays.rs:580
 #: crates/glimpse-settings/src/pages/network.rs:248
+#: crates/glimpse-settings/src/pages/power.rs:96
+#: crates/glimpse-settings/src/pages/power.rs:644
 #: crates/glimpse-settings/src/pages/services.rs:475
 #: crates/glimpse-settings/src/pages/wallpaper.rs:425
 #: crates/glimpse-widgets/src/display_list/mod.rs:157
@@ -3255,7 +3265,7 @@ msgid "Keep Changes"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/idle_step.blp:5
-#: crates/glimpse-settings/blueprints/power.blp:245
+#: crates/glimpse-settings/blueprints/power.blp:199
 msgid "Add Step"
 msgstr ""
 
@@ -3265,36 +3275,35 @@ msgid "Add"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/idle_step.blp:36
-#: crates/glimpse-settings/src/pages/power.rs:48
-msgid "Dim the Screen"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/idle_step.blp:37
-#: crates/glimpse-settings/src/pages/power.rs:49
+#: crates/glimpse-settings/src/pages/power.rs:87
 msgid "Turn Off the Screen"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/idle_step.blp:38
-#: crates/glimpse-settings/src/pages/power.rs:50
+#: crates/glimpse-settings/blueprints/idle_step.blp:37
+#: crates/glimpse-settings/src/pages/power.rs:88
 #: crates/glimpse-widgets/blueprints/session_popover.blp:12
 msgid "Lock"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/idle_step.blp:39
-#: crates/glimpse-settings/src/pages/power.rs:51
+#: crates/glimpse-settings/blueprints/idle_step.blp:38
+#: crates/glimpse-settings/src/pages/power.rs:89
 #: crates/glimpse-widgets/blueprints/session_popover.blp:17
 #: crates/glimpse-widgets/blueprints/session_sheet.blp:111
 #: crates/glimpse-widgets/src/inhibitor_list/mod.rs:145
 msgid "Suspend"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/idle_step.blp:40
-#: crates/glimpse-settings/src/pages/power.rs:52
+#: crates/glimpse-settings/blueprints/idle_step.blp:39
 msgid "Run a Command"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/idle_step.blp:48
+#: crates/glimpse-settings/blueprints/idle_step.blp:47
 msgid "After (Minutes)"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/idle_step.blp:48
+#: crates/glimpse-settings/src/pages/power.rs:717
+msgid "0 turns the step off"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/idle_step.blp:68
@@ -3439,7 +3448,7 @@ msgstr ""
 #: crates/glimpse-settings/blueprints/shortcut.blp:21
 #: crates/glimpse-settings/blueprints/workspace.blp:21
 #: crates/glimpse-settings/src/pages/network.rs:259
-#: crates/glimpse-settings/src/pages/power.rs:217
+#: crates/glimpse-settings/src/pages/power.rs:663
 #: crates/glimpse-settings/src/pages/shortcuts.rs:291
 #: crates/glimpse-shot/src/gui/result.rs:982
 #: crates/glimpse-widgets/blueprints/shot_shortcuts.blp:141
@@ -4034,124 +4043,83 @@ msgstr ""
 msgid "Search applets"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:14
-msgid "Charging, full in 40 minutes"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/power.blp:38
-#: crates/glimpse-settings/blueprints/power.blp:154
+#: crates/glimpse-settings/blueprints/power.blp:34
+#: crates/glimpse-settings/blueprints/power.blp:130
 msgid "Battery Health"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:44
-msgid "91 %"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/power.blp:60
+#: crates/glimpse-settings/blueprints/power.blp:55
 msgid "Power Mode"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:64
+#: crates/glimpse-settings/blueprints/power.blp:60
 msgid "Fast, uses more power"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:75
+#: crates/glimpse-settings/blueprints/power.blp:71
 msgid "Normal speed and power use"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:87
+#: crates/glimpse-settings/blueprints/power.blp:82
 msgid "Power Saver"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:88
+#: crates/glimpse-settings/blueprints/power.blp:83
 msgid "Longer battery life, slower"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:101
-msgid "Turn On Power Saver When Low"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/power.blp:106
-msgid "Low Battery Warning"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/power.blp:107
-msgid "Percent; 0 turns the warning off"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/power.blp:121
-#: crates/glimpse-settings/blueprints/power.blp:204
-#: crates/glimpse-settings/src/pages/power.rs:189
+#: crates/glimpse-settings/blueprints/power.blp:96
+#: crates/glimpse-settings/blueprints/power.blp:175
 msgid "When Idle"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:122
+#: crates/glimpse-settings/blueprints/power.blp:97
 msgid "Screen, lock and suspend"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:142
+#: crates/glimpse-settings/blueprints/power.blp:117
 msgid "Kept Awake"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:145
+#: crates/glimpse-settings/blueprints/power.blp:121
 msgid "Allow Sleep"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:164
+#: crates/glimpse-settings/blueprints/power.blp:140
 msgid "Preserve Battery Health"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:165
-msgid "Stops charging at 80 %"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/power.blp:170
+#: crates/glimpse-settings/blueprints/power.blp:144
 msgid "Capacity"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:171
-msgid "91 percent of the original"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/power.blp:180
+#: crates/glimpse-settings/blueprints/power.blp:153
 msgid "Charge Cycles"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:181
-msgid "212"
+#: crates/glimpse-settings/blueprints/power.blp:185
+msgid "Act When Idle"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:191
-msgid "Glimpse 74 Wh"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/power.blp:214
-msgid "Settings For"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/power.blp:224
-msgid "Plugged In"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/power.blp:228
-msgid "On Battery"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/power.blp:234
+#: crates/glimpse-settings/blueprints/power.blp:189
 msgid "Respect Apps That Keep the Screen Awake"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:240
+#: crates/glimpse-settings/blueprints/power.blp:194
+#: crates/glimpse-settings/src/pages/power.rs:436
 msgid "Steps"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:256
-msgid "Right Now"
+#: crates/glimpse-settings/blueprints/power.blp:208
+msgid "Settings For"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/power.blp:257
-#: crates/glimpse-settings/src/pages/power.rs:126
-msgid "Active"
+#: crates/glimpse-settings/blueprints/power.blp:218
+msgid "Plugged In"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/power.blp:222
+msgid "On Battery"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/privacy.blp:10
@@ -4628,7 +4596,7 @@ msgid "Use a Different Wallpaper Here"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/wallpaper.blp:59
-#: crates/glimpse-settings/src/pages/mod.rs:478
+#: crates/glimpse-settings/src/pages/mod.rs:479
 msgid "Pictures"
 msgstr ""
 
@@ -4786,7 +4754,7 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/window.blp:62
 #: crates/glimpse-settings/src/pages/datetime.rs:267
-#: crates/glimpse-settings/src/pages/mod.rs:583
+#: crates/glimpse-settings/src/pages/mod.rs:584
 msgid "No Results"
 msgstr ""
 
@@ -4964,6 +4932,7 @@ msgid "Show Notifications"
 msgstr ""
 
 #: crates/glimpse-settings/src/app.rs:133
+#: crates/glimpse-settings/src/pages/power.rs:634
 msgid "The setting was not saved"
 msgstr ""
 
@@ -5054,7 +5023,7 @@ msgstr ""
 #: crates/glimpse-settings/src/pages/keyboard.rs:196
 #: crates/glimpse-settings/src/pages/network.rs:333
 #: crates/glimpse-settings/src/pages/panel.rs:523
-#: crates/glimpse-settings/src/pages/power.rs:260
+#: crates/glimpse-settings/src/pages/power.rs:764
 #: crates/glimpse-settings/src/pages/shortcuts.rs:328
 #: crates/glimpse-settings/src/pages/windows.rs:134
 msgid "Remove"
@@ -5183,16 +5152,16 @@ msgstr ""
 msgid "The screen could not be locked"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:225
+#: crates/glimpse-settings/src/pages/mod.rs:226
 msgid "Your configuration has an error"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:226
+#: crates/glimpse-settings/src/pages/mod.rs:227
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:10
 msgid "Open File"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:229
+#: crates/glimpse-settings/src/pages/mod.rs:230
 msgid "Your configuration is read-only"
 msgstr ""
 
@@ -5218,7 +5187,7 @@ msgid "Importing comes with the network service"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/network.rs:332
-#: crates/glimpse-settings/src/pages/power.rs:259
+#: crates/glimpse-settings/src/pages/power.rs:763
 #: crates/glimpse-settings/src/pages/shortcuts.rs:327
 msgid "Edit…"
 msgstr ""
@@ -5392,32 +5361,84 @@ msgstr ""
 msgid "No applets"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:105
-msgid "Firefox is playing video"
+#: crates/glimpse-settings/src/pages/power.rs:100
+msgid "{seconds} s"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:125
-msgid "Waiting for Firefox"
+#: crates/glimpse-settings/src/pages/power.rs:225
+msgid "Charging, full in {time}"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:165
+#: crates/glimpse-settings/src/pages/power.rs:230
+msgid "{time} left"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/power.rs:245
+msgid "An app"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/power.rs:408
+msgid "Firefox: playing video"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/power.rs:465
+msgid "and {count} more"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/power.rs:492
 msgid "Step removed"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:207
-msgid "Lock after {minutes} min"
+#: crates/glimpse-settings/src/pages/power.rs:575
+msgid "The power mode was not changed"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:209
+#: crates/glimpse-settings/src/pages/power.rs:593
+msgid "The charge limit was not changed"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/power.rs:607
+msgid "The computer is still kept awake"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/power.rs:650
 msgid "Never locks"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:216
+#: crates/glimpse-settings/src/pages/power.rs:651
+msgid "Lock after {time}"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/power.rs:662
 msgid "Edit Step"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/power.rs:266
+#: crates/glimpse-settings/src/pages/power.rs:716
+msgid "Another step already uses this time"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/power.rs:720
+msgid "Enter a command to run"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/power.rs:771
 msgid "Nothing happens when idle"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/power.rs:796
+msgid "{percent} %"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/power.rs:803
+msgid "{health} of the original"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/power.rs:819
+msgid "Stops charging at {percent}"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/power.rs:821
+msgid "Stops charging before the battery is full"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/privacy.rs:44

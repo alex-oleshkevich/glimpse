@@ -8,7 +8,6 @@ enum Value {
     Choice(u32),
     Number(f64),
     Text(String),
-    Pressed(bool),
 }
 
 #[derive(Debug, Clone)]
@@ -32,10 +31,6 @@ fn read(widget: &gtk4::Widget) -> Option<Value> {
         Some(Value::Number(scale.value()))
     } else if let Some(group) = widget.downcast_ref::<adw::ToggleGroup>() {
         Some(Value::Choice(group.active()))
-    } else if let Some(button) = widget.downcast_ref::<gtk4::ToggleButton>() {
-        Some(Value::Pressed(button.is_active()))
-    } else if let Some(button) = widget.downcast_ref::<gtk4::CheckButton>() {
-        Some(Value::Pressed(button.is_active()))
     } else {
         widget
             .downcast_ref::<adw::EntryRow>()
@@ -69,24 +64,11 @@ fn write(widget: &gtk4::Widget, value: &Value) {
                 row.set_text(text);
             }
         }
-        Value::Pressed(on) => {
-            if let Some(button) = widget.downcast_ref::<gtk4::ToggleButton>() {
-                button.set_active(*on);
-            } else if let Some(button) = widget.downcast_ref::<gtk4::CheckButton>() {
-                button.set_active(*on);
-            }
-        }
     }
 }
 
-fn group(widget: &gtk4::Widget) -> Option<adw::PreferencesGroup> {
-    widget
-        .ancestor(adw::PreferencesGroup::static_type())
-        .and_downcast()
-}
-
 fn title(widget: &gtk4::Widget) -> String {
-    let row = widget
+    widget
         .downcast_ref::<adw::PreferencesRow>()
         .cloned()
         .or_else(|| {
@@ -94,23 +76,8 @@ fn title(widget: &gtk4::Widget) -> String {
                 .ancestor(adw::PreferencesRow::static_type())
                 .and_downcast()
         })
-        .filter(|_| !widget.is::<gtk4::CheckButton>())
-        .map(|row| row.title())
-        .filter(|title| !title.is_empty());
-    let button = widget.is::<gtk4::ToggleButton>() || widget.is::<gtk4::CheckButton>();
-    row.or_else(|| group(widget).filter(|_| button).map(|group| group.title()))
+        .map(|row| row.title().into())
         .unwrap_or_default()
-        .into()
-}
-
-impl Entry {
-    fn same_choice(&self, other: &Self) -> bool {
-        matches!(
-            (&self.value, &other.value),
-            (Value::Pressed(_), Value::Pressed(_))
-        ) && self.title == other.title
-            && group(&self.widget) == group(&other.widget)
-    }
 }
 
 impl Snapshot {
@@ -168,8 +135,8 @@ impl Snapshot {
 
     pub fn split(self) -> Vec<(String, Self)> {
         self.0
-            .chunk_by(Entry::same_choice)
-            .map(|entries| (entries[0].title.clone(), Self(entries.to_vec())))
+            .into_iter()
+            .map(|entry| (entry.title.clone(), Self(vec![entry])))
             .collect()
     }
 

@@ -73,6 +73,7 @@ impl Page {
         matches!(
             self,
             Self::Sound
+                | Self::Power
                 | Self::Appearance
                 | Self::Wallpaper
                 | Self::Lock
@@ -287,7 +288,7 @@ pub fn load(
         Page::Bluetooth => launch::<bluetooth::Bluetooth>(sample.adapters, sender),
         Page::Displays => launch::<displays::Displays>((), sender),
         Page::Sound => launch_bound::<sound::Sound>(store, sender),
-        Page::Power => launch_kept::<power::Power>((), sender),
+        Page::Power => launch_bound::<power::Power>(store, sender),
         Page::Color => launch::<color::Color>(sample.compositor, sender),
         Page::Appearance => launch_bound::<appearance::Appearance>(store, sender),
         Page::Wallpaper => launch_bound::<wallpaper::Wallpaper>(store, sender),

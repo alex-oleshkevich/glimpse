@@ -6,28 +6,24 @@ Adw.ToolbarView root {
   Adw.HeaderBar {}
 
   content: Adw.PreferencesPage {
-    Adw.PreferencesGroup {
+    Adw.PreferencesGroup battery {
       title: _("Battery");
+      visible: false;
 
-      Adw.ActionRow {
+      Adw.ActionRow charge {
         title: _("Battery");
-        subtitle: _("Charging, full in 40 minutes");
 
         [prefix]
-        Gtk.Image {
-          icon-name: "battery-level-80-charging-symbolic";
+        Gtk.Image charge_icon {
           accessible-role: presentation;
         }
 
-        Gtk.LevelBar {
+        Gtk.LevelBar charge_bar {
           width-request: 160;
           valign: center;
-          value: 0.78;
         }
 
-        Gtk.Label {
-          label: "78 %";
-
+        Gtk.Label charge_value {
           styles [
             "numeric",
           ]
@@ -40,8 +36,7 @@ Adw.ToolbarView root {
         action-name: "dialog.open";
         action-target: "'health_dialog'";
 
-        Gtk.Label {
-          label: _("91 %");
+        Gtk.Label health_value {
           ellipsize: end;
 
           styles [
@@ -56,10 +51,11 @@ Adw.ToolbarView root {
       }
     }
 
-    Adw.PreferencesGroup {
+    Adw.PreferencesGroup modes {
       title: _("Power Mode");
+      visible: false;
 
-      Adw.ActionRow {
+      Adw.ActionRow row_performance {
         title: _("Performance");
         subtitle: _("Fast, uses more power");
         activatable-widget: mode_performance;
@@ -70,7 +66,7 @@ Adw.ToolbarView root {
         }
       }
 
-      Adw.ActionRow {
+      Adw.ActionRow row_balanced {
         title: _("Balanced");
         subtitle: _("Normal speed and power use");
         activatable-widget: mode_balanced;
@@ -78,12 +74,11 @@ Adw.ToolbarView root {
         [prefix]
         Gtk.CheckButton mode_balanced {
           group: mode_performance;
-          active: true;
           valign: center;
         }
       }
 
-      Adw.ActionRow {
+      Adw.ActionRow row_saver {
         title: _("Power Saver");
         subtitle: _("Longer battery life, slower");
         activatable-widget: mode_saver;
@@ -93,26 +88,6 @@ Adw.ToolbarView root {
           group: mode_performance;
           valign: center;
         }
-      }
-    }
-
-    Adw.PreferencesGroup {
-      Adw.SwitchRow {
-        title: _("Turn On Power Saver When Low");
-        active: true;
-      }
-
-      Adw.SpinRow {
-        title: _("Low Battery Warning");
-        subtitle: _("Percent; 0 turns the warning off");
-
-        adjustment: Gtk.Adjustment {
-          lower: 0;
-          upper: 50;
-          value: 20;
-          step-increment: 5;
-          page-increment: 25;
-        };
       }
     }
 
@@ -140,6 +115,7 @@ Adw.ToolbarView root {
 
       Adw.ActionRow awake {
         title: _("Kept Awake");
+        visible: false;
 
         Gtk.Button allow {
           label: _("Allow Sleep");
@@ -160,15 +136,12 @@ Adw.Dialog health_dialog {
 
     content: Adw.PreferencesPage {
       Adw.PreferencesGroup {
-        Adw.SwitchRow {
+        Adw.SwitchRow preserve {
           title: _("Preserve Battery Health");
-          subtitle: _("Stops charging at 80 %");
-          active: true;
         }
 
-        Adw.ActionRow {
+        Adw.ActionRow capacity {
           title: _("Capacity");
-          subtitle: _("91 percent of the original");
           subtitle-selectable: true;
 
           styles [
@@ -176,9 +149,8 @@ Adw.Dialog health_dialog {
           ]
         }
 
-        Adw.ActionRow {
+        Adw.ActionRow cycles {
           title: _("Charge Cycles");
-          subtitle: _("212");
           subtitle-selectable: true;
 
           styles [
@@ -186,9 +158,8 @@ Adw.Dialog health_dialog {
           ]
         }
 
-        Adw.ActionRow {
+        Adw.ActionRow model {
           title: _("Model");
-          subtitle: _("Glimpse 74 Wh");
           subtitle-selectable: true;
 
           styles [
@@ -210,6 +181,29 @@ Adw.Dialog idle_dialog {
 
     content: Adw.PreferencesPage {
       Adw.PreferencesGroup {
+        Adw.SwitchRow enabled {
+          title: _("Act When Idle");
+        }
+
+        Adw.SwitchRow respect {
+          title: _("Respect Apps That Keep the Screen Awake");
+        }
+      }
+
+      Adw.PreferencesGroup steps {
+        title: _("Steps");
+
+        [header-suffix]
+        Gtk.Button add_step {
+          icon-name: "list-add-symbolic";
+          tooltip-text: _("Add Step");
+          valign: center;
+
+          styles [
+            "flat",
+          ]
+        }
+
         Adw.ActionRow {
           title: _("Settings For");
 
@@ -227,39 +221,6 @@ Adw.Dialog idle_dialog {
             Adw.Toggle {
               label: _("On Battery");
             }
-          }
-        }
-
-        Adw.SwitchRow {
-          title: _("Respect Apps That Keep the Screen Awake");
-          active: true;
-        }
-      }
-
-      Adw.PreferencesGroup steps {
-        title: _("Steps");
-
-        [header-suffix]
-        Gtk.Button add_step {
-          icon-name: "list-add-symbolic";
-          tooltip-text: _("Add Step");
-          valign: center;
-
-          styles [
-            "flat",
-          ]
-        }
-      }
-
-      Adw.PreferencesGroup {
-        Adw.ActionRow idle_now {
-          title: _("Right Now");
-          subtitle: _("Active");
-
-          [prefix]
-          Gtk.Image {
-            icon-name: "content-loading-symbolic";
-            accessible-role: presentation;
           }
         }
       }

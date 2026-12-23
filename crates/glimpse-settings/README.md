@@ -29,6 +29,8 @@ and show only with `--sample`, which saves nothing.
 - **A slider sends through `Latest`**: one command in flight, then the newest value. The service replies before it
   publishes, so the sent value stays on screen until the new state arrives.
 - **A value set from code never sends**: the row blocks the signal, or `quiet` is on.
+- **An idle step is found by its value, not its position**, and an emptied list is written as `listeners = []`; without
+  it the default steps come back.
 - **Tests that build the window never touch a bus, the sound server or the user's files.** `live()` points them all
   elsewhere.
 

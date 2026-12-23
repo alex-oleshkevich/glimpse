@@ -33,7 +33,6 @@ Adw.Dialog root {
 
           model: Gtk.StringList {
             strings [
-              _("Dim the Screen"),
               _("Turn Off the Screen"),
               _("Lock"),
               _("Suspend"),
@@ -41,14 +40,15 @@ Adw.Dialog root {
             ]
           };
 
-          selected: 1;
+          selected: 0;
         }
 
         Adw.SpinRow minutes {
           title: _("After (Minutes)");
+          subtitle: _("0 turns the step off");
 
           adjustment: Gtk.Adjustment {
-            lower: 1;
+            lower: 0;
             upper: 240;
             value: 10;
             step-increment: 1;

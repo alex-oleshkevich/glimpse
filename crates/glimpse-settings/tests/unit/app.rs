@@ -171,7 +171,7 @@ fn reset_restores_a_page_and_undo_brings_the_change_back() {
 
 #[test]
 #[ignore = "needs a display"]
-fn reset_restores_lists_and_choice_buttons_and_undo_brings_them_back() {
+fn reset_restores_lists() {
     let harness = Harness::new();
     let lists_changed = |page: Page| {
         let app = harness.app.model();
@@ -186,34 +186,6 @@ fn reset_restores_lists_and_choice_buttons_and_undo_brings_them_back() {
     assert!(lists_changed(Page::Keyboard));
     harness.send(Input::Reset);
     assert!(!lists_changed(Page::Keyboard));
-
-    harness.send(Input::Open(Page::Power, None));
-    let modes = || {
-        let mut active = Vec::new();
-        descend(
-            harness.app.model().pages[&Page::Power].view.upcast_ref(),
-            &mut |widget| {
-                if let Some(button) = widget.downcast_ref::<gtk::CheckButton>() {
-                    active.push(button.clone());
-                }
-                true
-            },
-        );
-        active
-    };
-    let before: Vec<bool> = modes().iter().map(|mode| mode.is_active()).collect();
-    let other = before.iter().position(|on| !on).expect("an inactive mode");
-    modes()[other].set_active(true);
-    let changed = harness.app.model().pages[&Page::Power].defaults.changed();
-    let titles: Vec<String> = changed
-        .split()
-        .into_iter()
-        .map(|(title, _)| title)
-        .collect();
-    assert_eq!(titles, ["Power Mode"]);
-    harness.send(Input::Reset);
-    let after: Vec<bool> = modes().iter().map(|mode| mode.is_active()).collect();
-    assert_eq!(after, before);
 }
 
 #[test]
@@ -742,6 +714,7 @@ fn only_finished_pages_are_listed_and_searched() {
     let live = live(CONFIG, "");
     let ready = [
         Page::Sound,
+        Page::Power,
         Page::Appearance,
         Page::Wallpaper,
         Page::Lock,
@@ -961,4 +934,92 @@ fn a_page_without_config_has_nothing_to_reset_even_when_the_file_is_broken() {
             .iter()
             .any(|text| text.starts_with("Nothing to reset"))
     );
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn an_idle_step_is_edited_removed_and_brought_back() {
+    let own = "[idle]\nenabled = true\n\n[[idle.profiles.ac.listeners]]\n# mine\ntimeout = 90\n\
+        on-idle = \"playerctl pause\"\n\n[[idle.profiles.ac.listeners]]\ntimeout = 600\n\
+        on-idle = \"loginctl lock-session\"\n";
+    let live = live(own, "");
+    live.harness
+        .send(Input::Open(Page::Power, Some("idle_dialog".into())));
+    let lock: adw::ActionRow = live.harness.row("Lock");
+    adw::prelude::ActionRowExt::activate(&lock);
+    wait(400);
+    let dialog = live.harness.dialog().expect("a dialog");
+    let (mut minutes, mut accept) = (None, None);
+    descend(dialog.upcast_ref(), &mut |widget| {
+        if let Some(row) = widget.downcast_ref::<adw::SpinRow>() {
+            minutes = Some(row.clone());
+        } else if let Some(button) = widget.downcast_ref::<gtk::Button>()
+            && button.label().is_some_and(|label| label == "Save")
+        {
+            accept = Some(button.clone());
+        }
+        true
+    });
+    let (minutes, accept) = (minutes.expect("minutes"), accept.expect("Save"));
+    minutes.set_value(1.5);
+    assert!(!accept.is_sensitive());
+    minutes.set_value(20.0);
+    assert!(accept.is_sensitive());
+    accept.emit_clicked();
+    wait(900);
+    assert_eq!(live.text(), own.replace("600", "1200"));
+    let edited = live.text();
+    live.harness
+        .row::<adw::ActionRow>("Lock")
+        .activate_action("row.remove", None)
+        .expect("the action");
+    wait(900);
+    assert!(!live.text().contains("loginctl"));
+    live.harness.button("Undo").emit_clicked();
+    wait(900);
+    assert_eq!(live.text(), edited);
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn an_empty_command_says_why_the_step_cannot_be_added() {
+    let live = live(CONFIG, "");
+    live.harness
+        .send(Input::Open(Page::Power, Some("idle_dialog".into())));
+    let add = |button: &gtk::Button| button.tooltip_text().is_some_and(|text| text == "Add Step");
+    live.harness.find(add).expect("the button").emit_clicked();
+    wait(400);
+    let dialog = live.harness.dialog().expect("a dialog");
+    let (mut action, mut accept, mut text) = (None, None, String::new());
+    descend(dialog.upcast_ref(), &mut |widget| {
+        if let Some(row) = widget.downcast_ref::<adw::ComboRow>() {
+            action = Some(row.clone());
+        } else if let Some(button) = widget.downcast_ref::<gtk::Button>()
+            && button.label().is_some_and(|label| label == "Add")
+        {
+            accept = Some(button.clone());
+        }
+        true
+    });
+    let (action, accept) = (action.expect("an action"), accept.expect("Add"));
+    action.set_selected(3);
+    descend(dialog.upcast_ref(), &mut |widget| {
+        if let Some(group) = widget.downcast_ref::<adw::PreferencesGroup>() {
+            text.push_str(&group.description().unwrap_or_default());
+        }
+        true
+    });
+    assert!(!accept.is_sensitive());
+    assert_eq!(text, "Enter a command to run");
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn resetting_power_keeps_the_settings_of_other_pages() {
+    let live = live(&format!("{CONFIG}\n[idle]\nenabled = false\n"), "");
+    live.harness.send(Input::Open(Page::Power, None));
+    live.harness.send(Input::Reset);
+    wait(900);
+    assert!(!live.text().contains("enabled = false"), "{}", live.text());
+    assert!(live.text().contains("blur = false"), "{}", live.text());
 }
