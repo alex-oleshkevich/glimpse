@@ -455,8 +455,6 @@ fn the_default_idle_handler_script_ships_everywhere() {
     assert!(read("data/config.default.toml").contains("\"glimpse-dpms off\""));
 }
 
-const UNSHIPPED_PROTOTYPE: &str = "glimpse-settings";
-
 #[test]
 fn every_workspace_binary_is_built_and_reaches_every_package() {
     let root = workspace_root();
@@ -493,7 +491,6 @@ fn every_workspace_binary_is_built_and_reaches_every_package() {
         .collect();
     binaries.sort();
     binaries.dedup();
-    binaries.retain(|binary| binary != UNSHIPPED_PROTOTYPE);
     assert!(!binaries.is_empty());
 
     for binary in &binaries {
@@ -514,6 +511,24 @@ fn every_workspace_binary_is_built_and_reaches_every_package() {
         binaries.len(),
         "the justfile lists a binary no crate builds"
     );
+}
+
+#[test]
+fn the_settings_app_ships_its_launcher_and_icons_in_every_package() {
+    let root = workspace_root();
+    let package = fs::read_to_string(root.join("crates/glimpse-package/Cargo.toml"))
+        .expect("package manifest");
+    for file in [
+        "target/locale/me.aresa.Glimpse.SettingsApp.desktop\"",
+        "data/icons/hicolor/scalable/apps/me.aresa.Glimpse.SettingsApp.svg\"",
+        "data/icons/hicolor/symbolic/apps/me.aresa.Glimpse.SettingsApp-symbolic.svg\"",
+    ] {
+        assert_eq!(package.matches(file).count(), 3, "{file}");
+        for script in ["scripts/install.sh", "scripts/package-binary.sh"] {
+            let script = fs::read_to_string(root.join(script)).expect("script");
+            assert!(script.contains(file.trim_end_matches('"')), "{file}");
+        }
+    }
 }
 
 #[test]
