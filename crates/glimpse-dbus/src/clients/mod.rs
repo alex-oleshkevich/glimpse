@@ -166,7 +166,7 @@ pub mod dbusmenu;
 mod follower;
 pub use follower::{
     Changes, Follow, PENDING, PropertyProvider, Provider, ProviderError, ProviderHandle, Snapshots,
-    call, changes, get_all,
+    call, call_within, changes, get_all,
 };
 pub mod freedesktop_notifications;
 pub mod geoclue;

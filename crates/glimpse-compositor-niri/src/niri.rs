@@ -315,6 +315,7 @@ impl WireOutput {
                 height: logical.height,
                 scale: logical.scale,
             }),
+            ..Output::default()
         }
     }
 }

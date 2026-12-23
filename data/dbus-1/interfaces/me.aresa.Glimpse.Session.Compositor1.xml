@@ -27,6 +27,16 @@
       <arg name="connector" type="s" direction="in"/>
       <arg name="enabled" type="b" direction="in"/>
     </method>
+    <method name="ApplyOutputs">
+      <arg name="layout" type="aa{sv}" direction="in"/>
+    </method>
+    <method name="ConfirmOutputs">
+    </method>
+    <method name="RevertOutputs">
+    </method>
+    <method name="OutputsIncluded">
+      <arg type="b" direction="out"/>
+    </method>
     <method name="PowerOffMonitors">
     </method>
     <method name="StopScreencast">
@@ -49,6 +59,7 @@
       <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
     </property>
     <property name="Outputs" type="aa{sv}" access="read"/>
+    <property name="OutputsPendingUntil" type="t" access="read"/>
     <property name="SessionLockRestore" type="b" access="read"/>
     <property name="Windows" type="aa{sv}" access="read"/>
     <property name="Workspaces" type="aa{sv}" access="read"/>
