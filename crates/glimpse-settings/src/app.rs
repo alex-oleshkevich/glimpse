@@ -7,9 +7,11 @@ use gettextrs::gettext;
 use gtk4::{gio, glib};
 use relm4::prelude::*;
 
+use crate::changes::Snapshot;
 use crate::cli::Sample;
 use crate::pages::{self, Lists, Loaded, Output, Page, Restore};
 use crate::search::{self, Target};
+use crate::store::{Access, Store};
 use crate::ui::ui;
 
 const FOUND_MS: u32 = 1600;
@@ -31,6 +33,8 @@ ui!(ChangedDialog: adw::Dialog = "changed" { rows: adw::PreferencesGroup });
 pub struct App {
     shell: Shell,
     sample: Sample,
+    store: Rc<Store>,
+    items: Vec<(Page, adw::SidebarItem)>,
     pages: HashMap<Page, Loaded>,
     current: Option<Page>,
     targets: Vec<(adw::SidebarItem, Target)>,
@@ -45,7 +49,6 @@ pub enum Input {
     Page(Output),
     Reset,
     Changed,
-    Export,
 }
 
 fn plain(title: &str) -> adw::Toast {
@@ -106,7 +109,6 @@ impl SimpleComponent for App {
         for (name, message) in [
             ("reset", (|| Input::Reset) as fn() -> Input),
             ("changed", || Input::Changed),
-            ("export", || Input::Export),
             ("about", || Input::Open(Page::About, None)),
         ] {
             let action = gio::SimpleAction::new(name, None);
@@ -117,15 +119,41 @@ impl SimpleComponent for App {
             root.add_action(&action);
         }
 
+        let store = match sample.on {
+            true => Store::sample(),
+            false => Store::open(),
+        };
+        let failed = output.clone();
+        store.connect_failed(move || {
+            let _ = failed.send(Output::Toast(gettext("The setting was not saved")));
+        });
+        let saved = Rc::clone(&store);
+        root.connect_close_request(move |_| {
+            saved.flush();
+            glib::Propagation::Proceed
+        });
+        let mut items = Vec::new();
+        for (page, item) in Page::value_variants()
+            .iter()
+            .zip(page_items(&shell.sidebar))
+        {
+            match sample.on || page.ready() {
+                true => items.push((*page, item)),
+                false => item.set_visible(false),
+            }
+        }
+
         let mut model = App {
             shell,
             sample,
+            store,
+            items,
             pages: HashMap::new(),
             current: None,
             targets: Vec::new(),
             output,
         };
-        model.open(Page::Wifi, None);
+        model.open(model.items[0].0, None);
         model.shell.split.set_show_content(false);
         ComponentParts { model, widgets }
     }
@@ -139,13 +167,6 @@ impl SimpleComponent for App {
                 self.toast(plain(&title));
             }
             Input::Page(Output::Undo(title, undo)) => self.offer(&title, undo.0),
-            Input::Page(Output::Open(page, dialog)) => self.open(page, Some(dialog)),
-            Input::Page(Output::Export) | Input::Export => {
-                let output = self.output.clone();
-                pages::export_dialog(&self.shell.toasts, move |toast| {
-                    let _ = output.send(Output::Toast(toast));
-                });
-            }
             Input::Reset => self.reset(),
             Input::Changed => self.changed(),
         }
@@ -172,15 +193,27 @@ impl App {
     }
 
     fn load(&mut self, page: Page) -> &Loaded {
-        let (stack, output, sample) = (&self.shell.stack, &self.output, self.sample);
+        let (stack, output, store) = (&self.shell.stack, &self.output, &self.store);
+        let sample = self.sample;
         self.pages.entry(page).or_insert_with(|| {
-            let loaded = pages::load(page, sample, output);
+            let loaded = pages::load(page, sample, store, output);
             stack.add_child(&loaded.view);
             loaded
         })
     }
 
+    fn item(&self, page: Page) -> Option<&adw::SidebarItem> {
+        self.items
+            .iter()
+            .find(|(listed, _)| *listed == page)
+            .map(|(_, item)| item)
+    }
+
     fn open(&mut self, page: Page, dialog: Option<&str>) {
+        let page = match self.item(page) {
+            Some(_) => page,
+            None => self.items[0].0,
+        };
         let view = self.load(page).view.clone();
         self.shell.stack.set_visible_child(&view);
         if let Some(open) = self.visible_dialog() {
@@ -190,13 +223,12 @@ impl App {
             let _ = view.activate_action("dialog.open", Some(&dialog.to_variant()));
         }
         self.current = Some(page);
-        let at = page as usize;
-        if let Some(item) = page_items(&self.shell.sidebar).get(at) {
+        if let Some(item) = self.item(page) {
             self.shell
                 .content
                 .set_title(&item.title().unwrap_or_default());
+            self.shell.sidebar.set_selected(item.index());
         }
-        self.shell.sidebar.set_selected(at as u32);
         self.shell.split.set_show_content(true);
     }
 
@@ -204,11 +236,8 @@ impl App {
         let Some(picked) = self.shell.sidebar.item(at) else {
             return;
         };
-        let page = page_items(&self.shell.sidebar)
-            .iter()
-            .position(|item| *item == picked)
-            .and_then(|at| Page::value_variants().get(at));
-        if let Some(page) = page {
+        let page = self.items.iter().find(|(_, item)| *item == picked);
+        if let Some((page, _)) = page {
             self.open(*page, None);
             return;
         }
@@ -242,18 +271,14 @@ impl App {
         self.targets.clear();
         if !on {
             self.shell.results.set_title(None);
-            if let Some(page) = self.current {
-                self.shell.sidebar.set_selected(page as u32);
+            if let Some(item) = self.current.and_then(|page| self.item(page)) {
+                self.shell.sidebar.set_selected(item.index());
             }
             return;
         }
         self.shell.results.set_title(Some(&gettext("Settings")));
-        let titles: Vec<_> = page_items(&self.shell.sidebar)
-            .iter()
-            .map(|item| item.title().unwrap_or_default())
-            .collect();
-        for (page, title) in Page::value_variants().iter().zip(titles) {
-            for target in search::index(*page, self.load(*page)) {
+        for (page, title) in self.titles() {
+            for target in search::index(page, self.load(page)) {
                 let item = adw::SidebarItem::builder()
                     .title(&target.title)
                     .subtitle(title.as_str())
@@ -262,6 +287,13 @@ impl App {
                 self.targets.push((item, target));
             }
         }
+    }
+
+    fn titles(&self) -> Vec<(Page, String)> {
+        self.items
+            .iter()
+            .map(|(page, item)| (*page, item.title().unwrap_or_default().into()))
+            .collect()
     }
 
     fn offer(&self, title: &str, undo: impl Fn() + 'static) {
@@ -275,6 +307,21 @@ impl App {
         let Some(loaded) = self.current.and_then(|page| self.pages.get(&page)) else {
             return;
         };
+        if let Some(bindings) = &loaded.bindings {
+            if self.store.access() != Access::Ready {
+                self.toast(plain(&gettext(
+                    "Your configuration can’t be changed right now",
+                )));
+                return;
+            }
+            let changed = bindings.changed();
+            let keys: Vec<_> = changed.into_iter().flat_map(|(_, keys)| keys).collect();
+            match keys.is_empty() {
+                true => self.toast(plain(&gettext("Nothing to reset on this page"))),
+                false => self.offer(&gettext("Page reset"), self.store.reset(&keys)),
+            }
+            return;
+        }
         let lists = loaded.lists.as_ref().filter(|lists| lists.changed());
         if loaded.defaults.changed().is_empty() && lists.is_none() {
             let title = gettext("Nothing to reset on this page");
@@ -295,25 +342,36 @@ impl App {
         });
     }
 
-    fn changed(&self) {
+    fn changed(&mut self) {
         let dialog = <ChangedDialog as relm4::WidgetTemplate>::init(());
-        let titles = page_items(&self.shell.sidebar);
         let mut found = false;
-        for page in Page::value_variants() {
-            let Some(loaded) = self.pages.get(page) else {
-                continue;
-            };
+        for (page, name) in self.titles() {
+            let store = Rc::clone(&self.store);
+            let loaded = self.load(page);
+            let bound = loaded
+                .bindings
+                .iter()
+                .flat_map(|bindings| bindings.changed());
+            let bound = bound.map(|(title, keys)| {
+                let store = Rc::clone(&store);
+                let reset = Rc::new(move || drop(store.reset(&keys))) as Restore;
+                (title, reset)
+            });
             let lists = loaded.lists.iter().filter(|lists| lists.changed());
             let lists = lists.map(|lists| (lists.title.clone(), Rc::clone(&lists.reset)));
-            let settings = loaded.defaults.changed().split().into_iter();
+            let defaults = match loaded.bindings {
+                Some(_) => Snapshot::default(),
+                None => loaded.defaults.changed(),
+            };
+            let settings = defaults.split().into_iter();
             let settings = settings
                 .map(|(title, default)| (title, Rc::new(move || default.restore()) as Restore));
-            for (title, reset) in settings.chain(lists) {
+            for (title, reset) in settings.chain(lists).chain(bound) {
                 found = true;
                 let row = adw::ActionRow::builder()
                     .use_markup(false)
                     .title(&title)
-                    .subtitle(titles[*page as usize].title().unwrap_or_default())
+                    .subtitle(&name)
                     .build();
                 let button = gtk::Button::builder()
                     .label(gettext("Reset"))

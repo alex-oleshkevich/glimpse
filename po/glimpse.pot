@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-22 17:10+0100\n"
+"POT-Creation-Date: 2026-12-23 09:30+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -45,9 +45,8 @@ msgstr ""
 #: crates/glimpse-agents/src/session.rs:73 crates/glimpse-panel/src/app.rs:478
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:99
 #: crates/glimpse-settings/blueprints/displays.blp:9
-#: crates/glimpse-settings/blueprints/export.blp:16
-#: crates/glimpse-settings/blueprints/hook.blp:16
 #: crates/glimpse-settings/blueprints/idle_step.blp:16
+#: crates/glimpse-settings/blueprints/location.blp:15
 #: crates/glimpse-settings/blueprints/shortcut.blp:16
 #: crates/glimpse-settings/blueprints/vpn.blp:17
 #: crates/glimpse-settings/blueprints/wifi_hidden.blp:16
@@ -256,7 +255,6 @@ msgstr ""
 
 #: crates/glimpse-agents/src/polkit/mod.rs:224
 #: crates/glimpse-panel/src/applets/command.rs:87
-#: crates/glimpse-settings/blueprints/hook.blp:49
 #: crates/glimpse-settings/blueprints/idle_step.blp:64
 #: crates/glimpse-settings/blueprints/shortcut.blp:36
 #: crates/glimpse-settings/src/pages/panel.rs:187
@@ -280,7 +278,7 @@ msgstr ""
 
 #: crates/glimpse-agents/src/session.rs:56
 #: crates/glimpse-panel/src/applets/exec/mod.rs:391
-#: crates/glimpse-settings/src/pages/services.rs:249
+#: crates/glimpse-settings/src/pages/services.rs:499
 #: crates/glimpse-widgets/blueprints/session_popover.blp:38
 #: crates/glimpse-widgets/blueprints/session_sheet.blp:161
 msgid "Restart"
@@ -314,7 +312,7 @@ msgstr ""
 #: crates/glimpse-agents/src/session.rs:181
 #: crates/glimpse-settings/blueprints/keyboard.blp:58
 #: crates/glimpse-settings/blueprints/keyboard.blp:75
-#: crates/glimpse-settings/blueprints/services.blp:357
+#: crates/glimpse-settings/blueprints/services.blp:311
 #: crates/glimpse-widgets/blueprints/shot_capture_page.blp:145
 msgid "Delay"
 msgstr ""
@@ -572,13 +570,14 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/privacy/render.rs:73
 #: crates/glimpse-settings/blueprints/privacy.blp:13
 #: crates/glimpse-settings/blueprints/privacy.blp:148
-#: crates/glimpse-settings/blueprints/services.blp:118
+#: crates/glimpse-settings/blueprints/services.blp:103
+#: crates/glimpse-settings/src/pages/services.rs:183
 msgid "Location"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/agenda.rs:196
 #: crates/glimpse-panel/src/applets/next_event/render.rs:236
-#: crates/glimpse-settings/src/pages/services.rs:104
+#: crates/glimpse-settings/src/pages/services.rs:89
 msgid "Calendar"
 msgstr ""
 
@@ -950,7 +949,7 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:334
 #: crates/glimpse-settings/blueprints/color.blp:53
 #: crates/glimpse-settings/blueprints/displays.blp:97
-#: crates/glimpse-settings/blueprints/wallpaper.blp:37
+#: crates/glimpse-settings/blueprints/wallpaper.blp:38
 #: crates/glimpse-settings/src/pages/panel.rs:151
 #: crates/glimpse-widgets/blueprints/display_popover.blp:12
 msgid "Display"
@@ -999,7 +998,6 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:202
 #: crates/glimpse-panel/src/applets/printing/render.rs:139
-#: crates/glimpse-settings/blueprints/lock.blp:73
 #: crates/glimpse-settings/blueprints/window.blp:104
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:109
 #: crates/glimpse-widgets/blueprints/shot_shortcuts.blp:88
@@ -1054,8 +1052,8 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:669
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:691
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:713
-#: crates/glimpse-settings/blueprints/services.blp:48
-#: crates/glimpse-settings/blueprints/services.blp:237
+#: crates/glimpse-settings/blueprints/services.blp:47
+#: crates/glimpse-settings/blueprints/services.blp:197
 #: crates/glimpse-settings/src/pages/panel.rs:127
 #: crates/glimpse-widgets/blueprints/clipboard_popover.blp:12
 msgid "Clipboard"
@@ -1255,6 +1253,7 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/idle/mod.rs:92
 #: crates/glimpse-panel/src/applets/idle/mod.rs:189
 #: crates/glimpse-settings/src/pages/panel.rs:163
+#: crates/glimpse-settings/src/pages/services.rs:91
 #: crates/glimpse-widgets/src/inhibitor_list/mod.rs:144
 msgid "Idle"
 msgstr ""
@@ -1373,12 +1372,9 @@ msgid "Stopped"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/network/indicator.rs:39
-#: crates/glimpse-settings/blueprints/appearance.blp:473
-#: crates/glimpse-settings/blueprints/appearance.blp:487
 #: crates/glimpse-settings/blueprints/keyboard.blp:134
-#: crates/glimpse-settings/blueprints/lock.blp:170
 #: crates/glimpse-settings/blueprints/sound.blp:192
-#: crates/glimpse-settings/blueprints/wallpaper.blp:159
+#: crates/glimpse-settings/blueprints/wallpaper.blp:138
 #: crates/glimpse-settings/blueprints/wifi_hidden.blp:40
 #: crates/glimpse-settings/src/pages/wifi.rs:241
 msgid "None"
@@ -2008,7 +2004,6 @@ msgid "Full color"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/printing/render.rs:203
-#: crates/glimpse-settings/blueprints/appearance.blp:488
 msgid "Grayscale"
 msgstr ""
 
@@ -2102,7 +2097,6 @@ msgid "Camera"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/privacy/render.rs:71
-#: crates/glimpse-settings/blueprints/notifications.blp:458
 #: crates/glimpse-settings/blueprints/privacy.blp:67
 #: crates/glimpse-settings/blueprints/privacy.blp:215
 msgid "Microphone"
@@ -2504,96 +2498,24 @@ msgstr ""
 msgid "Device Name"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/about.blp:45
+#: crates/glimpse-settings/blueprints/about.blp:49
 msgid "System"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/about.blp:48
+#: crates/glimpse-settings/blueprints/about.blp:52
 msgid "Compositor"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/about.blp:57
-msgid "Processor"
+#: crates/glimpse-settings/blueprints/about.blp:61
+msgid "Hardware Model"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/about.blp:58
-msgid "Example Processor"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:67
-msgid "Memory"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:68
-msgid "16 GB"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:77
-msgid "Graphics"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:78
-msgid "Example Graphics"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:87
+#: crates/glimpse-settings/blueprints/about.blp:70
 msgid "Operating System"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/about.blp:88
-msgid "Example Linux"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:99
+#: crates/glimpse-settings/blueprints/about.blp:81
 msgid "Copy Details"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:105
-#: crates/glimpse-settings/blueprints/network.blp:79
-#: crates/glimpse-settings/blueprints/sound.blp:21
-msgid "Configuration"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:108
-#: crates/glimpse-settings/blueprints/window.blp:228
-msgid "Export Configuration…"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:109
-msgid "One file with your settings, without passwords"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:114
-msgid "Save Support Report…"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:115
-msgid "Versions, service status and recent errors"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:120
-#: crates/glimpse-settings/blueprints/about.blp:135
-msgid "Compositor Files"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:144
-msgid "Glimpse writes these files. Your config.kdl includes them."
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:147
-msgid "~/.config/niri/glimpse/outputs.kdl"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:148
-msgid "First line of config.kdl"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:157
-msgid "~/.config/niri/glimpse/settings.kdl"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/about.blp:158
-msgid "Last line of config.kdl"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:10
@@ -2614,15 +2536,11 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:29
 #: crates/glimpse-settings/blueprints/accessibility.blp:50
-#: crates/glimpse-settings/blueprints/appearance.blp:442
-#: crates/glimpse-settings/blueprints/appearance.blp:463
 msgid "Text Size"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:46
 #: crates/glimpse-settings/blueprints/accessibility.blp:60
-#: crates/glimpse-settings/blueprints/appearance.blp:371
-#: crates/glimpse-settings/blueprints/appearance.blp:459
 msgid "Default"
 msgstr ""
 
@@ -2705,14 +2623,18 @@ msgid "Search apps"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/appearance.blp:10
+#: crates/glimpse-settings/blueprints/appearance.blp:201
+#: crates/glimpse-settings/src/pages/appearance.rs:93
 msgid "Style"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/appearance.blp:49
+#: crates/glimpse-settings/blueprints/appearance.blp:206
 msgid "Light"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/appearance.blp:89
+#: crates/glimpse-settings/blueprints/appearance.blp:205
 msgid "Dark"
 msgstr ""
 
@@ -2732,195 +2654,47 @@ msgid "Sunset to Sunrise"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/appearance.blp:104
-msgid "Custom Schedule"
+msgid "Another App Decides"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:112
-msgid "Dark From (Hour)"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:124
-msgid "Light From (Hour)"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:137
-msgid "Accent Color"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:149
-#: crates/glimpse-widgets/blueprints/shot_preferences.blp:180
-#: crates/glimpse-widgets/blueprints/shot_preferences.blp:185
-#: crates/glimpse-widgets/blueprints/shot_toolbar.blp:315
-msgid "Blue"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:160
-msgid "Teal"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:171
-#: crates/glimpse-widgets/blueprints/shot_preferences.blp:159
-#: crates/glimpse-widgets/blueprints/shot_preferences.blp:164
-#: crates/glimpse-widgets/blueprints/shot_toolbar.blp:295
-msgid "Green"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:182
-#: crates/glimpse-widgets/blueprints/shot_preferences.blp:138
-#: crates/glimpse-widgets/blueprints/shot_preferences.blp:143
-#: crates/glimpse-widgets/blueprints/shot_toolbar.blp:275
-msgid "Yellow"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:193
-msgid "Orange"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:204
-#: crates/glimpse-widgets/blueprints/shot_preferences.blp:117
-#: crates/glimpse-widgets/blueprints/shot_preferences.blp:122
-#: crates/glimpse-widgets/blueprints/shot_toolbar.blp:255
-msgid "Red"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:215
-msgid "Pink"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:226
-msgid "Purple"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:237
-msgid "Slate"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:250
-msgid "Match the Wallpaper"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:251
-msgid "Takes the accent color from your picture"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:257
-#: crates/glimpse-settings/blueprints/appearance.blp:345
-#: crates/glimpse-settings/blueprints/appearance.blp:357
+#: crates/glimpse-settings/blueprints/appearance.blp:114
+#: crates/glimpse-settings/blueprints/appearance.blp:177
+#: crates/glimpse-settings/blueprints/appearance.blp:189
 msgid "Theme"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:263
-msgid "Adwaita"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:278
-#: crates/glimpse-settings/blueprints/appearance.blp:390
-msgid "Text and Fonts"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:290
-#: crates/glimpse-settings/blueprints/appearance.blp:501
-msgid "Cursor and Icons"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:303
-#: crates/glimpse-settings/blueprints/wallpaper.blp:152
+#: crates/glimpse-settings/blueprints/appearance.blp:135
+#: crates/glimpse-settings/blueprints/wallpaper.blp:131
 msgid "Effects"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:306
+#: crates/glimpse-settings/blueprints/appearance.blp:138
 msgid "Blur Behind Panels"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:310
+#: crates/glimpse-settings/blueprints/appearance.blp:142
 msgid "Animations"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:315
-#: crates/glimpse-settings/blueprints/appearance.blp:336
+#: crates/glimpse-settings/blueprints/appearance.blp:147
+#: crates/glimpse-settings/blueprints/appearance.blp:168
 msgid "Animation Speed"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:332
+#: crates/glimpse-settings/blueprints/appearance.blp:164
 msgid "Normal"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:354
+#: crates/glimpse-settings/blueprints/appearance.blp:186
 msgid "Themes style the panel, lock screen and wallpaper, not this window"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:367
+#: crates/glimpse-settings/blueprints/appearance.blp:197
 msgid "Variant"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:378
-msgid "Templates"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:381
-msgid "Apply Colors to Other Apps"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:382
-msgid "Writes matching colors for terminals and editors"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:399
-msgid "Fonts"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:402
-msgid "Interface Font"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:408
-#: crates/glimpse-settings/blueprints/appearance.blp:420
-#: crates/glimpse-settings/blueprints/appearance.blp:432
-msgid "Choose a Font"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:414
-msgid "Document Font"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:426
-msgid "Monospace Font"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:439
-msgid "Rendering"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:469
-msgid "Hinting"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:474
-msgid "Slight"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:475
-msgid "Full"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:483
-msgid "Antialiasing"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:489
-msgid "Subpixel"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:511
-msgid "Cursor Theme"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:522
-msgid "Cursor Size"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:535
-msgid "Icon Theme"
+#: crates/glimpse-settings/blueprints/appearance.blp:207
+msgid "Same as Desktop"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/apps.blp:11
@@ -3126,13 +2900,12 @@ msgstr ""
 #: crates/glimpse-settings/blueprints/network.blp:83
 #: crates/glimpse-settings/blueprints/network.blp:231
 #: crates/glimpse-settings/blueprints/network.blp:278
-#: crates/glimpse-settings/blueprints/notifications.blp:21
 #: crates/glimpse-settings/blueprints/wifi.blp:197
 #: crates/glimpse-settings/blueprints/wifi.blp:244
 #: crates/glimpse-settings/src/pages/displays.rs:580
 #: crates/glimpse-settings/src/pages/network.rs:248
-#: crates/glimpse-settings/src/pages/notifications.rs:78
-#: crates/glimpse-settings/src/pages/notifications.rs:223
+#: crates/glimpse-settings/src/pages/services.rs:471
+#: crates/glimpse-settings/src/pages/wallpaper.rs:446
 #: crates/glimpse-widgets/src/display_list/mod.rs:157
 msgid "Off"
 msgstr ""
@@ -3221,7 +2994,6 @@ msgid "Uses network time"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/datetime.blp:39
-#: crates/glimpse-settings/blueprints/wallpaper.blp:129
 msgid "Hour"
 msgstr ""
 
@@ -3251,12 +3023,10 @@ msgid "Time Format"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/datetime.blp:99
-#: crates/glimpse-settings/blueprints/lock.blp:156
 msgid "24-Hour"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/datetime.blp:103
-#: crates/glimpse-settings/blueprints/lock.blp:157
 msgid "12-Hour"
 msgstr ""
 
@@ -3273,7 +3043,6 @@ msgid "Show Seconds"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/datetime.blp:123
-#: crates/glimpse-settings/blueprints/services.blp:229
 msgid "Show Week Numbers"
 msgstr ""
 
@@ -3318,7 +3087,7 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/displays.blp:65
 #: crates/glimpse-settings/blueprints/displays.blp:217
-#: crates/glimpse-settings/src/pages/services.rs:105
+#: crates/glimpse-settings/src/pages/services.rs:90
 msgid "Night Light"
 msgstr ""
 
@@ -3377,7 +3146,6 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/displays.blp:168
 #: crates/glimpse-settings/blueprints/displays.blp:185
-#: crates/glimpse-settings/blueprints/notifications.blp:463
 #: crates/glimpse-widgets/blueprints/display_popover.blp:31
 msgid "Brightness"
 msgstr ""
@@ -3402,12 +3170,10 @@ msgid "Always"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/displays.blp:242
-#: crates/glimpse-settings/blueprints/notifications.blp:234
 msgid "From (Hour)"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/displays.blp:254
-#: crates/glimpse-settings/blueprints/notifications.blp:246
 msgid "To (Hour)"
 msgstr ""
 
@@ -3425,7 +3191,7 @@ msgid "Cooler"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/displays.blp:296
-#: crates/glimpse-settings/blueprints/wallpaper.blp:160
+#: crates/glimpse-settings/blueprints/wallpaper.blp:139
 msgid "Fade"
 msgstr ""
 
@@ -3489,98 +3255,14 @@ msgstr ""
 msgid "Keep Changes"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/export.blp:5
-msgid "Export Configuration"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/export.blp:21
-msgid "Export…"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/export.blp:32
-#: crates/glimpse-settings/blueprints/lock.blp:177
-msgid "Contents"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/export.blp:36
-msgid "Only What I Changed"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/export.blp:37
-msgid "Every Setting"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/export.blp:43
-msgid "Calendar Addresses"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/export.blp:44
-msgid "They can contain passwords"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/export.blp:48
-msgid "Leave Out"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/export.blp:49
-msgid "Blank"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/export.blp:50
-msgid "Keep"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/hook.blp:5
-#: crates/glimpse-settings/blueprints/services.blp:402
-msgid "Add Automation"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/hook.blp:21
-#: crates/glimpse-settings/blueprints/idle_step.blp:21
-#: crates/glimpse-settings/blueprints/vpn.blp:22
-msgid "Add"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/hook.blp:32
-msgid "When"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/hook.blp:36
-#: crates/glimpse-settings/src/pages/services.rs:110
-msgid "The Screen Locks"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/hook.blp:37
-msgid "The Screen Unlocks"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/hook.blp:38
-msgid "The Style Changes"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/hook.blp:39
-msgid "The Wallpaper Changes"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/hook.blp:40
-msgid "Power Is Connected"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/hook.blp:41
-msgid "Power Is Disconnected"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/hook.blp:42
-msgid "A Network Connects"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/hook.blp:43
-msgid "A Display Connects"
-msgstr ""
-
 #: crates/glimpse-settings/blueprints/idle_step.blp:5
 #: crates/glimpse-settings/blueprints/power.blp:245
 msgid "Add Step"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/idle_step.blp:21
+#: crates/glimpse-settings/blueprints/vpn.blp:22
+msgid "Add"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/idle_step.blp:36
@@ -3664,7 +3346,7 @@ msgid "Remember Layout Per"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/keyboard.blp:46
-#: crates/glimpse-settings/blueprints/services.blp:351
+#: crates/glimpse-settings/blueprints/services.blp:305
 #: crates/glimpse-widgets/blueprints/shot_capture_page.blp:69
 #: crates/glimpse-widgets/blueprints/shot_capture_page.blp:85
 #: crates/glimpse-widgets/blueprints/shot_capture_page.blp:129
@@ -3674,7 +3356,6 @@ msgid "Window"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/keyboard.blp:47
-#: crates/glimpse-settings/blueprints/notifications.blp:275
 msgid "App"
 msgstr ""
 
@@ -3751,130 +3432,99 @@ msgstr ""
 msgid "Search layouts"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/lock.blp:22
-#: crates/glimpse-settings/blueprints/lock.blp:25
+#: crates/glimpse-settings/blueprints/location.blp:5
+msgid "Your Location"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/location.blp:20
+#: crates/glimpse-settings/blueprints/shortcut.blp:21
+#: crates/glimpse-settings/blueprints/workspace.blp:21
+#: crates/glimpse-settings/src/pages/network.rs:259
+#: crates/glimpse-settings/src/pages/power.rs:217
+#: crates/glimpse-settings/src/pages/shortcuts.rs:291
+#: crates/glimpse-shot/src/gui/result.rs:982
+#: crates/glimpse-widgets/blueprints/shot_shortcuts.blp:141
+#: crates/glimpse-widgets/blueprints/shot_toolbar.blp:505
+msgid "Save"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/location.blp:30
+msgid "Used for the weather and for sunset and sunrise"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/location.blp:33
+msgid "Latitude, −90 to 90"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/location.blp:38
+msgid "Longitude, −180 to 180"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/lock.blp:23
+#: crates/glimpse-settings/blueprints/lock.blp:26
 msgid "Lock screen preview"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/lock.blp:64
-#: crates/glimpse-settings/blueprints/lock.blp:67
+#: crates/glimpse-settings/blueprints/lock.blp:65
 msgid "Background"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/lock.blp:71
-#: crates/glimpse-settings/blueprints/window.blp:116
-#: crates/glimpse-settings/src/pages/services.rs:102
-#: crates/glimpse-wallpaper/src/portal/notify.rs:74
-msgid "Wallpaper"
+#: crates/glimpse-settings/blueprints/lock.blp:68
+#: crates/glimpse-settings/blueprints/wallpaper.blp:223
+#: crates/glimpse-settings/src/pages/wallpaper.rs:300
+msgid "Picture"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/lock.blp:72
-msgid "Picture…"
+#: crates/glimpse-settings/blueprints/lock.blp:73
+#: crates/glimpse-settings/blueprints/wallpaper.blp:228
+msgid "Use the Wallpaper"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/lock.blp:79
-#: crates/glimpse-settings/blueprints/lock.blp:96
-#: crates/glimpse-settings/blueprints/wallpaper.blp:222
-#: crates/glimpse-settings/blueprints/wallpaper.blp:239
+#: crates/glimpse-settings/blueprints/lock.blp:88
+#: crates/glimpse-settings/blueprints/lock.blp:105
+#: crates/glimpse-settings/blueprints/wallpaper.blp:200
+#: crates/glimpse-settings/blueprints/wallpaper.blp:217
+#: crates/glimpse-settings/src/pages/lock.rs:103
 #: crates/glimpse-widgets/blueprints/shot_shortcuts.blp:83
 msgid "Blur"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/lock.blp:102
-#: crates/glimpse-settings/blueprints/lock.blp:119
+#: crates/glimpse-settings/blueprints/lock.blp:111
+#: crates/glimpse-settings/blueprints/lock.blp:128
+#: crates/glimpse-settings/src/pages/lock.rs:112
 msgid "Dim in Light Style"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/lock.blp:125
-#: crates/glimpse-settings/blueprints/lock.blp:142
+#: crates/glimpse-settings/blueprints/lock.blp:134
+#: crates/glimpse-settings/blueprints/lock.blp:151
+#: crates/glimpse-settings/src/pages/lock.rs:120
 msgid "Dim in Dark Style"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/lock.blp:149
-#: crates/glimpse-settings/blueprints/lock.blp:152
+#: crates/glimpse-settings/blueprints/lock.blp:158
 #: crates/glimpse-settings/src/pages/panel.rs:85
 msgid "Clock"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/lock.blp:163
+#: crates/glimpse-settings/blueprints/lock.blp:161
 #: crates/glimpse-settings/blueprints/region.blp:57
 msgid "Date"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/lock.blp:167
-msgid "Tuesday, 22 December"
+#: crates/glimpse-settings/blueprints/lock.blp:170
+msgid "Contents"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/lock.blp:168
-msgid "Tue 22 Dec"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/lock.blp:169
-msgid "2026-12-22"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/lock.blp:180
+#: crates/glimpse-settings/blueprints/lock.blp:173
 msgid "Show Password Prompt On"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/lock.blp:184
+#: crates/glimpse-settings/blueprints/lock.blp:177
 msgid "Focused Display"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/lock.blp:185
-#: crates/glimpse-settings/blueprints/panel.blp:113
-#: crates/glimpse-settings/blueprints/wallpaper.blp:45
-#: crates/glimpse-settings/src/pages/panel.rs:212
-msgid "All Displays"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/lock.blp:186
-#: crates/glimpse-settings/blueprints/panel.blp:114
-#: crates/glimpse-settings/blueprints/wallpaper.blp:46
-msgid "Desk Display"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/lock.blp:187
-#: crates/glimpse-settings/blueprints/panel.blp:115
-#: crates/glimpse-settings/blueprints/wallpaper.blp:47
-#: crates/glimpse-settings/src/pages/panel.rs:214
-msgid "Built-in Display"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/lock.blp:193
-msgid "Show Media Controls"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/lock.blp:198
-#: crates/glimpse-settings/blueprints/windows.blp:129
-#: crates/glimpse-settings/blueprints/windows.blp:142
-#: crates/glimpse-settings/blueprints/windows.blp:155
-msgid "Show Notifications"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/lock.blp:199
-msgid "App names only, without content"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/lock.blp:205
-#: crates/glimpse-settings/blueprints/lock.blp:232
-msgid "Automatic Lock"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/lock.blp:206
-msgid "Set in Power, under When Idle"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/lock.blp:218
 msgid "Lock Now"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/lock.blp:242
-msgid "Lock Before Suspend"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/lock.blp:249
-msgid "Open Power Settings"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/mouse.blp:25
@@ -4012,6 +3662,11 @@ msgstr ""
 msgid "Tunnels and bridges glimpse leaves alone"
 msgstr ""
 
+#: crates/glimpse-settings/blueprints/network.blp:79
+#: crates/glimpse-settings/blueprints/sound.blp:21
+msgid "Configuration"
+msgstr ""
+
 #: crates/glimpse-settings/blueprints/network.blp:84
 #: crates/glimpse-settings/blueprints/network.blp:276
 #: crates/glimpse-settings/blueprints/wifi.blp:242
@@ -4141,7 +3796,6 @@ msgid "Permanent"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/network.blp:290
-#: crates/glimpse-settings/blueprints/wallpaper.blp:143
 #: crates/glimpse-settings/blueprints/wifi.blp:256
 msgid "Random"
 msgstr ""
@@ -4155,176 +3809,105 @@ msgstr ""
 msgid "Do Not Disturb"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:15
-#: crates/glimpse-settings/blueprints/notifications.blp:220
-#: crates/glimpse-settings/blueprints/notifications.blp:230
-msgid "Quiet Hours"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/notifications.blp:37
+#: crates/glimpse-settings/blueprints/notifications.blp:16
 msgid "Pop-Ups"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:40
-#: crates/glimpse-settings/blueprints/notifications.blp:330
+#: crates/glimpse-settings/blueprints/notifications.blp:19
+msgid "Show Pop-Ups"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/notifications.blp:20
+msgid "New notifications still go to the history"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/notifications.blp:24
+#: crates/glimpse-settings/blueprints/notifications.blp:214
 #: crates/glimpse-settings/blueprints/panel.blp:102
+#: crates/glimpse-settings/src/pages/notifications.rs:134
 msgid "Position"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:49
-#: crates/glimpse-settings/blueprints/notifications.blp:339
+#: crates/glimpse-settings/blueprints/notifications.blp:33
+#: crates/glimpse-settings/blueprints/notifications.blp:223
 msgid "Top Left"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:64
-#: crates/glimpse-settings/blueprints/notifications.blp:354
+#: crates/glimpse-settings/blueprints/notifications.blp:48
+#: crates/glimpse-settings/blueprints/notifications.blp:238
 msgid "Top Center"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:80
-#: crates/glimpse-settings/blueprints/notifications.blp:370
+#: crates/glimpse-settings/blueprints/notifications.blp:64
+#: crates/glimpse-settings/blueprints/notifications.blp:254
 #: crates/glimpse-settings/blueprints/windows.blp:122
 msgid "Top Right"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:96
-#: crates/glimpse-settings/blueprints/notifications.blp:386
+#: crates/glimpse-settings/blueprints/notifications.blp:80
+#: crates/glimpse-settings/blueprints/notifications.blp:270
 #: crates/glimpse-settings/blueprints/windows.blp:135
 msgid "Bottom Left"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:112
-#: crates/glimpse-settings/blueprints/notifications.blp:402
+#: crates/glimpse-settings/blueprints/notifications.blp:96
+#: crates/glimpse-settings/blueprints/notifications.blp:286
 msgid "Bottom Center"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:128
-#: crates/glimpse-settings/blueprints/notifications.blp:418
+#: crates/glimpse-settings/blueprints/notifications.blp:112
+#: crates/glimpse-settings/blueprints/notifications.blp:302
 #: crates/glimpse-settings/blueprints/windows.blp:148
 msgid "Bottom Right"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:146
-#: crates/glimpse-settings/blueprints/notifications.blp:436
+#: crates/glimpse-settings/blueprints/notifications.blp:130
+#: crates/glimpse-settings/blueprints/notifications.blp:320
 #: crates/glimpse-settings/blueprints/panel.blp:173
 msgid "Hide After"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:147
-#: crates/glimpse-settings/blueprints/services.blp:358
+#: crates/glimpse-settings/blueprints/notifications.blp:131
+#: crates/glimpse-settings/blueprints/services.blp:312
 msgid "Seconds"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:159
+#: crates/glimpse-settings/blueprints/notifications.blp:143
 msgid "Most at Once"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:171
+#: crates/glimpse-settings/blueprints/notifications.blp:155
 msgid "Send a Test Notification"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:177
+#: crates/glimpse-settings/blueprints/notifications.blp:161
 #: crates/glimpse-widgets/blueprints/power_popover.blp:54
 msgid "History"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:180
-#: crates/glimpse-settings/blueprints/notifications.blp:294
+#: crates/glimpse-settings/blueprints/notifications.blp:164
 msgid "Keep in History"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:192
-#: crates/glimpse-settings/blueprints/services.blp:277
+#: crates/glimpse-settings/blueprints/notifications.blp:176
+#: crates/glimpse-settings/blueprints/services.blp:233
 msgid "Clear History"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:198
-#: crates/glimpse-settings/blueprints/privacy.blp:164
-#: crates/glimpse-settings/blueprints/privacy.blp:197
-#: crates/glimpse-settings/blueprints/privacy.blp:231
-#: crates/glimpse-settings/blueprints/window.blp:165
-#: crates/glimpse-settings/src/pages/notifications.rs:191
-msgid "Apps"
-msgstr ""
-
+#: crates/glimpse-settings/blueprints/notifications.blp:183
 #: crates/glimpse-settings/blueprints/notifications.blp:199
-msgid "Apps appear after their first notification"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/notifications.blp:204
-#: crates/glimpse-settings/blueprints/notifications.blp:315
-#: crates/glimpse-settings/blueprints/notifications.blp:325
+#: crates/glimpse-settings/blueprints/notifications.blp:209
 msgid "On-Screen Display"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:205
+#: crates/glimpse-settings/blueprints/notifications.blp:184
 msgid "Volume, brightness and other changes"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/notifications.blp:259
-msgid "Also"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/notifications.blp:262
-msgid "While a Screen Is Shared"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/notifications.blp:267
-msgid "While an App Is Full Screen"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/notifications.blp:289
-msgid "Show Pop-Ups"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/notifications.blp:299
-msgid "Play Sound"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/notifications.blp:303
-msgid "Ignore Do Not Disturb"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/notifications.blp:307
-msgid "Show on the Lock Screen"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/notifications.blp:437
+#: crates/glimpse-settings/blueprints/notifications.blp:321
 #: crates/glimpse-settings/blueprints/panel.blp:174
-#: crates/glimpse-settings/blueprints/wallpaper.blp:169
+#: crates/glimpse-settings/blueprints/wallpaper.blp:148
 msgid "Milliseconds"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/notifications.blp:450
-msgid "Show For"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/notifications.blp:453
-#: crates/glimpse-settings/blueprints/sound.blp:32
-#: crates/glimpse-settings/blueprints/sound.blp:64
-#: crates/glimpse-settings/blueprints/sound.blp:115
-#: crates/glimpse-settings/blueprints/sound.blp:143
-msgid "Volume"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/notifications.blp:468
-#: crates/glimpse-settings/src/pages/panel.rs:175
-msgid "Keyboard Layout"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/notifications.blp:473
-msgid "Caps Lock and Num Lock"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/notifications.blp:478
-#: crates/glimpse-settings/blueprints/power.blp:60
-msgid "Power Mode"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/notifications.blp:483
-#: crates/glimpse-settings/blueprints/services.blp:69
-#: crates/glimpse-settings/blueprints/services.blp:289
-msgid "Media"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/panel.blp:10
@@ -4333,7 +3916,7 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/panel.blp:54
 #: crates/glimpse-settings/blueprints/window.blp:126
-#: crates/glimpse-settings/src/pages/services.rs:100
+#: crates/glimpse-settings/src/pages/services.rs:85
 msgid "Panel"
 msgstr ""
 
@@ -4346,6 +3929,23 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/panel.blp:109
 msgid "Show On"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/panel.blp:113
+#: crates/glimpse-settings/src/pages/panel.rs:212
+#: crates/glimpse-settings/src/pages/wallpaper.rs:279
+msgid "All Displays"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/panel.blp:114
+#: crates/glimpse-settings/src/pages/wallpaper.rs:275
+msgid "Desk Display"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/panel.blp:115
+#: crates/glimpse-settings/src/pages/panel.rs:214
+#: crates/glimpse-settings/src/pages/wallpaper.rs:276
+msgid "Built-in Display"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/panel.blp:125
@@ -4446,6 +4046,10 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/power.blp:44
 msgid "91 %"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/power.blp:60
+msgid "Power Mode"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/power.blp:64
@@ -4556,10 +4160,9 @@ msgid "Permissions"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/privacy.blp:25
-#: crates/glimpse-settings/blueprints/services.blp:54
-#: crates/glimpse-settings/blueprints/wallpaper.blp:187
 #: crates/glimpse-settings/src/pages/displays.rs:579
-#: crates/glimpse-settings/src/pages/notifications.rs:221
+#: crates/glimpse-settings/src/pages/services.rs:471
+#: crates/glimpse-settings/src/pages/wallpaper.rs:446
 msgid "On"
 msgstr ""
 
@@ -4611,14 +4214,21 @@ msgstr ""
 msgid "Allow Apps to Ask"
 msgstr ""
 
+#: crates/glimpse-settings/blueprints/privacy.blp:164
+#: crates/glimpse-settings/blueprints/privacy.blp:197
+#: crates/glimpse-settings/blueprints/privacy.blp:231
+#: crates/glimpse-settings/blueprints/window.blp:165
+msgid "Apps"
+msgstr ""
+
 #: crates/glimpse-settings/blueprints/privacy.blp:165
 msgid "Apps that asked for your location"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/privacy.blp:168
-#: crates/glimpse-settings/blueprints/services.blp:133
+#: crates/glimpse-settings/blueprints/services.blp:123
 #: crates/glimpse-settings/src/pages/panel.rs:91
-#: crates/glimpse-settings/src/pages/services.rs:103
+#: crates/glimpse-settings/src/pages/services.rs:88
 msgid "Weather"
 msgstr ""
 
@@ -4714,7 +4324,6 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/region.blp:196
 #: crates/glimpse-settings/blueprints/region.blp:209
-#: crates/glimpse-settings/blueprints/services.blp:150
 msgid "From Region"
 msgstr ""
 
@@ -4731,179 +4340,132 @@ msgid "Saturday"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/region.blp:210
-#: crates/glimpse-settings/blueprints/services.blp:151
 msgid "Celsius"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/region.blp:211
-#: crates/glimpse-settings/blueprints/services.blp:152
 msgid "Fahrenheit"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/services.blp:15
-#: crates/glimpse-settings/blueprints/services.blp:109
+#: crates/glimpse-settings/blueprints/services.blp:94
 msgid "Weather and Location"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/services.blp:27
-#: crates/glimpse-settings/blueprints/services.blp:188
+#: crates/glimpse-settings/blueprints/services.blp:167
 msgid "Calendars"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:33
-msgid "2"
+#: crates/glimpse-settings/blueprints/services.blp:67
+#: crates/glimpse-settings/blueprints/services.blp:245
+msgid "Media"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:81
-#: crates/glimpse-settings/blueprints/services.blp:313
+#: crates/glimpse-settings/blueprints/services.blp:79
+#: crates/glimpse-settings/blueprints/services.blp:269
 msgid "Screenshots"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:93
-#: crates/glimpse-settings/blueprints/services.blp:388
-msgid "Automation"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/services.blp:94
-msgid "Run a command when something happens"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/services.blp:121
+#: crates/glimpse-settings/blueprints/services.blp:106
 msgid "Find Location Automatically"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:122
+#: crates/glimpse-settings/blueprints/services.blp:107
 msgid "Uses GeoClue"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:127
-msgid "City"
+#: crates/glimpse-settings/blueprints/services.blp:112
+msgid "Coordinates"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:136
+#: crates/glimpse-settings/blueprints/services.blp:126
 msgid "Provider"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:146
-msgid "Units"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/services.blp:158
-#: crates/glimpse-settings/blueprints/services.blp:211
+#: crates/glimpse-settings/blueprints/services.blp:137
+#: crates/glimpse-settings/blueprints/services.blp:180
 msgid "Update Every"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:159
-#: crates/glimpse-settings/blueprints/services.blp:212
+#: crates/glimpse-settings/blueprints/services.blp:138
+#: crates/glimpse-settings/blueprints/services.blp:181
 msgid "Minutes"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:171
+#: crates/glimpse-settings/blueprints/services.blp:150
 msgid "Forecast"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:172
+#: crates/glimpse-settings/blueprints/services.blp:151
 msgid "Days"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:200
-msgid "Add Calendar"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/services.blp:224
-msgid "Remind Me Before Events"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/services.blp:247
+#: crates/glimpse-settings/blueprints/services.blp:207
 msgid "Clipboard History"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:254
+#: crates/glimpse-settings/blueprints/services.blp:214
 msgid "Entries"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:266
+#: crates/glimpse-settings/blueprints/services.blp:226
 msgid "Keep Images"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:271
-msgid "Clear at Logout"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/services.blp:299
+#: crates/glimpse-settings/blueprints/services.blp:255
 msgid "Download Album Art"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:304
-msgid "Ignored Players"
+#: crates/glimpse-settings/blueprints/services.blp:260
+msgid "Ignored Players, Separated by Commas"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:322
+#: crates/glimpse-settings/blueprints/services.blp:278
 msgid "File"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:325
-#: crates/glimpse-settings/src/pages/services.rs:124
+#: crates/glimpse-settings/blueprints/services.blp:281
+#: crates/glimpse-settings/src/pages/services.rs:291
 msgid "Save To"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:326
-#: crates/glimpse-shot/src/gui/prefs.rs:97
-msgid "Pictures/Screenshots"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/services.blp:336
+#: crates/glimpse-settings/blueprints/services.blp:291
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:39
 #: crates/glimpse-widgets/blueprints/shot_result_page.blp:78
 msgid "File Name"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:343
+#: crates/glimpse-settings/blueprints/services.blp:297
 #: crates/glimpse-widgets/blueprints/shot_shortcuts.blp:6
 msgid "Capture"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:346
+#: crates/glimpse-settings/blueprints/services.blp:300
 msgid "Edit In"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:350
+#: crates/glimpse-settings/blueprints/services.blp:304
 msgid "Overlay"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:370
+#: crates/glimpse-settings/blueprints/services.blp:324
 #: crates/glimpse-widgets/blueprints/shot_capture_page.blp:155
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:93
 msgid "Show Pointer"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:374
+#: crates/glimpse-settings/blueprints/services.blp:328
 msgid "Flash"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/services.blp:379
+#: crates/glimpse-settings/blueprints/services.blp:333
 msgid "Notify When Saved"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/services.blp:397
-msgid "Commands run as you, with no window"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/shortcut.blp:5
 #: crates/glimpse-settings/blueprints/shortcut.blp:42
 msgid "Shortcut"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/shortcut.blp:21
-#: crates/glimpse-settings/blueprints/workspace.blp:21
-#: crates/glimpse-settings/src/pages/network.rs:259
-#: crates/glimpse-settings/src/pages/power.rs:217
-#: crates/glimpse-settings/src/pages/services.rs:207
-#: crates/glimpse-settings/src/pages/shortcuts.rs:291
-#: crates/glimpse-shot/src/gui/result.rs:982
-#: crates/glimpse-widgets/blueprints/shot_shortcuts.blp:141
-#: crates/glimpse-widgets/blueprints/shot_toolbar.blp:505
-msgid "Save"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/shortcut.blp:43
@@ -4959,6 +4521,13 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/sound.blp:26
 msgid "Digital Stereo (HDMI)"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/sound.blp:32
+#: crates/glimpse-settings/blueprints/sound.blp:64
+#: crates/glimpse-settings/blueprints/sound.blp:115
+#: crates/glimpse-settings/blueprints/sound.blp:143
+msgid "Volume"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/sound.blp:37
@@ -5071,108 +4640,68 @@ msgstr ""
 msgid "Current wallpaper"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wallpaper.blp:53
+#: crates/glimpse-settings/blueprints/wallpaper.blp:50
 msgid "Use a Different Wallpaper Here"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wallpaper.blp:62
-#: crates/glimpse-settings/src/pages/wallpaper.rs:210
+#: crates/glimpse-settings/blueprints/wallpaper.blp:59
+#: crates/glimpse-settings/src/pages/mod.rs:408
 msgid "Pictures"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wallpaper.blp:66
+#: crates/glimpse-settings/blueprints/wallpaper.blp:63
 msgid "Add Picture…"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wallpaper.blp:86
+#: crates/glimpse-settings/blueprints/wallpaper.blp:83
+msgid "Picture in Dark Style"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/wallpaper.blp:88
+msgid "Use the Same Picture"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/wallpaper.blp:105
 msgid "Fit"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wallpaper.blp:90
+#: crates/glimpse-settings/blueprints/wallpaper.blp:109
 msgid "Cover"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wallpaper.blp:91
+#: crates/glimpse-settings/blueprints/wallpaper.blp:110
 msgid "Contain"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wallpaper.blp:92
+#: crates/glimpse-settings/blueprints/wallpaper.blp:111
 msgid "Fill"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wallpaper.blp:93
+#: crates/glimpse-settings/blueprints/wallpaper.blp:112
 #: crates/glimpse-settings/src/pages/panel.rs:221
 msgid "Center"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wallpaper.blp:99
+#: crates/glimpse-settings/blueprints/wallpaper.blp:118
+#: crates/glimpse-settings/src/pages/wallpaper.rs:384
 msgid "Background Color"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wallpaper.blp:111
-msgid "Different Picture in Dark Style"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/wallpaper.blp:116
-msgid "Slideshow"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/wallpaper.blp:119
-msgid "Change Picture Automatically"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/wallpaper.blp:123
-msgid "Every"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/wallpaper.blp:127
-msgid "10 Minutes"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/wallpaper.blp:128
-msgid "30 Minutes"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/wallpaper.blp:130
-msgid "Day"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/wallpaper.blp:138
-msgid "Order"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/wallpaper.blp:142
-msgid "In Order"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/wallpaper.blp:155
+#: crates/glimpse-settings/blueprints/wallpaper.blp:134
 msgid "Transition"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wallpaper.blp:168
+#: crates/glimpse-settings/blueprints/wallpaper.blp:147
 msgid "Duration"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wallpaper.blp:181
-#: crates/glimpse-settings/blueprints/wallpaper.blp:205
+#: crates/glimpse-settings/blueprints/wallpaper.blp:160
+#: crates/glimpse-settings/blueprints/wallpaper.blp:183
 msgid "Overview Background"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wallpaper.blp:215
+#: crates/glimpse-settings/blueprints/wallpaper.blp:193
 msgid "Separate Background in the Overview"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/wallpaper.blp:245
-#: crates/glimpse-settings/src/pages/wallpaper.rs:245
-msgid "Picture"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/wallpaper.blp:249
-msgid "Same as Wallpaper"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/wallpaper.blp:250
-msgid "Choose…"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/wifi.blp:10
@@ -5254,7 +4783,7 @@ msgid "5 GHz"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/window.blp:22
-#: crates/glimpse-settings/src/app.rs:71 crates/glimpse-settings/src/app.rs:250
+#: crates/glimpse-settings/src/app.rs:74 crates/glimpse-settings/src/app.rs:279
 msgid "Settings"
 msgstr ""
 
@@ -5274,7 +4803,7 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/window.blp:62
 #: crates/glimpse-settings/src/pages/datetime.rs:267
-#: crates/glimpse-settings/src/pages/mod.rs:389
+#: crates/glimpse-settings/src/pages/mod.rs:513
 msgid "No Results"
 msgstr ""
 
@@ -5286,16 +4815,24 @@ msgstr ""
 msgid "Appearance"
 msgstr ""
 
+#: crates/glimpse-settings/blueprints/window.blp:116
+#: crates/glimpse-settings/src/pages/lock.rs:94
+#: crates/glimpse-settings/src/pages/services.rs:87
+#: crates/glimpse-wallpaper/src/portal/notify.rs:74
+msgid "Wallpaper"
+msgstr ""
+
 #: crates/glimpse-settings/blueprints/window.blp:121
 #: crates/glimpse-settings/blueprints/windows.blp:128
 #: crates/glimpse-settings/blueprints/windows.blp:141
 #: crates/glimpse-settings/blueprints/windows.blp:154
+#: crates/glimpse-settings/src/pages/services.rs:93
 msgid "Lock Screen"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/window.blp:131
 #: crates/glimpse-settings/src/pages/panel.rs:97
-#: crates/glimpse-settings/src/pages/services.rs:101
+#: crates/glimpse-settings/src/pages/services.rs:86
 #: crates/glimpse-widgets/blueprints/notifications_popover.blp:12
 msgid "Notifications"
 msgstr ""
@@ -5345,7 +4882,7 @@ msgstr ""
 msgid "Reset This Page"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/window.blp:233
+#: crates/glimpse-settings/blueprints/window.blp:228
 msgid "About Glimpse"
 msgstr ""
 
@@ -5437,26 +4974,51 @@ msgstr ""
 msgid "Overview"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:269
+#: crates/glimpse-settings/blueprints/windows.blp:129
+#: crates/glimpse-settings/blueprints/windows.blp:142
+#: crates/glimpse-settings/blueprints/windows.blp:155
+msgid "Show Notifications"
+msgstr ""
+
+#: crates/glimpse-settings/src/app.rs:128
+msgid "The setting was not saved"
+msgstr ""
+
+#: crates/glimpse-settings/src/app.rs:301
 #: crates/glimpse-wallpaper/src/portal/notify.rs:145
 #: crates/glimpse-widgets/blueprints/shot_shortcuts.blp:107
 msgid "Undo"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:280
+#: crates/glimpse-settings/src/app.rs:313
+msgid "Your configuration can’t be changed right now"
+msgstr ""
+
+#: crates/glimpse-settings/src/app.rs:320
+#: crates/glimpse-settings/src/app.rs:327
 msgid "Nothing to reset on this page"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:290
+#: crates/glimpse-settings/src/app.rs:321
+#: crates/glimpse-settings/src/app.rs:337
 msgid "Page reset"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:319
+#: crates/glimpse-settings/src/app.rs:377
 msgid "Reset"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:333
+#: crates/glimpse-settings/src/app.rs:391
 msgid "Nothing changed"
+msgstr ""
+
+#: crates/glimpse-settings/src/bind.rs:307
+msgid "Dark style has its own picture"
+msgstr ""
+
+#: crates/glimpse-settings/src/bind.rs:318
+#: crates/glimpse-settings/src/pages/wallpaper.rs:362
+msgid "Choose a Picture"
 msgstr ""
 
 #: crates/glimpse-settings/src/item.rs:127
@@ -5471,22 +5033,30 @@ msgstr ""
 msgid "More Actions"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/about.rs:39
-msgid "Exporting comes with the configuration writer"
+#: crates/glimpse-settings/src/pages/about.rs:139
+msgid "Example Computer"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/about.rs:105
+#: crates/glimpse-settings/src/pages/about.rs:140
+msgid "Example Linux"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/about.rs:158
 #: crates/glimpse-settings/src/pages/displays.rs:384
 #: crates/glimpse-shot/src/gui/overlay.rs:1979
 msgid "Copied"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/about.rs:107
+#: crates/glimpse-settings/src/pages/about.rs:163
 msgid "Device name changed"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/about.rs:110
-msgid "Support reports come with the service checks"
+#: crates/glimpse-settings/src/pages/about.rs:164
+msgid "The device name was not changed"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/appearance.rs:68
+msgid "Set by the GLIMPSE_THEME variable"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/apps.rs:86
@@ -5502,7 +5072,6 @@ msgstr ""
 #: crates/glimpse-settings/src/pages/network.rs:333
 #: crates/glimpse-settings/src/pages/panel.rs:523
 #: crates/glimpse-settings/src/pages/power.rs:260
-#: crates/glimpse-settings/src/pages/services.rs:272
 #: crates/glimpse-settings/src/pages/shortcuts.rs:328
 #: crates/glimpse-settings/src/pages/windows.rs:134
 msgid "Remove"
@@ -5627,13 +5196,21 @@ msgstr ""
 msgid "This layout is already in the list"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/lock.rs:125
-#: crates/glimpse-settings/src/pages/wallpaper.rs:165
-msgid "Choose a Picture"
+#: crates/glimpse-settings/src/pages/lock.rs:175
+msgid "The screen could not be locked"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/lock.rs:136
-msgid "The screen locks here once the page is connected"
+#: crates/glimpse-settings/src/pages/mod.rs:220
+msgid "Your configuration has an error"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/mod.rs:221
+#: crates/glimpse-widgets/blueprints/shot_preferences.blp:10
+msgid "Open File"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/mod.rs:224
+msgid "Your configuration is read-only"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/network.rs:188
@@ -5659,7 +5236,6 @@ msgstr ""
 
 #: crates/glimpse-settings/src/pages/network.rs:332
 #: crates/glimpse-settings/src/pages/power.rs:259
-#: crates/glimpse-settings/src/pages/services.rs:271
 #: crates/glimpse-settings/src/pages/shortcuts.rs:327
 msgid "Edit…"
 msgstr ""
@@ -5668,16 +5244,32 @@ msgstr ""
 msgid "No VPNs"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/notifications.rs:174
+#: crates/glimpse-settings/src/pages/notifications.rs:157
+msgid "On-Screen Display Position"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/notifications.rs:195
+msgid "Do Not Disturb could not be changed"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/notifications.rs:202
+msgid "The notification could not be sent"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/notifications.rs:204
+msgid "Test Notification"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/notifications.rs:205
 msgid "This is how a notification reads"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/notifications.rs:178
-msgid "History cleared"
+#: crates/glimpse-settings/src/pages/notifications.rs:222
+msgid "The history could not be cleared"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/notifications.rs:222
-msgid "History Only"
+#: crates/glimpse-settings/src/pages/notifications.rs:223
+msgid "History cleared"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/panel.rs:61
@@ -5777,6 +5369,10 @@ msgstr ""
 msgid "Battery and power mode"
 msgstr ""
 
+#: crates/glimpse-settings/src/pages/panel.rs:175
+msgid "Keyboard Layout"
+msgstr ""
+
 #: crates/glimpse-settings/src/pages/panel.rs:176
 msgid "The active layout"
 msgstr ""
@@ -5857,36 +5453,52 @@ msgstr ""
 msgid "Logging out comes with the region service"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/services.rs:150
-msgid "Accounts are added when the calendar service is connected"
+#: crates/glimpse-settings/src/pages/services.rs:92
+msgid "Location and Style"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/services.rs:154
+#: crates/glimpse-settings/src/pages/services.rs:241
+msgid "The service could not be restarted"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/services.rs:272
 msgid "Clipboard history cleared"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/services.rs:166
-msgid "Automation removed"
+#: crates/glimpse-settings/src/pages/services.rs:273
+msgid "The clipboard history could not be cleared"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/services.rs:189
-msgid "Calendars and Automation"
+#: crates/glimpse-settings/src/pages/services.rs:325
+msgid "Weather Updates"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/services.rs:206
-msgid "Edit Automation"
+#: crates/glimpse-settings/src/pages/services.rs:336
+msgid "Calendar Updates"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/services.rs:237
+#: crates/glimpse-settings/src/pages/services.rs:475
+msgid "Your screenshots folder"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/services.rs:484
 msgid "Stopped unexpectedly"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/services.rs:245
+#: crates/glimpse-settings/src/pages/services.rs:493
 msgid "Running"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/services.rs:278
-msgid "No automations"
+#: crates/glimpse-settings/src/pages/services.rs:494
+msgid "Not Running"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/services.rs:504
+msgid "No services found"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/services.rs:518
+msgid "No calendars"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/shortcuts.rs:62
@@ -5949,12 +5561,28 @@ msgstr ""
 msgid "Playing on the right speaker"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wallpaper.rs:212
+#: crates/glimpse-settings/src/pages/wallpaper.rs:308
+msgid "Wallpapers per Display"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wallpaper.rs:346
 msgid "Add Picture"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wallpaper.rs:229
+#: crates/glimpse-settings/src/pages/wallpaper.rs:355
 msgid "This picture can’t be opened"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wallpaper.rs:426
+msgid "Overview Blur"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wallpaper.rs:437
+msgid "Same as Wallpaper"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wallpaper.rs:563
+msgid "Same Picture"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/wifi.rs:101
@@ -6091,6 +5719,10 @@ msgstr ""
 
 #: crates/glimpse-shot/src/gui/overlay.rs:1805
 msgid "{size} · scaled {percent}%"
+msgstr ""
+
+#: crates/glimpse-shot/src/gui/prefs.rs:97
+msgid "Pictures/Screenshots"
 msgstr ""
 
 #: crates/glimpse-shot/src/gui/prefs.rs:115
@@ -6489,10 +6121,6 @@ msgstr ""
 msgid "config.toml is invalid or read-only, so nothing here can be saved"
 msgstr ""
 
-#: crates/glimpse-widgets/blueprints/shot_preferences.blp:10
-msgid "Open File"
-msgstr ""
-
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:19
 msgid "Saving"
 msgstr ""
@@ -6540,6 +6168,30 @@ msgstr ""
 
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:106
 msgid "Annotations"
+msgstr ""
+
+#: crates/glimpse-widgets/blueprints/shot_preferences.blp:117
+#: crates/glimpse-widgets/blueprints/shot_preferences.blp:122
+#: crates/glimpse-widgets/blueprints/shot_toolbar.blp:255
+msgid "Red"
+msgstr ""
+
+#: crates/glimpse-widgets/blueprints/shot_preferences.blp:138
+#: crates/glimpse-widgets/blueprints/shot_preferences.blp:143
+#: crates/glimpse-widgets/blueprints/shot_toolbar.blp:275
+msgid "Yellow"
+msgstr ""
+
+#: crates/glimpse-widgets/blueprints/shot_preferences.blp:159
+#: crates/glimpse-widgets/blueprints/shot_preferences.blp:164
+#: crates/glimpse-widgets/blueprints/shot_toolbar.blp:295
+msgid "Green"
+msgstr ""
+
+#: crates/glimpse-widgets/blueprints/shot_preferences.blp:180
+#: crates/glimpse-widgets/blueprints/shot_preferences.blp:185
+#: crates/glimpse-widgets/blueprints/shot_toolbar.blp:315
+msgid "Blue"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:201
@@ -7162,6 +6814,18 @@ msgstr ""
 
 #: data/me.aresa.Glimpse.Lens.desktop:11
 msgid "magnifier;zoom;lens;enlarge;"
+msgstr ""
+
+#: data/me.aresa.Glimpse.SettingsApp.desktop:3
+msgid "Glimpse Settings"
+msgstr ""
+
+#: data/me.aresa.Glimpse.SettingsApp.desktop:4
+msgid "Change how your glimpse desktop looks and behaves"
+msgstr ""
+
+#: data/me.aresa.Glimpse.SettingsApp.desktop:11
+msgid "preferences;wallpaper;appearance;lock;notifications;"
 msgstr ""
 
 #: data/me.aresa.Glimpse.Shot.Annotate.desktop:3

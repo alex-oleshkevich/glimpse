@@ -1,4 +1,4 @@
-# Step 1: the app shell and the config pages (bead glimpse-wwzdw.2), awaiting approval
+# Step 1: the app shell and the config pages (bead glimpse-wwzdw.2), approved 2026-12-22
 
 ## Header
 
@@ -299,9 +299,9 @@ from the config table and no others.
 
 ## Decisions
 
-1. Awaiting the user: hide the 17 unfinished pages unless `--sample` is given, so the app never mixes real
+1. User, 2026-12-22: hide the 17 unfinished pages unless `--sample` is given, so the app never mixes real
    and sample settings.
-2. Awaiting the user: remove rows that have no setting behind them, instead of showing them disabled.
+2. User, 2026-12-22: remove rows that have no setting behind them, instead of showing them disabled.
 3. The branch `feat/dbus-api` landed as #36, so the clients cited here are the merged ones.
 4. Reset removes the user's key rather than writing the default, so `/etc` and later defaults still apply.
 5. Reviews run 2026-12-22 against `f38f99f8`: bloat, integration, self-consistency and a citation sweep by the author;
@@ -312,4 +312,16 @@ from the config table and no others.
 
 ## Deviations
 
-(none yet)
+1. `set_item(document, path, item)` replaces `write_keys(path, changes)`: the store applies the same edit to the
+   file and to its own copy of the config, so rows that depend on another row react at once.
+2. The unit list lives in `glimpse-settings/src/units.rs`, not `glimpse-services`: only this app needs it, and
+   `glimpse-services` would pull audio and Bluetooth into the settings binary.
+3. `Access` carries no text; the reason goes to the log. `edit` and `set` return the refusal so the row can show it.
+4. The export dialog and its menu item are removed with the About rows, and the automation dialog with its row.
+5. Verification 5 ran for notifications only, off-screen on a private bus. The wallpaper and panel need a nested
+   compositor, which opens a window, so they are on the manual list.
+6. Removing a key keeps every comment line, so a table emptied by a reset goes away and its comments stay. A new
+   table goes below the comments that end the file.
+7. Picture settings are rows that open the file picker, with a clear button, instead of a "Picture…" combo entry: a
+   combo cannot pick the same entry twice. The dark picture also works per display.
+8. `--sample` and `--config-dir` open their own window instead of reaching a running one.

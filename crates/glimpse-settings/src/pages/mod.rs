@@ -22,21 +22,23 @@ mod wallpaper;
 mod wifi;
 mod windows;
 
-pub use about::export_dialog;
-
 use std::any::Any;
 use std::cell::Cell;
 use std::ops::Deref;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
 use adw::prelude::*;
 use clap::ValueEnum;
+use gettextrs::gettext;
 use gtk4::{gio, glib};
 use relm4::{Component, ComponentController, Controller};
 
+use crate::bind::Bindings;
 use crate::changes::Snapshot;
 use crate::cli::Sample;
+use crate::store::{Access, Store};
 use crate::ui::Dialogs;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, ValueEnum)]
@@ -66,6 +68,20 @@ pub enum Page {
     About,
 }
 
+impl Page {
+    pub fn ready(self) -> bool {
+        matches!(
+            self,
+            Self::Appearance
+                | Self::Wallpaper
+                | Self::Lock
+                | Self::Notifications
+                | Self::Services
+                | Self::About
+        )
+    }
+}
+
 pub struct Undo(pub Box<dyn Fn() + Send>);
 
 impl std::fmt::Debug for Undo {
@@ -78,8 +94,6 @@ impl std::fmt::Debug for Undo {
 pub enum Output {
     Toast(String),
     Undo(String, Undo),
-    Open(Page, &'static str),
-    Export,
 }
 
 pub fn undo<M: Clone + Send + 'static>(
@@ -101,6 +115,7 @@ pub struct Loaded {
     pub dialogs: Vec<adw::Dialog>,
     pub defaults: Snapshot,
     pub lists: Option<Lists>,
+    pub bindings: Option<Rc<Bindings>>,
     _controller: Rc<dyn Any>,
 }
 
@@ -173,6 +188,47 @@ where
     loaded
 }
 
+fn launch_bound<C>(store: &Rc<Store>, sender: &relm4::Sender<Output>) -> Loaded
+where
+    C: Component<Init = Rc<Bindings>, Output = Output>,
+    C::Root: Deref<Target = adw::ToolbarView> + Dialogs,
+{
+    let bindings = Rc::new(Bindings::new(store));
+    let mut loaded = launch::<C>(Rc::clone(&bindings), sender);
+    loaded.bindings = Some(bindings);
+    let banner = adw::Banner::new("");
+    loaded.view.add_top_bar(&banner);
+    let file = store.file().map(gio::File::for_path);
+    banner.connect_button_clicked(move |banner| {
+        let window = banner.root().and_downcast::<gtk4::Window>();
+        gtk4::FileLauncher::new(file.as_ref()).launch(
+            window.as_ref(),
+            gio::Cancellable::NONE,
+            |opened| {
+                if let Err(error) = opened {
+                    tracing::warn!(%error, "cannot open the configuration");
+                }
+            },
+        );
+    });
+    store.connect_changed(move |store| {
+        let access = store.access();
+        banner.set_revealed(access != Access::Ready);
+        match access {
+            Access::Ready => {}
+            Access::Invalid => {
+                banner.set_title(&gettext("Your configuration has an error"));
+                banner.set_button_label(Some(&gettext("Open File")));
+            }
+            Access::ReadOnly => {
+                banner.set_title(&gettext("Your configuration is read-only"));
+                banner.set_button_label(None);
+            }
+        }
+    });
+    loaded
+}
+
 fn start<C>(init: C::Init, sender: &relm4::Sender<Output>) -> (Rc<Controller<C>>, Loaded)
 where
     C: Component<Output = Output>,
@@ -208,12 +264,18 @@ where
         view,
         dialogs,
         lists: None,
+        bindings: None,
         _controller: controller.clone(),
     };
     (controller, loaded)
 }
 
-pub fn load(page: Page, sample: Sample, sender: &relm4::Sender<Output>) -> Loaded {
+pub fn load(
+    page: Page,
+    sample: Sample,
+    store: &Rc<Store>,
+    sender: &relm4::Sender<Output>,
+) -> Loaded {
     match page {
         Page::Wifi => launch::<wifi::Wifi>(sample.adapters, sender),
         Page::Network => launch::<network::Network>((), sender),
@@ -222,12 +284,12 @@ pub fn load(page: Page, sample: Sample, sender: &relm4::Sender<Output>) -> Loade
         Page::Sound => launch::<sound::Sound>((), sender),
         Page::Power => launch_kept::<power::Power>((), sender),
         Page::Color => launch::<color::Color>(sample.compositor, sender),
-        Page::Appearance => launch::<appearance::Appearance>((), sender),
-        Page::Wallpaper => launch::<wallpaper::Wallpaper>((), sender),
-        Page::Lock => launch::<lock::Lock>((), sender),
+        Page::Appearance => launch_bound::<appearance::Appearance>(store, sender),
+        Page::Wallpaper => launch_bound::<wallpaper::Wallpaper>(store, sender),
+        Page::Lock => launch_bound::<lock::Lock>(store, sender),
         Page::Panel => launch_kept::<panel::Panel>((), sender),
-        Page::Notifications => launch_kept::<notifications::Notifications>((), sender),
-        Page::Services => launch_kept::<services::Services>((), sender),
+        Page::Notifications => launch_bound::<notifications::Notifications>(store, sender),
+        Page::Services => launch_bound::<services::Services>(store, sender),
         Page::Keyboard => launch_kept::<keyboard::Keyboard>((), sender),
         Page::Mouse => launch::<mouse::Mouse>((), sender),
         Page::Shortcuts => launch_kept::<shortcuts::Shortcuts>((), sender),
@@ -237,7 +299,7 @@ pub fn load(page: Page, sample: Sample, sender: &relm4::Sender<Output>) -> Loade
         Page::Accessibility => launch::<accessibility::Accessibility>((), sender),
         Page::Datetime => launch_kept::<datetime::Datetime>((), sender),
         Page::Region => launch::<region::Region>((), sender),
-        Page::About => launch::<about::About>(sample.compositor, sender),
+        Page::About => launch::<about::About>(sample, sender),
     }
 }
 
@@ -290,6 +352,68 @@ fn choose_file(row: &adw::ComboRow, at: u32, title: String) {
             },
         );
     });
+}
+
+fn attempt(
+    sender: &relm4::Sender<Output>,
+    done: Option<String>,
+    failed: String,
+    work: impl Future<Output = anyhow::Result<()>> + Send + 'static,
+) {
+    let sender = sender.clone();
+    relm4::spawn(async move {
+        let toast = match work.await {
+            Ok(()) => done,
+            Err(error) => {
+                tracing::warn!("{error:#}");
+                Some(failed)
+            }
+        };
+        if let Some(toast) = toast {
+            let _ = sender.send(Output::Toast(toast));
+        }
+    });
+}
+
+pub fn glimpse_is_dark(config: &glimpse_config::Config) -> bool {
+    match config.appearance.color_scheme {
+        glimpse_config::ColorScheme::Dark => true,
+        glimpse_config::ColorScheme::Light => false,
+        glimpse_config::ColorScheme::Desktop => adw::StyleManager::default().is_dark(),
+    }
+}
+
+fn displays(widget: &impl IsA<gtk4::Widget>) -> Vec<(String, String)> {
+    let monitors = widget.display().monitors();
+    (0..monitors.n_items())
+        .filter_map(|at| monitors.item(at).and_downcast::<gtk4::gdk::Monitor>())
+        .filter_map(|monitor| {
+            let connector = monitor.connector()?.to_string();
+            let label = match monitor.model() {
+                Some(model) => format!("{} ({connector})", glimpse_utils::clean(&model, 60)),
+                None => connector.clone(),
+            };
+            Some((connector, label))
+        })
+        .collect()
+}
+
+pub fn pick_picture(
+    parent: &impl IsA<gtk4::Widget>,
+    title: &str,
+    picked: impl FnOnce(Option<PathBuf>) + 'static,
+) {
+    let images = gtk4::FileFilter::new();
+    images.add_mime_type("image/*");
+    images.set_name(Some(&gettext("Pictures")));
+    let window = parent.root().and_downcast::<gtk4::Window>();
+    gtk4::FileDialog::builder()
+        .title(title)
+        .default_filter(&images)
+        .build()
+        .open(window.as_ref(), gio::Cancellable::NONE, move |file| {
+            picked(file.ok().and_then(|file| file.path()));
+        });
 }
 
 fn choose_folder(row: &adw::ActionRow, title: String) {
@@ -386,7 +510,7 @@ fn picker(
         ));
     }
     let nothing = adw::ActionRow::builder()
-        .title(gettextrs::gettext("No Results"))
+        .title(gettext("No Results"))
         .sensitive(false)
         .visible(false)
         .build();

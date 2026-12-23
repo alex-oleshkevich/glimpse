@@ -1,5 +1,7 @@
 use relm4::ComponentController;
 
+use std::path::PathBuf;
+
 use super::*;
 use crate::cli::Compositor;
 use crate::search::descend;
@@ -23,16 +25,19 @@ impl Harness {
     }
 
     fn with_adapters(adapters: u8) -> Self {
+        Self::start(Sample {
+            on: true,
+            compositor: Compositor::Hyprland,
+            adapters,
+        })
+    }
+
+    fn start(sample: Sample) -> Self {
         gtk::init().expect("a display");
         adw::init().expect("libadwaita");
         gio::resources_register_include!("glimpse-settings.gresource").expect("resources");
         crate::ui::load_styles();
-        let app = App::builder()
-            .launch(Sample {
-                compositor: Compositor::Hyprland,
-                adapters,
-            })
-            .detach();
+        let app = App::builder().launch(sample).detach();
         app.widget().present();
         wait(200);
         Self { app }
@@ -51,7 +56,7 @@ impl Harness {
         let app = self.app.model();
         let loaded = &app.pages[&app.current.expect("a page")];
         let mut roots: Vec<gtk::Widget> = vec![loaded.view.clone().upcast()];
-        roots.extend(loaded.dialogs.iter().map(|dialog| dialog.clone().upcast()));
+        roots.extend(loaded.dialogs.iter().filter_map(|dialog| dialog.child()));
         let mut found = None;
         for root in roots {
             descend(&root, &mut |widget| {
@@ -440,4 +445,447 @@ fn every_row_that_opens_a_dialog_opens_one() {
         }
     }
     assert!(opened > 20, "{opened}");
+}
+
+struct Live {
+    harness: Harness,
+    file: PathBuf,
+    _dir: tempfile::TempDir,
+}
+
+const CONFIG: &str = "# mine\n[appearance]\nblur = false # glass\n\n[osd]\nduration = 2000\n";
+
+fn live(user: &str, system: &str) -> Live {
+    let dir = tempfile::tempdir().expect("a temporary directory");
+    let (own, below) = (dir.path().join("own"), dir.path().join("home/glimpse"));
+    for (root, text) in [(&own, user), (&below, system)] {
+        std::fs::create_dir_all(root).expect("creates");
+        std::fs::write(root.join("config.toml"), text).expect("writes");
+    }
+    unsafe { std::env::set_var("XDG_CONFIG_HOME", dir.path().join("home")) };
+    glimpse_config::init(Some(own.clone()));
+    let harness = Harness::start(Sample {
+        on: false,
+        compositor: Compositor::Niri,
+        adapters: 1,
+    });
+    wait(500);
+    Live {
+        harness,
+        file: own.join("config.toml"),
+        _dir: dir,
+    }
+}
+
+impl Live {
+    fn text(&self) -> String {
+        std::fs::read_to_string(&self.file).expect("reads")
+    }
+
+    fn banner(&self) -> adw::Banner {
+        self.harness.find(|_: &adw::Banner| true).expect("a banner")
+    }
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_change_is_saved_and_the_rest_of_the_file_is_kept() {
+    let live = live(CONFIG, "");
+    let blur: adw::SwitchRow = live.harness.row("Blur Behind Panels");
+    assert!(!blur.is_active());
+    blur.set_active(true);
+    wait(1000);
+    assert_eq!(live.text(), CONFIG.replace("blur = false", "blur = true"));
+    assert!(blur.is_active());
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_hand_edit_moves_the_row_and_writes_nothing() {
+    let live = live(CONFIG, "");
+    let blur: adw::SwitchRow = live.harness.row("Blur Behind Panels");
+    let edited = CONFIG.replace("blur = false", "blur = true");
+    std::fs::write(&live.file, &edited).expect("writes");
+    let written = std::fs::metadata(&live.file).expect("metadata").modified();
+    wait(1500);
+    assert!(blur.is_active());
+    assert_eq!(live.text(), edited);
+    let after = std::fs::metadata(&live.file).expect("metadata").modified();
+    assert_eq!(after.expect("a time"), written.expect("a time"));
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn dragging_writes_the_last_value_once() {
+    use std::os::unix::fs::MetadataExt;
+    let live = live(CONFIG, "");
+    live.harness.send(Input::Open(Page::Lock, None));
+    let row: adw::ActionRow = live.harness.row("Blur");
+    let mut scale = None;
+    descend(row.upcast_ref(), &mut |widget| {
+        scale = scale
+            .take()
+            .or(widget.downcast_ref::<gtk::Scale>().cloned());
+        true
+    });
+    let scale = scale.expect("a scale");
+    let inode = || std::fs::metadata(&live.file).expect("metadata").ino();
+    let mut seen = vec![inode()];
+    for step in 1..=50 {
+        scale.set_value(step.into());
+        wait(10);
+    }
+    for _ in 0..150 {
+        wait(10);
+        if seen.last() != Some(&inode()) {
+            seen.push(inode());
+        }
+    }
+    assert_eq!(seen.len(), 2, "one replacement of the file");
+    assert!(live.text().contains("blur-radius = 50"), "{}", live.text());
+    assert_eq!(scale.value(), 50.0);
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn closing_the_window_saves_the_last_change() {
+    let live = live(CONFIG, "");
+    live.harness
+        .row::<adw::SwitchRow>("Blur Behind Panels")
+        .set_active(true);
+    live.harness.app.widget().close();
+    assert!(live.text().contains("blur = true"));
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_file_name_glimpse_rejects_is_marked_and_not_saved() {
+    let live = live(CONFIG, "");
+    live.harness.send(Input::Open(
+        Page::Services,
+        Some("screenshots_dialog".into()),
+    ));
+    let name: adw::EntryRow = live.harness.row("File Name");
+    name.set_text("no-extension");
+    name.emit_by_name::<()>("apply", &[]);
+    wait(900);
+    assert!(name.has_css_class("error"));
+    assert_eq!(name.text(), "no-extension");
+    assert_eq!(live.text(), CONFIG);
+    name.set_text("%Y.png");
+    name.emit_by_name::<()>("apply", &[]);
+    wait(900);
+    assert!(!name.has_css_class("error"));
+    assert!(live.text().contains("filename = \"%Y.png\""));
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_broken_file_locks_the_rows_until_it_is_fixed() {
+    let live = live(CONFIG, "");
+    let blur: adw::SwitchRow = live.harness.row("Blur Behind Panels");
+    for broken in ["[appearance\n", "[appearance]\nblurr = true\n"] {
+        std::fs::write(&live.file, broken).expect("writes");
+        wait(1200);
+        assert!(live.banner().is_revealed(), "{broken}");
+        assert!(!blur.is_sensitive());
+        assert_eq!(live.text(), broken);
+        std::fs::write(&live.file, CONFIG).expect("writes");
+        wait(1200);
+        assert!(!live.banner().is_revealed());
+        assert!(blur.is_sensitive());
+    }
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_file_broken_at_startup_recovers_without_a_restart() {
+    let live = live("[appearance\n", "");
+    let blur: adw::SwitchRow = live.harness.row("Blur Behind Panels");
+    assert!(live.banner().is_revealed() && !blur.is_sensitive());
+    let fixed = CONFIG.replace("blur = false", "blur = true");
+    std::fs::write(&live.file, fixed).expect("writes");
+    wait(1200);
+    assert!(!live.banner().is_revealed() && blur.is_sensitive() && blur.is_active());
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_refused_write_returns_the_row_and_says_read_only() {
+    use std::os::unix::fs::PermissionsExt;
+    let live = live(CONFIG, "");
+    let blur: adw::SwitchRow = live.harness.row("Blur Behind Panels");
+    let mode = std::fs::Permissions::from_mode(0o444);
+    std::fs::set_permissions(&live.file, mode).expect("a mode");
+    blur.set_active(true);
+    wait(1200);
+    assert_eq!(live.text(), CONFIG);
+    assert!(!blur.is_active() && !blur.is_sensitive());
+    assert_eq!(live.banner().title(), "Your configuration is read-only");
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn reset_uncovers_the_value_below_and_undo_restores_the_file() {
+    let below = "[appearance]\ntheme-variant = \"etc\"\n";
+    let own = "[appearance]\ntheme-variant = \"own\" # mine\n\n[osd]\nduration = 2000\n";
+    let live = live(own, below);
+    let variant: adw::EntryRow = live.harness.row("Variant");
+    assert_eq!(variant.text(), "own");
+    let undo = live
+        .harness
+        .app
+        .model()
+        .store
+        .reset(&[&["appearance", "theme-variant"]]);
+    wait(1200);
+    assert_eq!(live.text(), "[osd]\nduration = 2000\n");
+    assert_eq!(variant.text(), "etc");
+    undo();
+    wait(1200);
+    assert!(live.text().contains("theme-variant = \"own\" # mine"));
+    assert_eq!(variant.text(), "own");
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn the_page_reset_leaves_other_pages_alone() {
+    let live = live(CONFIG, "");
+    live.harness.send(Input::Reset);
+    wait(1000);
+    assert!(!live.text().contains("blur"), "{}", live.text());
+    assert!(live.text().contains("duration = 2000"));
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn resetting_a_location_leaves_a_file_that_loads() {
+    let place = "[geolocation]\nprovider = \"manual\"\nlatitude = 1.5\nlongitude = 2.5\n";
+    let live = live(place, "");
+    live.harness
+        .send(Input::Open(Page::Services, Some("weather_dialog".into())));
+    let automatic: adw::SwitchRow = live.harness.row("Find Location Automatically");
+    assert!(!automatic.is_active());
+    live.harness.send(Input::Reset);
+    wait(1000);
+    assert_eq!(live.text(), "");
+    assert!(automatic.is_active());
+    assert!(glimpse_config::load(glimpse_config::Documents::Config).is_ok());
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn refusing_to_give_a_location_turns_the_switch_back_on() {
+    let live = live(CONFIG, "");
+    live.harness
+        .send(Input::Open(Page::Services, Some("weather_dialog".into())));
+    let automatic: adw::SwitchRow = live.harness.row("Find Location Automatically");
+    automatic.set_active(false);
+    wait(400);
+    let dialog = live.harness.dialog().expect("a dialog");
+    assert_eq!(dialog.title(), "Your Location");
+    dialog.force_close();
+    wait(600);
+    assert!(automatic.is_active());
+    assert_eq!(live.text(), CONFIG);
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn only_finished_pages_are_listed_and_searched() {
+    let live = live(CONFIG, "");
+    let ready = [
+        Page::Appearance,
+        Page::Wallpaper,
+        Page::Lock,
+        Page::Notifications,
+        Page::Services,
+        Page::About,
+    ];
+    let listed: Vec<Page> = {
+        let app = live.harness.app.model();
+        app.items.iter().map(|(page, _)| *page).collect()
+    };
+    assert_eq!(listed, ready);
+    live.harness.send(Input::Open(Page::Wifi, None));
+    assert_eq!(live.harness.app.model().current, Some(Page::Appearance));
+    for page in ready {
+        let at = live.harness.app.model().item(page).expect("listed").index();
+        live.harness.send(Input::Picked(at));
+        assert_eq!(live.harness.app.model().current, Some(page));
+        assert_eq!(live.harness.app.model().shell.sidebar.selected(), at);
+    }
+    live.harness.send(Input::Search(true));
+    let app = live.harness.app.model();
+    assert!(!app.targets.is_empty());
+    assert!(
+        app.targets
+            .iter()
+            .all(|(_, target)| ready.contains(&target.page))
+    );
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn every_number_is_accepted_at_both_ends_of_its_range() {
+    let harness = Harness::new();
+    let mut tried = 0;
+    for page in Page::value_variants().iter().filter(|page| page.ready()) {
+        harness.send(Input::Open(*page, None));
+        let mut adjustments = Vec::new();
+        {
+            let app = harness.app.model();
+            let loaded = &app.pages[page];
+            let mut roots: Vec<gtk::Widget> = vec![loaded.view.clone().upcast()];
+            roots.extend(loaded.dialogs.iter().filter_map(|dialog| dialog.child()));
+            for root in roots {
+                descend(&root, &mut |widget| {
+                    if let Some(row) = widget.downcast_ref::<adw::SpinRow>() {
+                        adjustments.push((row.title().to_string(), row.adjustment()));
+                    } else if let Some(scale) = widget.downcast_ref::<gtk::Scale>() {
+                        adjustments.push(("scale".into(), scale.adjustment()));
+                    }
+                    true
+                });
+            }
+        }
+        for (title, adjustment) in adjustments {
+            for wanted in [adjustment.lower(), adjustment.upper()] {
+                adjustment.set_value(wanted);
+                harness.app.model().store.show();
+                assert_eq!(adjustment.value(), wanted, "{page:?} {title}");
+                tried += 1;
+            }
+        }
+    }
+    assert!(tried >= 30, "{tried}");
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn ignored_players_are_tidied_and_still_follow_the_file() {
+    let live = live(CONFIG, "");
+    live.harness
+        .send(Input::Open(Page::Services, Some("media_dialog".into())));
+    let players: adw::EntryRow = live.harness.row("Ignored Players, Separated by Commas");
+    players.set_text("spotify,,vlc ");
+    players.emit_by_name::<()>("apply", &[]);
+    wait(1000);
+    assert_eq!(players.text(), "spotify, vlc");
+    assert!(live.text().contains("ignore = [\"spotify\", \"vlc\"]"));
+    live.harness.send(Input::Reset);
+    wait(1000);
+    assert_eq!(players.text(), "");
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn an_interval_that_is_not_whole_minutes_is_shown_and_left_alone() {
+    let place = "[weather]\npoll-interval = 700\n";
+    let live = live(place, "");
+    live.harness
+        .send(Input::Open(Page::Services, Some("weather_dialog".into())));
+    let every: adw::SpinRow = live.harness.row("Update Every");
+    assert_eq!(every.text().replace(',', "."), "11.67");
+    every.update();
+    wait(1000);
+    assert_eq!(live.text(), place);
+    every.set_value(20.0);
+    wait(1000);
+    assert!(live.text().contains("poll-interval = 1200"));
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn reset_on_a_broken_file_does_not_claim_to_have_worked() {
+    let live = live("[appearance\n", "");
+    live.harness.send(Input::Reset);
+    let mut texts = Vec::new();
+    descend(live.harness.app.widget().upcast_ref(), &mut |widget| {
+        if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+            texts.push(label.text().to_string());
+        }
+        true
+    });
+    assert!(
+        texts.iter().any(|text| text.contains("can’t be changed")),
+        "{texts:?}"
+    );
+    assert!(!texts.iter().any(|text| text == "Page reset"));
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn filling_a_focused_entry_does_not_offer_to_apply_it() {
+    let harness = Harness::new();
+    harness.send(Input::Open(Page::About, None));
+    let name: adw::EntryRow = harness.row("Device Name");
+    name.grab_focus();
+    let offered = || {
+        let apply = |button: &gtk::Button| button.tooltip_text().is_some_and(|tip| tip == "Apply");
+        harness.find(|button: &gtk::Button| apply(button) && button.is_mapped())
+    };
+    name.set_text("edited");
+    wait(200);
+    assert!(offered().is_some());
+    crate::bind::fill(&name, "from the system");
+    wait(200);
+    assert!(offered().is_none());
+}
+
+#[test]
+fn previews_use_the_glimpse_style_and_not_the_desktop_one() {
+    let mut config = glimpse_config::Config::default();
+    config.appearance.desktop_color_scheme = glimpse_config::DesktopColorScheme::Light;
+    assert!(crate::pages::glimpse_is_dark(&config));
+    config.appearance.color_scheme = glimpse_config::ColorScheme::Light;
+    assert!(!crate::pages::glimpse_is_dark(&config));
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn the_normal_animation_speed_sits_in_the_middle() {
+    let live = live("[appearance]\nanimation-speed = 1.0\n", "");
+    live.harness.send(Input::Open(Page::Appearance, None));
+    let scale: gtk::Scale = live.harness.find(|_: &gtk::Scale| true).expect("a slider");
+    let speed = scale.adjustment();
+    assert_eq!(speed.value(), (speed.lower() + speed.upper()) / 2.0);
+    for (position, written) in [(1.0, "10.0"), (-1.0, "0.1"), (0.3, "2.0"), (0.0, "1.0")] {
+        speed.set_value(position);
+        wait(1000);
+        let line = format!("animation-speed = {written}\n");
+        assert!(live.text().contains(&line), "{}", live.text());
+    }
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn wallpaper_pictures_keep_their_size_in_a_tall_window() {
+    let harness = Harness::new();
+    harness.app.widget().set_default_size(1400, 1100);
+    harness.send(Input::Open(Page::Wallpaper, None));
+    wait(500);
+    let picture = |name: &str| {
+        harness
+            .find(|picture: &gtk::Picture| {
+                picture.paintable().is_some()
+                    && picture.alternative_text().is_some_and(|text| text == name)
+            })
+            .unwrap_or_else(|| panic!("no picture {name}"))
+    };
+    let preview = picture("Current wallpaper");
+    assert_eq!((preview.width(), preview.height()), (320, 180));
+    assert_eq!(picture("1.jpg").height(), 100);
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_single_change_is_saved_without_waiting() {
+    let live = live(CONFIG, "");
+    live.harness.send(Input::Open(Page::Appearance, None));
+    let blur: adw::SwitchRow = live.harness.row("Blur Behind Panels");
+    let line = format!("blur = {}", !blur.is_active());
+    blur.set_active(!blur.is_active());
+    wait(200);
+    assert!(live.text().contains(&line), "{}", live.text());
 }

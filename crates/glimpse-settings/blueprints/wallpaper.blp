@@ -19,13 +19,14 @@ Adw.ToolbarView root {
             "card",
           ]
 
-          Gtk.Picture preview {
-            hexpand: true;
-            vexpand: true;
-            alternative-text: _("Current wallpaper");
+          Gtk.Overlay {
+            [overlay]
+            Gtk.Picture preview {
+              alternative-text: _("Current wallpaper");
 
-            accessibility {
-              label: _("Current wallpaper");
+              accessibility {
+                label: _("Current wallpaper");
+              }
             }
           }
         }
@@ -41,11 +42,7 @@ Adw.ToolbarView root {
         ]
 
         model: Gtk.StringList {
-          strings [
-            _("All Displays"),
-            _("Desk Display"),
-            _("Built-in Display"),
-          ]
+          strings []
         };
       }
 
@@ -81,6 +78,28 @@ Adw.ToolbarView root {
       }
     }
 
+    Adw.PreferencesGroup dark_options {
+      Adw.ActionRow dark_picture {
+        title: _("Picture in Dark Style");
+        activatable: true;
+
+        Gtk.Button dark_picture_clear {
+          icon-name: "edit-clear-symbolic";
+          tooltip-text: _("Use the Same Picture");
+          valign: center;
+
+          styles [
+            "flat",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "folder-open-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+
     Adw.PreferencesGroup options {
       Adw.ComboRow fit {
         title: _("Fit");
@@ -105,46 +124,6 @@ Adw.ToolbarView root {
             with-alpha: false;
           };
         }
-      }
-
-      Adw.SwitchRow dark_picture {
-        title: _("Different Picture in Dark Style");
-      }
-    }
-
-    Adw.PreferencesGroup {
-      title: _("Slideshow");
-
-      Adw.SwitchRow slideshow {
-        title: _("Change Picture Automatically");
-      }
-
-      Adw.ComboRow interval {
-        title: _("Every");
-
-        model: Gtk.StringList {
-          strings [
-            _("10 Minutes"),
-            _("30 Minutes"),
-            _("Hour"),
-            _("Day"),
-          ]
-        };
-
-        selected: 2;
-      }
-
-      Adw.ComboRow order {
-        title: _("Order");
-
-        model: Gtk.StringList {
-          strings [
-            _("In Order"),
-            _("Random"),
-          ]
-        };
-
-        selected: 1;
       }
     }
 
@@ -183,8 +162,7 @@ Adw.ToolbarView root {
         action-name: "dialog.open";
         action-target: "'backdrop_dialog'";
 
-        Gtk.Label {
-          label: _("On");
+        Gtk.Label backdrop_value {
           ellipsize: end;
 
           styles [
@@ -221,7 +199,7 @@ Adw.Dialog backdrop_dialog {
         Adw.ActionRow {
           title: _("Blur");
 
-          Gtk.Scale {
+          Gtk.Scale backdrop_blur {
             width-request: 220;
             hexpand: true;
             valign: center;
@@ -229,7 +207,7 @@ Adw.Dialog backdrop_dialog {
 
             adjustment: Gtk.Adjustment {
               lower: 0;
-              upper: 100;
+              upper: 128;
               value: 24;
               step-increment: 1;
               page-increment: 10;
@@ -241,15 +219,24 @@ Adw.Dialog backdrop_dialog {
           }
         }
 
-        Adw.ComboRow backdrop_picture {
+        Adw.ActionRow backdrop_picture {
           title: _("Picture");
+          activatable: true;
 
-          model: Gtk.StringList {
-            strings [
-              _("Same as Wallpaper"),
-              _("Choose…"),
+          Gtk.Button backdrop_picture_clear {
+            icon-name: "edit-clear-symbolic";
+            tooltip-text: _("Use the Wallpaper");
+            valign: center;
+
+            styles [
+              "flat",
             ]
-          };
+          }
+
+          Gtk.Image {
+            icon-name: "folder-open-symbolic";
+            accessible-role: presentation;
+          }
         }
       }
     };

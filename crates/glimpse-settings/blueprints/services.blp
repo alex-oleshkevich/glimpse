@@ -29,8 +29,7 @@ Adw.ToolbarView root {
         action-name: "dialog.open";
         action-target: "'calendars_dialog'";
 
-        Gtk.Label {
-          label: _("2");
+        Gtk.Label calendars_value {
           ellipsize: end;
 
           styles [
@@ -50,8 +49,7 @@ Adw.ToolbarView root {
         action-name: "dialog.open";
         action-target: "'clipboard_dialog'";
 
-        Gtk.Label {
-          label: _("On");
+        Gtk.Label clipboard_value {
           ellipsize: end;
 
           styles [
@@ -88,19 +86,6 @@ Adw.ToolbarView root {
           accessible-role: presentation;
         }
       }
-
-      Adw.ActionRow {
-        title: _("Automation");
-        subtitle: _("Run a command when something happens");
-        activatable: true;
-        action-name: "dialog.open";
-        action-target: "'automation_dialog'";
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
-      }
     }
   };
 }
@@ -123,43 +108,37 @@ Adw.Dialog weather_dialog {
           active: true;
         }
 
-        Adw.EntryRow city {
-          title: _("City");
-          show-apply-button: true;
+        Adw.ActionRow coordinates {
+          title: _("Coordinates");
+          activatable: true;
+
+          Gtk.Image {
+            icon-name: "document-edit-symbolic";
+            accessible-role: presentation;
+          }
         }
       }
 
       Adw.PreferencesGroup {
         title: _("Weather");
 
-        Adw.ComboRow {
+        Adw.ComboRow provider {
           title: _("Provider");
 
           model: Gtk.StringList {
             strings [
               "Open-Meteo",
+              "MET Norway",
             ]
           };
         }
 
-        Adw.ComboRow {
-          title: _("Units");
-
-          model: Gtk.StringList {
-            strings [
-              _("From Region"),
-              _("Celsius"),
-              _("Fahrenheit"),
-            ]
-          };
-        }
-
-        Adw.SpinRow {
+        Adw.SpinRow weather_every {
           title: _("Update Every");
           subtitle: _("Minutes");
 
           adjustment: Gtk.Adjustment {
-            lower: 5;
+            lower: 10;
             upper: 180;
             value: 15;
             step-increment: 5;
@@ -167,13 +146,13 @@ Adw.Dialog weather_dialog {
           };
         }
 
-        Adw.SpinRow {
+        Adw.SpinRow forecast {
           title: _("Forecast");
           subtitle: _("Days");
 
           adjustment: Gtk.Adjustment {
             lower: 1;
-            upper: 14;
+            upper: 10;
             value: 7;
             step-increment: 1;
             page-increment: 5;
@@ -194,20 +173,10 @@ Adw.Dialog calendars_dialog {
 
     content: Adw.PreferencesPage {
       Adw.PreferencesGroup calendars {
-        [header-suffix]
-        Gtk.Button add_calendar {
-          icon-name: "list-add-symbolic";
-          tooltip-text: _("Add Calendar");
-          valign: center;
-
-          styles [
-            "flat",
-          ]
-        }
       }
 
       Adw.PreferencesGroup {
-        Adw.SpinRow {
+        Adw.SpinRow calendar_every {
           title: _("Update Every");
           subtitle: _("Minutes");
 
@@ -218,15 +187,6 @@ Adw.Dialog calendars_dialog {
             step-increment: 1;
             page-increment: 5;
           };
-        }
-
-        Adw.SwitchRow {
-          title: _("Remind Me Before Events");
-          active: true;
-        }
-
-        Adw.SwitchRow {
-          title: _("Show Week Numbers");
         }
       }
     };
@@ -250,7 +210,7 @@ Adw.Dialog clipboard_dialog {
       }
 
       Adw.PreferencesGroup clipboard_options {
-        Adw.SpinRow {
+        Adw.SpinRow entries {
           title: _("Entries");
 
           adjustment: Gtk.Adjustment {
@@ -262,13 +222,9 @@ Adw.Dialog clipboard_dialog {
           };
         }
 
-        Adw.SwitchRow {
+        Adw.SwitchRow images {
           title: _("Keep Images");
           active: true;
-        }
-
-        Adw.SwitchRow {
-          title: _("Clear at Logout");
         }
       }
 
@@ -295,13 +251,13 @@ Adw.Dialog media_dialog {
 
     content: Adw.PreferencesPage {
       Adw.PreferencesGroup {
-        Adw.SwitchRow {
+        Adw.SwitchRow album_art {
           title: _("Download Album Art");
           active: true;
         }
 
-        Adw.EntryRow {
-          title: _("Ignored Players");
+        Adw.EntryRow ignored {
+          title: _("Ignored Players, Separated by Commas");
           show-apply-button: true;
         }
       }
@@ -323,7 +279,6 @@ Adw.Dialog screenshots_dialog {
 
         Adw.ActionRow screenshot_folder {
           title: _("Save To");
-          subtitle: _("Pictures/Screenshots");
           activatable: true;
 
           Gtk.Image {
@@ -332,9 +287,8 @@ Adw.Dialog screenshots_dialog {
           }
         }
 
-        Adw.EntryRow {
+        Adw.EntryRow file_name {
           title: _("File Name");
-          text: "Screenshot from %Y-%m-%d %H-%M-%S.png";
           show-apply-button: true;
         }
       }
@@ -342,7 +296,7 @@ Adw.Dialog screenshots_dialog {
       Adw.PreferencesGroup {
         title: _("Capture");
 
-        Adw.ComboRow {
+        Adw.ComboRow editor {
           title: _("Edit In");
 
           model: Gtk.StringList {
@@ -353,58 +307,31 @@ Adw.Dialog screenshots_dialog {
           };
         }
 
-        Adw.SpinRow {
+        Adw.SpinRow delay {
           title: _("Delay");
           subtitle: _("Seconds");
 
           adjustment: Gtk.Adjustment {
             lower: 0;
-            upper: 10;
+            upper: 60;
             value: 0;
             step-increment: 1;
             page-increment: 5;
           };
         }
 
-        Adw.SwitchRow {
+        Adw.SwitchRow cursor {
           title: _("Show Pointer");
         }
 
-        Adw.SwitchRow {
+        Adw.SwitchRow flash {
           title: _("Flash");
           active: true;
         }
 
-        Adw.SwitchRow {
+        Adw.SwitchRow notify {
           title: _("Notify When Saved");
           active: true;
-        }
-      }
-    };
-  };
-}
-
-Adw.Dialog automation_dialog {
-  title: _("Automation");
-  content-width: 480;
-
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
-
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup hooks {
-        description: _("Commands run as you, with no window");
-
-        [header-suffix]
-        Gtk.Button add_hook {
-          icon-name: "list-add-symbolic";
-          tooltip-text: _("Add Automation");
-          valign: center;
-
-          styles [
-            "flat",
-          ]
         }
       }
     };

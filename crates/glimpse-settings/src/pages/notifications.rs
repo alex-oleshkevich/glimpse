@@ -1,68 +1,87 @@
+use std::rc::Rc;
+
 use adw::prelude::*;
 use gettextrs::gettext;
+use glimpse_dbus::notifications::{
+    NotificationUrgency, NotificationsProvider, NotificationsProviderHandle,
+};
 use relm4::prelude::*;
 
-use super::{Kept, Output};
-use crate::item::{Event, Item, List};
+use super::{Output, attempt};
+use crate::bind::{Bindings, name};
+use crate::store::Key;
 use crate::ui::ui;
 
 ui!(View: adw::ToolbarView = "notifications" {
-    quiet_value: gtk::Label,
+    dnd: adw::SwitchRow,
+    popups: adw::SwitchRow,
+    popup_top_left: gtk::ToggleButton,
+    popup_top_center: gtk::ToggleButton,
     popup_top_right: gtk::ToggleButton,
-    osd_bottom_center: gtk::ToggleButton,
+    popup_bottom_left: gtk::ToggleButton,
+    popup_bottom_center: gtk::ToggleButton,
+    popup_bottom_right: gtk::ToggleButton,
+    hide: adw::SpinRow,
+    most: adw::SpinRow,
     test: adw::ActionRow,
+    keep: adw::SpinRow,
     clear: adw::ActionRow,
-    apps: adw::PreferencesGroup,
-    quiet: adw::SwitchRow,
-    quiet_from: adw::SpinRow,
-    quiet_to: adw::SpinRow,
-    app_dialog: adw::Dialog,
-    app_popups: adw::SwitchRow,
-    app_history: adw::SwitchRow,
-    app_sound: adw::SwitchRow,
-    app_urgent: adw::SwitchRow,
-    app_lock: adw::SwitchRow,
     osd: adw::SwitchRow,
-    osd_kinds: adw::PreferencesGroup,
+    osd_top_left: gtk::ToggleButton,
+    osd_top_center: gtk::ToggleButton,
+    osd_top_right: gtk::ToggleButton,
+    osd_bottom_left: gtk::ToggleButton,
+    osd_bottom_center: gtk::ToggleButton,
+    osd_bottom_right: gtk::ToggleButton,
+    osd_hide: adw::SpinRow,
 });
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Rule {
-    Popups,
-    History,
-    Sound,
-    Urgent,
-    Lock,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct App {
-    name: &'static str,
-    rules: [bool; 5],
-}
+const EDGE: Key = &["notifications", "edge"];
+const OSD_EDGE: Key = &["osd", "edge"];
 
 pub struct Notifications {
-    view: View,
-    apps: Vec<App>,
-    selected: usize,
-    quiet: Option<(u32, u32)>,
-    list: List,
+    provider: Option<NotificationsProvider>,
+    row: adw::SwitchRow,
+    toggled: gtk::glib::SignalHandlerId,
+    dnd: bool,
+    serving: bool,
 }
 
-#[derive(Debug)]
 pub enum Input {
-    App(Event),
-    Rule(Rule, bool),
-    Quiet,
+    Provider(NotificationsProvider),
+    State(bool, bool),
+    DoNotDisturb(bool),
     Test,
     Clear,
-    Osd(bool),
-    Restore(Vec<App>),
+}
+
+impl std::fmt::Debug for Input {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Input")
+    }
+}
+
+async fn follow(input: relm4::Sender<Input>) -> anyhow::Result<()> {
+    let connection = zbus::Connection::session().await?;
+    let provider = NotificationsProvider::start(connection);
+    let mut states = provider.handle().subscribe();
+    if input.send(Input::Provider(provider)).is_err() {
+        return Ok(());
+    }
+    loop {
+        let (serving, dnd) = match &states.borrow_and_update().view {
+            Some(view) => (view.serving, view.do_not_disturb.enabled),
+            None => (false, false),
+        };
+        if input.send(Input::State(serving, dnd)).is_err() || states.changed().await.is_err() {
+            return Ok(());
+        }
+    }
 }
 
 #[relm4::component(pub)]
 impl SimpleComponent for Notifications {
-    type Init = ();
+    type Init = Rc<Bindings>;
     type Input = Input;
     type Output = Output;
 
@@ -71,162 +90,167 @@ impl SimpleComponent for Notifications {
         #[template]
         View {
             #[template_child]
-            quiet_value {
+            dnd {
                 #[watch]
-                set_label: &match model.quiet {
-                    Some((from, to)) => format!("{from:02}:00 – {to:02}:00"),
-                    None => gettext("Off"),
-                },
-            },
-            #[template_child]
-            popup_top_right {
-                set_active: true,
-            },
-            #[template_child]
-            osd_bottom_center {
-                set_active: true,
+                set_sensitive: model.serving,
             },
             #[template_child]
             test {
+                #[watch]
+                set_sensitive: model.serving,
                 connect_activated => Input::Test,
             },
             #[template_child]
             clear {
+                #[watch]
+                set_sensitive: model.serving,
                 connect_activated => Input::Clear,
-            },
-            #[template_child]
-            quiet {
-                connect_active_notify => Input::Quiet,
-            },
-            #[template_child]
-            quiet_from {
-                #[watch]
-                set_sensitive: model.quiet.is_some(),
-                connect_value_notify => Input::Quiet,
-            },
-            #[template_child]
-            quiet_to {
-                #[watch]
-                set_sensitive: model.quiet.is_some(),
-                connect_value_notify => Input::Quiet,
-            },
-            #[template_child]
-            app_dialog {
-                #[watch]
-                set_title: model.apps[model.selected].name,
-            },
-            #[template_child]
-            osd {
-                connect_active_notify[sender] => move |row| {
-                    sender.input(Input::Osd(row.is_active()));
-                },
             },
         }
     }
 
-    fn init(_: (), root: Self::Root, sender: ComponentSender<Self>) -> ComponentParts<Self> {
-        let app = |name, popups| App {
-            name,
-            rules: [popups, true, false, false, false],
-        };
-        let mut model = Notifications {
-            view: root.clone(),
-            apps: vec![
-                app("Calendar", true),
-                app("Chat", true),
-                app("Mail", true),
-                app("Software Updates", false),
-            ],
-            selected: 0,
-            quiet: None,
-            list: List::new(&root.apps, sender.input_sender(), Input::App),
+    fn init(
+        bindings: Rc<Bindings>,
+        root: Self::Root,
+        sender: ComponentSender<Self>,
+    ) -> ComponentParts<Self> {
+        let input = sender.input_sender().clone();
+        let toggled = root.dnd.connect_active_notify(move |row| {
+            let _ = input.send(Input::DoNotDisturb(row.is_active()));
+        });
+        let model = Notifications {
+            provider: None,
+            row: root.dnd.clone(),
+            toggled,
+            dnd: false,
+            serving: !bindings.live(),
         };
         let widgets = view_output!();
-        for (row, rule) in model.switches() {
+
+        bindings.switch(&root.popups, &["notifications", "enabled"], |config| {
+            config.notifications.enabled
+        });
+        bindings.buttons(
+            &gettext("Position"),
+            EDGE,
+            &[
+                (&root.popup_top_left, "top-left"),
+                (&root.popup_top_center, "top-center"),
+                (&root.popup_top_right, "top-right"),
+                (&root.popup_bottom_left, "bottom-left"),
+                (&root.popup_bottom_center, "bottom-center"),
+                (&root.popup_bottom_right, "bottom-right"),
+            ],
+            |config| name(&config.notifications.edge),
+        );
+        bindings.whole(&root.hide, &["notifications", "hide-delay"], |config| {
+            config.notifications.hide_delay
+        });
+        bindings.whole(&root.most, &["notifications", "max-items"], |config| {
+            config.notifications.max_items.into()
+        });
+        bindings.whole(&root.keep, &["notifications", "keep"], |config| {
+            config.notifications.keep.into()
+        });
+        bindings.switch(&root.osd, &["osd", "enabled"], |config| config.osd.enabled);
+        bindings.buttons(
+            &gettext("On-Screen Display Position"),
+            OSD_EDGE,
+            &[
+                (&root.osd_top_left, "top-left"),
+                (&root.osd_top_center, "top-center"),
+                (&root.osd_top_right, "top-right"),
+                (&root.osd_bottom_left, "bottom-left"),
+                (&root.osd_bottom_center, "bottom-center"),
+                (&root.osd_bottom_right, "bottom-right"),
+            ],
+            |config| name(&config.osd.edge),
+        );
+        bindings.whole(&root.osd_hide, &["osd", "duration"], |config| {
+            config.osd.duration
+        });
+
+        if bindings.live() {
             let input = sender.input_sender().clone();
-            row.connect_active_notify(move |row| {
-                let _ = input.send(Input::Rule(rule, row.is_active()));
+            relm4::spawn(async move {
+                if let Err(error) = follow(input).await {
+                    tracing::warn!("cannot follow notifications: {error:#}");
+                }
             });
         }
-        model.render();
         ComponentParts { model, widgets }
     }
 
     fn update(&mut self, message: Input, sender: ComponentSender<Self>) {
         match message {
-            Input::App(Event::Activate(at)) => {
-                self.selected = at.min(self.apps.len() - 1);
-                for (row, rule) in self.switches() {
-                    row.set_active(self.apps[self.selected].rules[rule as usize]);
-                }
-                self.view.app_dialog.present(Some(&*self.view));
+            Input::Provider(provider) => self.provider = Some(provider),
+            Input::State(serving, dnd) => {
+                (self.serving, self.dnd) = (serving, dnd);
+                self.row.block_signal(&self.toggled);
+                self.row.set_active(dnd);
+                self.row.unblock_signal(&self.toggled);
             }
-            Input::App(_) => {}
-            Input::Rule(rule, on) => self.apps[self.selected].rules[rule as usize] = on,
-            Input::Quiet => {
-                let ui = &self.view;
-                self.quiet = ui
-                    .quiet
-                    .is_active()
-                    .then(|| (ui.quiet_from.value() as u32, ui.quiet_to.value() as u32));
+            Input::DoNotDisturb(on) if on != self.dnd => {
+                self.dnd = on;
+                let failed = gettext("Do Not Disturb could not be changed");
+                self.call(&sender, None, failed, move |provider| async move {
+                    Ok(provider.set_do_not_disturb(on, 0).await?)
+                });
             }
+            Input::DoNotDisturb(_) => {}
             Input::Test => {
-                let title = gettext("This is how a notification reads");
-                let _ = sender.output(Output::Toast(title));
+                let failed = gettext("The notification could not be sent");
+                let (title, body) = (
+                    gettext("Test Notification"),
+                    gettext("This is how a notification reads"),
+                );
+                self.call(&sender, None, failed, move |provider| async move {
+                    provider
+                        .post(
+                            "Glimpse",
+                            crate::APP_ID,
+                            "preferences-system-notifications-symbolic",
+                            &title,
+                            &body,
+                            NotificationUrgency::Normal,
+                        )
+                        .await?;
+                    Ok(())
+                });
             }
             Input::Clear => {
-                let _ = sender.output(Output::Toast(gettext("History cleared")));
+                let failed = gettext("The history could not be cleared");
+                let done = Some(gettext("History cleared"));
+                self.call(&sender, done, failed, move |provider| async move {
+                    Ok(provider.clear_all().await?)
+                });
             }
-            Input::Restore(apps) => self.apps = apps,
-            Input::Osd(on) => self.view.osd_kinds.set_sensitive(on),
         }
-        self.render();
-    }
-}
-
-impl Kept for Notifications {
-    type State = Vec<App>;
-
-    fn title() -> String {
-        gettext("Apps")
-    }
-
-    fn state(&self) -> Self::State {
-        self.apps.clone()
-    }
-
-    fn restore(state: Self::State) -> Input {
-        Input::Restore(state)
     }
 }
 
 impl Notifications {
-    fn switches(&self) -> [(adw::SwitchRow, Rule); 5] {
-        let ui = &self.view;
-        [
-            (ui.app_popups.clone(), Rule::Popups),
-            (ui.app_history.clone(), Rule::History),
-            (ui.app_sound.clone(), Rule::Sound),
-            (ui.app_urgent.clone(), Rule::Urgent),
-            (ui.app_lock.clone(), Rule::Lock),
-        ]
-    }
-
-    fn render(&mut self) {
-        let items = self
-            .apps
-            .iter()
-            .map(|app| Item {
-                value: match (app.rules[0], app.rules[1]) {
-                    (true, _) => gettext("On"),
-                    (false, true) => gettext("History Only"),
-                    (false, false) => gettext("Off"),
-                },
-                icon: Some("application-x-executable-symbolic"),
-                opens: true,
-                ..Item::new(app.name)
-            })
-            .collect();
-        self.list.show(items);
+    fn call<F>(
+        &self,
+        sender: &ComponentSender<Self>,
+        done: Option<String>,
+        failed: String,
+        work: impl FnOnce(NotificationsProviderHandle) -> F + Send + 'static,
+    ) where
+        F: Future<Output = anyhow::Result<()>> + Send + 'static,
+    {
+        if let Some(provider) = &self.provider {
+            let handle = provider.handle();
+            let input = sender.input_sender().clone();
+            attempt(sender.output_sender(), done, failed, async move {
+                let answer = work(handle.clone()).await;
+                if answer.is_err()
+                    && let Some(view) = handle.snapshot().view
+                {
+                    let _ = input.send(Input::State(view.serving, view.do_not_disturb.enabled));
+                }
+                answer
+            });
+        }
     }
 }

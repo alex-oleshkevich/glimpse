@@ -17,6 +17,7 @@ Adw.ToolbarView root {
           "card",
         ]
 
+        [overlay]
         Gtk.Picture preview {
           content-fit: cover;
           alternative-text: _("Lock screen preview");
@@ -63,16 +64,24 @@ Adw.ToolbarView root {
     Adw.PreferencesGroup {
       title: _("Background");
 
-      Adw.ComboRow background {
-        title: _("Background");
+      Adw.ActionRow background {
+        title: _("Picture");
+        activatable: true;
 
-        model: Gtk.StringList {
-          strings [
-            _("Wallpaper"),
-            _("Picture…"),
-            _("Color"),
+        Gtk.Button background_clear {
+          icon-name: "edit-clear-symbolic";
+          tooltip-text: _("Use the Wallpaper");
+          valign: center;
+
+          styles [
+            "flat",
           ]
-        };
+        }
+
+        Gtk.Image {
+          icon-name: "folder-open-symbolic";
+          accessible-role: presentation;
+        }
       }
 
       Adw.ActionRow {
@@ -86,7 +95,7 @@ Adw.ToolbarView root {
 
           adjustment: Gtk.Adjustment {
             lower: 0;
-            upper: 100;
+            upper: 128;
             value: 0;
             step-increment: 1;
             page-increment: 10;
@@ -148,27 +157,11 @@ Adw.ToolbarView root {
     Adw.PreferencesGroup {
       title: _("Clock");
 
-      Adw.ComboRow format {
-        title: _("Clock");
-
-        model: Gtk.StringList {
-          strings [
-            _("24-Hour"),
-            _("12-Hour"),
-          ]
-        };
-      }
-
       Adw.ComboRow date_format {
         title: _("Date");
 
         model: Gtk.StringList {
-          strings [
-            _("Tuesday, 22 December"),
-            _("Tue 22 Dec"),
-            _("2026-12-22"),
-            _("None"),
-          ]
+          strings []
         };
       }
     }
@@ -176,44 +169,18 @@ Adw.ToolbarView root {
     Adw.PreferencesGroup {
       title: _("Contents");
 
-      Adw.ComboRow {
+      Adw.ComboRow prompt {
         title: _("Show Password Prompt On");
 
         model: Gtk.StringList {
           strings [
             _("Focused Display"),
-            _("All Displays"),
-            _("Desk Display"),
-            _("Built-in Display"),
           ]
         };
-      }
-
-      Adw.SwitchRow {
-        title: _("Show Media Controls");
-        active: true;
-      }
-
-      Adw.SwitchRow {
-        title: _("Show Notifications");
-        subtitle: _("App names only, without content");
       }
     }
 
     Adw.PreferencesGroup {
-      Adw.ActionRow {
-        title: _("Automatic Lock");
-        subtitle: _("Set in Power, under When Idle");
-        activatable: true;
-        action-name: "dialog.open";
-        action-target: "'lock_hint_dialog'";
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
-      }
-
       Adw.ActionRow lock_now {
         title: _("Lock Now");
         activatable: true;
@@ -225,30 +192,5 @@ Adw.ToolbarView root {
         }
       }
     }
-  };
-}
-
-Adw.Dialog lock_hint_dialog {
-  title: _("Automatic Lock");
-  content-width: 480;
-
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
-
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        Adw.SwitchRow {
-          title: _("Lock Before Suspend");
-          active: true;
-        }
-      }
-
-      Adw.PreferencesGroup {
-        Adw.ButtonRow open_power {
-          title: _("Open Power Settings");
-        }
-      }
-    };
   };
 }

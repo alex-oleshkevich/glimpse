@@ -1,148 +1,188 @@
-use adw::prelude::*;
-use relm4::prelude::*;
+use std::rc::Rc;
 
-use super::{Output, reveal};
+use adw::prelude::*;
+use glimpse_config::DesktopColorScheme;
+use relm4::prelude::*;
+use toml_edit::value;
+
+use super::Output;
+use crate::bind::{Bindings, name};
+use crate::store::Key;
 use crate::ui::ui;
+
+const DESKTOP: Key = &["appearance", "desktop-color-scheme"];
+const SPEED: Key = &["appearance", "animation-speed"];
 
 ui!(View: adw::ToolbarView = "appearance" {
     light: gtk::ToggleButton,
     dark: gtk::ToggleButton,
     schedule: adw::ComboRow,
-    from: adw::SpinRow,
-    to: adw::SpinRow,
-    swatch_row: adw::PreferencesRow,
-    accent_blue: gtk::ToggleButton,
-    accent_teal: gtk::ToggleButton,
-    accent_green: gtk::ToggleButton,
-    accent_yellow: gtk::ToggleButton,
-    accent_orange: gtk::ToggleButton,
-    accent_red: gtk::ToggleButton,
-    accent_pink: gtk::ToggleButton,
-    accent_purple: gtk::ToggleButton,
-    accent_slate: gtk::ToggleButton,
+    theme_value: gtk::Label,
+    theme: adw::ComboRow,
+    variant: adw::EntryRow,
+    glimpse_scheme: adw::ComboRow,
+    blur: adw::SwitchRow,
     animations: adw::SwitchRow,
     speed_row: adw::ActionRow,
-    matching: adw::SwitchRow,
+    speed: gtk::Scale,
 });
 
-pub struct Appearance {
-    accent: gtk::CssProvider,
-    picked: &'static str,
-    matching: bool,
-    animations: bool,
-}
-
-#[derive(Debug)]
-pub enum Input {
-    Dark(bool),
-    Accent(&'static str),
-    Match(bool),
-    Animations(bool),
-}
+pub struct Appearance;
 
 #[relm4::component(pub)]
 impl SimpleComponent for Appearance {
-    type Init = ();
-    type Input = Input;
+    type Init = Rc<Bindings>;
+    type Input = ();
     type Output = Output;
 
     view! {
         #[root]
         #[template]
-        View {
-            #[template_child]
-            swatch_row {
-                #[watch]
-                set_sensitive: !model.matching,
-            },
-            #[template_child]
-            animations {
-                connect_active_notify[sender] => move |row| {
-                    sender.input(Input::Animations(row.is_active()));
-                },
-            },
-            #[template_child]
-            speed_row {
-                #[watch]
-                set_sensitive: model.animations,
-            },
-        }
+        View {}
     }
 
-    fn init(_: (), root: Self::Root, sender: ComponentSender<Self>) -> ComponentParts<Self> {
-        let accent = gtk::CssProvider::new();
-        gtk::style_context_add_provider_for_display(
-            &root.display(),
-            &accent,
-            gtk::STYLE_PROVIDER_PRIORITY_USER,
-        );
-        let model = Appearance {
-            accent,
-            picked: "blue",
-            matching: false,
-            animations: true,
-        };
+    fn init(
+        bindings: Rc<Bindings>,
+        root: Self::Root,
+        _sender: ComponentSender<Self>,
+    ) -> ComponentParts<Self> {
+        let model = Appearance;
         let widgets = view_output!();
+        style(&bindings, &root);
+        motion(&bindings, &root);
 
-        let dark = adw::StyleManager::default().is_dark();
-        root.light.set_active(!dark);
-        root.dark.set_active(dark);
-        let input = sender.input_sender().clone();
-        root.dark.connect_toggled(move |button| {
-            let _ = input.send(Input::Dark(button.is_active()));
+        let themes = glimpse_config::themes();
+        let names: Vec<_> = themes
+            .iter()
+            .map(|theme| glimpse_utils::clean(theme, 80))
+            .collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        root.theme.set_model(Some(&super::choices(&names)));
+        root.theme.set_use_markup(false);
+        bindings.choice(&root.theme, &["appearance", "theme"], &themes, |config| {
+            config.appearance.theme.clone()
         });
-        let input = sender.input_sender().clone();
-        root.matching.connect_active_notify(move |row| {
-            let _ = input.send(Input::Match(row.is_active()));
-        });
-        reveal(&root.schedule, &root.from, |at| at == 2);
-        reveal(&root.schedule, &root.to, |at| at == 2);
-        for (name, button) in [
-            ("blue", &root.accent_blue),
-            ("teal", &root.accent_teal),
-            ("green", &root.accent_green),
-            ("yellow", &root.accent_yellow),
-            ("orange", &root.accent_orange),
-            ("red", &root.accent_red),
-            ("pink", &root.accent_pink),
-            ("purple", &root.accent_purple),
-            ("slate", &root.accent_slate),
-        ] {
-            let input = sender.input_sender().clone();
-            button.connect_toggled(move |button| {
-                if button.is_active() {
-                    let _ = input.send(Input::Accent(name));
-                }
-            });
+        if std::env::var_os("GLIMPSE_THEME").is_some_and(|theme| !theme.is_empty()) {
+            root.theme.set_sensitive(false);
+            root.theme
+                .set_subtitle(&gettextrs::gettext("Set by the GLIMPSE_THEME variable"));
         }
+        let label = root.theme_value.clone();
+        bindings.store().connect_changed(move |store| {
+            label.set_label(&glimpse_utils::clean(&store.config().appearance.theme, 80));
+        });
+        bindings.entry(&root.variant, &["appearance", "theme-variant"], |config| {
+            config.appearance.theme_variant.clone()
+        });
+        bindings.choice(
+            &root.glimpse_scheme,
+            &["appearance", "color-scheme"],
+            &["dark", "light", "desktop"],
+            |config| name(&config.appearance.color_scheme),
+        );
+        bindings.switch(&root.blur, &["appearance", "blur"], |config| {
+            config.appearance.blur
+        });
         ComponentParts { model, widgets }
-    }
-
-    fn update(&mut self, message: Input, _: ComponentSender<Self>) {
-        match message {
-            Input::Dark(dark) => adw::StyleManager::default().set_color_scheme(match dark {
-                true => adw::ColorScheme::ForceDark,
-                false => adw::ColorScheme::ForceLight,
-            }),
-            Input::Accent(name) => {
-                self.picked = name;
-                self.paint();
-            }
-            Input::Match(on) => {
-                self.matching = on;
-                self.paint();
-            }
-            Input::Animations(on) => self.animations = on,
-        }
     }
 }
 
-impl Appearance {
-    fn paint(&self) {
-        let name = if self.matching { "purple" } else { self.picked };
-        self.accent.load_from_string(&format!(
-            ":root {{ --accent-bg-color: var(--accent-{name}); \
-             --accent-color: oklab(from var(--accent-bg-color) var(--standalone-color-oklab)); }}"
-        ));
+fn style(bindings: &Rc<Bindings>, ui: &View) {
+    let (light, dark, schedule) = (ui.light.clone(), ui.dark.clone(), ui.schedule.clone());
+    let read = (ui.schedule.clone(), ui.dark.clone());
+    let title = gettextrs::gettext("Style");
+    let changed = bindings.bind_now(
+        &ui.schedule,
+        &title,
+        DESKTOP,
+        move |config| {
+            let scheme = config.appearance.desktop_color_scheme;
+            let night = match scheme {
+                DesktopColorScheme::Light => false,
+                DesktopColorScheme::Dark => true,
+                _ => adw::StyleManager::default().is_dark(),
+            };
+            light.set_active(!night);
+            dark.set_active(night);
+            schedule.set_selected(match scheme {
+                DesktopColorScheme::Sun => 1,
+                DesktopColorScheme::External => 2,
+                _ => 0,
+            });
+        },
+        move || {
+            Some(value(match (read.0.selected(), read.1.is_active()) {
+                (1, _) => "sun",
+                (2, _) => "external",
+                (_, true) => "dark",
+                (_, false) => "light",
+            }))
+        },
+    );
+    let pick = Rc::clone(&changed);
+    ui.schedule.connect_selected_notify(move |_| {
+        pick();
+    });
+    for button in [&ui.light, &ui.dark] {
+        let (store, schedule) = (Rc::clone(bindings.store()), ui.schedule.clone());
+        let changed = Rc::clone(&changed);
+        button.connect_toggled(move |button| {
+            if store.showing() || !button.is_active() {
+                return;
+            }
+            match schedule.selected() {
+                0 => {
+                    changed();
+                }
+                _ => schedule.set_selected(0),
+            }
+        });
     }
+    let store = Rc::downgrade(bindings.store());
+    adw::StyleManager::default().connect_dark_notify(move |_| {
+        if let Some(store) = store.upgrade() {
+            store.show();
+        }
+    });
+}
+
+fn speed_at(position: f64) -> f64 {
+    (10f64.powf(position) * 100.0).round() / 100.0
+}
+
+fn motion(bindings: &Rc<Bindings>, ui: &View) {
+    let adjustment = ui.speed.adjustment();
+    let title = ui.animations.title();
+    let (switch, row, shown) = (
+        ui.animations.clone(),
+        ui.speed_row.clone(),
+        adjustment.clone(),
+    );
+    let read = (ui.animations.clone(), adjustment.clone());
+    let changed = bindings.bind(
+        &ui.animations,
+        &title,
+        SPEED,
+        move |config| {
+            let speed = config.appearance.animation_speed;
+            switch.set_active(speed > 0.0);
+            row.set_sensitive(speed > 0.0);
+            if speed > 0.0 && speed_at(shown.value()) != speed {
+                shown.set_value(speed.log10());
+            }
+        },
+        move || {
+            Some(value(match read.0.is_active() {
+                true => speed_at(read.1.value()),
+                false => 0.0,
+            }))
+        },
+    );
+    let switched = Rc::clone(&changed);
+    ui.animations.connect_active_notify(move |_| {
+        switched();
+    });
+    adjustment.connect_value_changed(move |_| {
+        changed();
+    });
 }

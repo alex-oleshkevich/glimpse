@@ -101,154 +101,11 @@ Adw.ToolbarView root {
           strings [
             _("Never"),
             _("Sunset to Sunrise"),
-            _("Custom Schedule"),
+            _("Another App Decides"),
           ]
         };
 
         selected: 1;
-      }
-
-      Adw.SpinRow from {
-        title: _("Dark From (Hour)");
-
-        adjustment: Gtk.Adjustment {
-          lower: 0;
-          upper: 23;
-          value: 20;
-          step-increment: 1;
-          page-increment: 5;
-        };
-      }
-
-      Adw.SpinRow to {
-        title: _("Light From (Hour)");
-
-        adjustment: Gtk.Adjustment {
-          lower: 0;
-          upper: 23;
-          value: 7;
-          step-increment: 1;
-          page-increment: 5;
-        };
-      }
-    }
-
-    Adw.PreferencesGroup {
-      title: _("Accent Color");
-
-      Adw.PreferencesRow swatch_row {
-        activatable: false;
-
-        child: Gtk.Box swatches {
-          halign: center;
-          spacing: 12;
-          margin-top: 12;
-          margin-bottom: 12;
-
-          Gtk.ToggleButton accent_blue {
-            tooltip-text: _("Blue");
-            active: true;
-
-            styles [
-              "circular",
-              "swatch",
-              "blue",
-            ]
-          }
-
-          Gtk.ToggleButton accent_teal {
-            tooltip-text: _("Teal");
-            group: accent_blue;
-
-            styles [
-              "circular",
-              "swatch",
-              "teal",
-            ]
-          }
-
-          Gtk.ToggleButton accent_green {
-            tooltip-text: _("Green");
-            group: accent_blue;
-
-            styles [
-              "circular",
-              "swatch",
-              "green",
-            ]
-          }
-
-          Gtk.ToggleButton accent_yellow {
-            tooltip-text: _("Yellow");
-            group: accent_blue;
-
-            styles [
-              "circular",
-              "swatch",
-              "yellow",
-            ]
-          }
-
-          Gtk.ToggleButton accent_orange {
-            tooltip-text: _("Orange");
-            group: accent_blue;
-
-            styles [
-              "circular",
-              "swatch",
-              "orange",
-            ]
-          }
-
-          Gtk.ToggleButton accent_red {
-            tooltip-text: _("Red");
-            group: accent_blue;
-
-            styles [
-              "circular",
-              "swatch",
-              "red",
-            ]
-          }
-
-          Gtk.ToggleButton accent_pink {
-            tooltip-text: _("Pink");
-            group: accent_blue;
-
-            styles [
-              "circular",
-              "swatch",
-              "pink",
-            ]
-          }
-
-          Gtk.ToggleButton accent_purple {
-            tooltip-text: _("Purple");
-            group: accent_blue;
-
-            styles [
-              "circular",
-              "swatch",
-              "purple",
-            ]
-          }
-
-          Gtk.ToggleButton accent_slate {
-            tooltip-text: _("Slate");
-            group: accent_blue;
-
-            styles [
-              "circular",
-              "swatch",
-              "slate",
-            ]
-          }
-        };
-      }
-
-      Adw.SwitchRow matching {
-        title: _("Match the Wallpaper");
-        subtitle: _("Takes the accent color from your picture");
       }
     }
 
@@ -259,8 +116,7 @@ Adw.ToolbarView root {
         action-name: "dialog.open";
         action-target: "'theme_dialog'";
 
-        Gtk.Label {
-          label: _("Adwaita");
+        Gtk.Label theme_value {
           ellipsize: end;
 
           styles [
@@ -273,36 +129,12 @@ Adw.ToolbarView root {
           accessible-role: presentation;
         }
       }
-
-      Adw.ActionRow {
-        title: _("Text and Fonts");
-        activatable: true;
-        action-name: "dialog.open";
-        action-target: "'fonts_dialog'";
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
-      }
-
-      Adw.ActionRow {
-        title: _("Cursor and Icons");
-        activatable: true;
-        action-name: "dialog.open";
-        action-target: "'cursor_dialog'";
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
-      }
     }
 
     Adw.PreferencesGroup {
       title: _("Effects");
 
-      Adw.SwitchRow {
+      Adw.SwitchRow blur {
         title: _("Blur Behind Panels");
       }
 
@@ -318,18 +150,18 @@ Adw.ToolbarView root {
           width-request: 220;
           hexpand: true;
           valign: center;
-          digits: 1;
+          digits: 2;
 
           adjustment: Gtk.Adjustment {
-            lower: 0.5;
-            upper: 2;
-            value: 1;
-            step-increment: 0.1;
-            page-increment: 1.0;
+            lower: -1;
+            upper: 1;
+            value: 0;
+            step-increment: 0.05;
+            page-increment: 0.25;
           };
 
           marks [
-            mark (1, bottom, _("Normal")),
+            mark (0, bottom, _("Normal")),
           ]
 
           accessibility {
@@ -353,191 +185,26 @@ Adw.Dialog theme_dialog {
       Adw.PreferencesGroup {
         description: _("Themes style the panel, lock screen and wallpaper, not this window");
 
-        Adw.ComboRow {
+        Adw.ComboRow theme {
           title: _("Theme");
 
           model: Gtk.StringList {
-            strings [
-              "Adwaita",
-            ]
+            strings []
           };
         }
 
-        Adw.ComboRow {
+        Adw.EntryRow variant {
           title: _("Variant");
+        }
+
+        Adw.ComboRow glimpse_scheme {
+          title: _("Style");
 
           model: Gtk.StringList {
             strings [
-              _("Default"),
-            ]
-          };
-        }
-      }
-
-      Adw.PreferencesGroup {
-        title: _("Templates");
-
-        Adw.SwitchRow {
-          title: _("Apply Colors to Other Apps");
-          subtitle: _("Writes matching colors for terminals and editors");
-        }
-      }
-    };
-  };
-}
-
-Adw.Dialog fonts_dialog {
-  title: _("Text and Fonts");
-  content-width: 480;
-
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
-
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        title: _("Fonts");
-
-        Adw.ActionRow {
-          title: _("Interface Font");
-
-          Gtk.FontDialogButton {
-            valign: center;
-
-            dialog: Gtk.FontDialog {
-              title: _("Choose a Font");
-            };
-          }
-        }
-
-        Adw.ActionRow {
-          title: _("Document Font");
-
-          Gtk.FontDialogButton {
-            valign: center;
-
-            dialog: Gtk.FontDialog {
-              title: _("Choose a Font");
-            };
-          }
-        }
-
-        Adw.ActionRow {
-          title: _("Monospace Font");
-
-          Gtk.FontDialogButton {
-            valign: center;
-
-            dialog: Gtk.FontDialog {
-              title: _("Choose a Font");
-            };
-          }
-        }
-      }
-
-      Adw.PreferencesGroup {
-        title: _("Rendering");
-
-        Adw.ActionRow {
-          title: _("Text Size");
-
-          Gtk.Scale {
-            width-request: 220;
-            hexpand: true;
-            valign: center;
-            digits: 2;
-
-            adjustment: Gtk.Adjustment {
-              lower: 0.8;
-              upper: 1.5;
-              value: 1;
-              step-increment: 0.05;
-              page-increment: 0.5;
-            };
-
-            marks [
-              mark (1, bottom, _("Default")),
-            ]
-
-            accessibility {
-              label: _("Text Size");
-            }
-          }
-        }
-
-        Adw.ComboRow {
-          title: _("Hinting");
-
-          model: Gtk.StringList {
-            strings [
-              _("None"),
-              _("Slight"),
-              _("Full"),
-            ]
-          };
-
-          selected: 1;
-        }
-
-        Adw.ComboRow {
-          title: _("Antialiasing");
-
-          model: Gtk.StringList {
-            strings [
-              _("None"),
-              _("Grayscale"),
-              _("Subpixel"),
-            ]
-          };
-
-          selected: 1;
-        }
-      }
-    };
-  };
-}
-
-Adw.Dialog cursor_dialog {
-  title: _("Cursor and Icons");
-  content-width: 480;
-
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
-
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        Adw.ComboRow {
-          title: _("Cursor Theme");
-
-          model: Gtk.StringList {
-            strings [
-              "Adwaita",
-              "Breeze",
-            ]
-          };
-        }
-
-        Adw.ComboRow {
-          title: _("Cursor Size");
-
-          model: Gtk.StringList {
-            strings [
-              "24",
-              "32",
-              "48",
-              "64",
-            ]
-          };
-        }
-
-        Adw.ComboRow {
-          title: _("Icon Theme");
-
-          model: Gtk.StringList {
-            strings [
-              "Adwaita",
-              "Papirus",
+              _("Dark"),
+              _("Light"),
+              _("Same as Desktop"),
             ]
           };
         }
