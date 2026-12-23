@@ -742,6 +742,7 @@ fn only_finished_pages_are_listed_and_searched() {
         app.items.iter().map(|(page, _)| *page).collect()
     };
     assert_eq!(listed, ready);
+    assert_eq!(live.harness.app.model().current, Some(Page::Appearance));
     live.harness.send(Input::Open(Page::Wifi, None));
     assert_eq!(live.harness.app.model().current, Some(Page::Appearance));
     for page in ready {

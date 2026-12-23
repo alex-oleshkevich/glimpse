@@ -56,6 +56,10 @@ impl Bindings {
         self.store.file().is_some()
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.rows.borrow().is_empty()
+    }
+
     pub fn changed(&self) -> Vec<(String, Vec<Key>)> {
         self.rows
             .borrow()

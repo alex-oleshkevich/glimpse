@@ -4645,7 +4645,7 @@ msgid "Use a Different Wallpaper Here"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/wallpaper.blp:59
-#: crates/glimpse-settings/src/pages/mod.rs:408
+#: crates/glimpse-settings/src/pages/mod.rs:412
 msgid "Pictures"
 msgstr ""
 
@@ -4783,7 +4783,7 @@ msgid "5 GHz"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/window.blp:22
-#: crates/glimpse-settings/src/app.rs:75 crates/glimpse-settings/src/app.rs:292
+#: crates/glimpse-settings/src/app.rs:75 crates/glimpse-settings/src/app.rs:299
 msgid "Settings"
 msgstr ""
 
@@ -4803,7 +4803,7 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/window.blp:62
 #: crates/glimpse-settings/src/pages/datetime.rs:267
-#: crates/glimpse-settings/src/pages/mod.rs:513
+#: crates/glimpse-settings/src/pages/mod.rs:517
 msgid "No Results"
 msgstr ""
 
@@ -4984,39 +4984,39 @@ msgstr ""
 msgid "The setting was not saved"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:314
+#: crates/glimpse-settings/src/app.rs:321
 #: crates/glimpse-wallpaper/src/portal/notify.rs:145
 #: crates/glimpse-widgets/blueprints/shot_shortcuts.blp:107
 msgid "Undo"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:326
+#: crates/glimpse-settings/src/app.rs:333
 msgid "Your configuration can’t be changed right now"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:333
 #: crates/glimpse-settings/src/app.rs:340
+#: crates/glimpse-settings/src/app.rs:347
 msgid "Nothing to reset on this page"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:334
-#: crates/glimpse-settings/src/app.rs:350
+#: crates/glimpse-settings/src/app.rs:341
+#: crates/glimpse-settings/src/app.rs:357
 msgid "Page reset"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:390
+#: crates/glimpse-settings/src/app.rs:397
 msgid "Reset"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:404
+#: crates/glimpse-settings/src/app.rs:411
 msgid "Nothing changed"
 msgstr ""
 
-#: crates/glimpse-settings/src/bind.rs:307
+#: crates/glimpse-settings/src/bind.rs:311
 msgid "Dark style has its own picture"
 msgstr ""
 
-#: crates/glimpse-settings/src/bind.rs:318
+#: crates/glimpse-settings/src/bind.rs:322
 #: crates/glimpse-settings/src/pages/wallpaper.rs:341
 msgid "Choose a Picture"
 msgstr ""
@@ -5200,16 +5200,16 @@ msgstr ""
 msgid "The screen could not be locked"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:220
+#: crates/glimpse-settings/src/pages/mod.rs:224
 msgid "Your configuration has an error"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:221
+#: crates/glimpse-settings/src/pages/mod.rs:225
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:10
 msgid "Open File"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:224
+#: crates/glimpse-settings/src/pages/mod.rs:228
 msgid "Your configuration is read-only"
 msgstr ""
 

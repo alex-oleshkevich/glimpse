@@ -158,7 +158,7 @@ impl SimpleComponent for App {
             targets: Vec::new(),
             output,
         };
-        model.open(model.items[0].0, None);
+        model.open(model.first(), None);
         model.shell.split.set_show_content(false);
         ComponentParts { model, widgets }
     }
@@ -208,6 +208,13 @@ impl App {
         })
     }
 
+    fn first(&self) -> Page {
+        match self.sample.on {
+            true => self.items[0].0,
+            false => Page::Appearance,
+        }
+    }
+
     fn item(&self, page: Page) -> Option<&adw::SidebarItem> {
         self.items
             .iter()
@@ -218,7 +225,7 @@ impl App {
     fn open(&mut self, page: Page, dialog: Option<&str>) {
         let page = match self.item(page) {
             Some(_) => page,
-            None => self.items[0].0,
+            None => self.first(),
         };
         let view = self.load(page).view.clone();
         self.shell.stack.set_visible_child(&view);
@@ -321,7 +328,7 @@ impl App {
             return;
         };
         if let Some(bindings) = &loaded.bindings {
-            if self.store.access() != Access::Ready {
+            if !bindings.is_empty() && self.store.access() != Access::Ready {
                 self.toast(plain(&gettext(
                     "Your configuration can’t be changed right now",
                 )));

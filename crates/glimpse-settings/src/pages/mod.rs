@@ -195,7 +195,11 @@ where
 {
     let bindings = Rc::new(Bindings::new(store));
     let mut loaded = launch::<C>(Rc::clone(&bindings), sender);
+    let unbound = bindings.is_empty();
     loaded.bindings = Some(bindings);
+    if unbound {
+        return loaded;
+    }
     let banner = adw::Banner::new("");
     loaded.view.add_top_bar(&banner);
     let file = store.file().map(gio::File::for_path);
