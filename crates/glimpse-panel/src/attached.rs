@@ -3,7 +3,7 @@ use std::os::fd::AsFd;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use futures_util::StreamExt;
+use glimpse_dbus::Vanish;
 use glimpse_dbus::applet_host::APPLET_HOST_PATH;
 use glimpse_services::{DesktopCatalog, Edge, ExecDevRequest, ExecEntry, ExecHandle, Zone};
 use serde_json::{Map, Value};
@@ -273,58 +273,6 @@ impl AppletHost {
             let _ = input.send(AppInput::Detached);
         });
     }
-}
-
-struct Vanish {
-    dbus: zbus::fdo::DBusProxy<'static>,
-    changes: futures_util::stream::BoxStream<'static, glimpse_dbus::Delivery<bool>>,
-    name: zbus::names::BusName<'static>,
-}
-
-impl Vanish {
-    async fn subscribe(connection: &zbus::Connection, sender: &str) -> zbus::fdo::Result<Self> {
-        let name = zbus::names::BusName::try_from(sender.to_owned())
-            .map_err(|error| zbus::fdo::Error::InvalidArgs(error.to_string()))?;
-        let unwatchable = |error: zbus::Error| {
-            zbus::fdo::Error::Failed(format!("cannot watch {sender}: {error}"))
-        };
-        let dbus = zbus::fdo::DBusProxy::new(connection)
-            .await
-            .map_err(unwatchable)?;
-        let changes = dbus
-            .receive_name_owner_changed_with_args(&[(0, sender)])
-            .await
-            .map(|stream| {
-                glimpse_dbus::events(stream.filter_map(|change| async move {
-                    change.args().ok().map(|args| args.new_owner().is_none())
-                }))
-            })
-            .map_err(unwatchable)?;
-        Ok(Self {
-            dbus,
-            changes,
-            name,
-        })
-    }
-
-    async fn wait(mut self) {
-        if gone(&self.dbus, &self.name).await {
-            return;
-        }
-        while let Some(change) = self.changes.next().await {
-            let vanished = match change {
-                glimpse_dbus::Delivery::Item(vanished) => vanished,
-                glimpse_dbus::Delivery::Missed => gone(&self.dbus, &self.name).await,
-            };
-            if vanished {
-                return;
-            }
-        }
-    }
-}
-
-async fn gone(dbus: &zbus::fdo::DBusProxy<'_>, name: &zbus::names::BusName<'_>) -> bool {
-    !dbus.name_has_owner(name.to_owned()).await.unwrap_or(true)
 }
 
 fn unknown_handle() -> zbus::fdo::Error {

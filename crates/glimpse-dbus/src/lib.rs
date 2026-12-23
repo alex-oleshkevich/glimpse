@@ -9,5 +9,5 @@ pub use clients::applet_host::{
     applet_host_name, panel_app_id, panel_bus_name, panel_id_from_bus_name,
 };
 pub use clients::*;
-pub use dbus::{Buses, Delivery, events, own_name, wake};
+pub use dbus::{Buses, Delivery, Vanish, events, own_name, wake};
 pub use provider::{Exported, Snapshot};
