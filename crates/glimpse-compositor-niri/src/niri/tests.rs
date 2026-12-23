@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use futures_util::StreamExt;
 use glimpse_compositors::event::{LineDecoder, Resync};
-use glimpse_compositors::model::Cast;
+use glimpse_compositors::model::{Cast, Setting};
 use serde_json::json;
 
 use super::event::Wire;
@@ -980,4 +980,53 @@ async fn a_layout_niri_rejects_leaves_the_file_as_it_was() {
     let niri = session.niri();
     assert!(niri.save_outputs(rotated()).await.is_err());
     assert_eq!(session.saved(), "");
+}
+
+const LAST: &str = "input { mouse { natural-scroll; }; }
+include optional=true \"glimpse/settings.kdl\"
+";
+
+fn left_handed() -> SettingChanges {
+    let on = Setting::Flag(true);
+    SettingChanges::from([("mouse.left-handed".to_owned(), Some(on))])
+}
+
+fn settings_file(session: &Session) -> Option<String> {
+    std::fs::read_to_string(session.config.path().join(super::settings::FILE)).ok()
+}
+
+#[tokio::test]
+async fn a_setting_is_saved_and_read_back() {
+    let session = Session::start(LAST, &[true, true]);
+    let niri = session.niri();
+    niri.set_settings(left_handed())
+        .await
+        .expect("a saved setting");
+    let settings = niri.settings().await.expect("the settings");
+    assert_eq!(settings.changed, ["mouse.left-handed"]);
+    assert_eq!(settings.values["mouse.natural-scroll"], Setting::Flag(true));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_setting_niri_does_not_take_leaves_the_file_as_it_was() {
+    for loads in [&[true, false][..], &[true]] {
+        let session = Session::start(LAST, loads);
+        assert!(session.niri().set_settings(left_handed()).await.is_err());
+        assert_eq!(settings_file(&session).as_deref(), Some(""));
+    }
+}
+
+#[tokio::test]
+async fn nothing_is_written_without_the_include_or_beside_an_error() {
+    let session = Session::start("", &[true, true]);
+    let answer = session.niri().set_settings(left_handed()).await;
+    assert!(matches!(answer, Err(Error::Refused(_))));
+    assert_eq!(settings_file(&session), None);
+
+    let session = Session::start(LAST, &[false, true]);
+    let niri = session.niri();
+    assert!(matches!(niri.settings().await, Err(Error::Failed(_))));
+    assert!(niri.set_settings(left_handed()).await.is_err());
+    assert!(niri.set_shortcuts(Vec::new()).await.is_err());
+    assert_eq!(settings_file(&session), None);
 }

@@ -1,6 +1,8 @@
 mod event;
 mod files;
 mod outputs;
+mod settings;
+mod shortcuts;
 #[cfg(test)]
 mod testing;
 
@@ -16,8 +18,8 @@ use glimpse_compositors::backend::{Backend, Undo};
 use glimpse_compositors::contract::{Capability, Error};
 use glimpse_compositors::event::{Event, LineDecoder, line_events};
 use glimpse_compositors::model::{
-    Focus, KeyboardLayouts, Logical, Mode, Output, OutputLayout, OutputMode, Rect, Snapshot,
-    WindowId, WorkspaceId,
+    Focus, KeyboardLayouts, Logical, Mode, Output, OutputLayout, OutputMode, Rect, SettingChanges,
+    Settings, Shortcut, Snapshot, WindowId, WorkspaceId,
 };
 use glimpse_compositors::sanitize::{
     NAME_CAP, TITLE_CAP, capped_edid_str, capped_name_str, sanitize,
@@ -37,12 +39,16 @@ use event::{
 const SCREENSHOT_DEADLINE: Duration = Duration::from_secs(2);
 const PROBE_DEADLINE: Duration = Duration::from_secs(2);
 const LOAD_DEADLINE: Duration = Duration::from_secs(1);
+const RELOAD_DEADLINE: Duration = Duration::from_secs(3);
+const LOCALE: &str = "org.freedesktop.locale1";
 const DISPLAY_CONFIG: &str = "org.gnome.Mutter.DisplayConfig";
 
 pub struct Niri {
     socket: PathBuf,
     config: Option<PathBuf>,
     unreported: Unreported,
+    saving: tokio::sync::Mutex<()>,
+    follows_system: bool,
 }
 
 #[derive(Clone, Default)]
@@ -66,6 +72,8 @@ impl Niri {
             socket: socket.into(),
             config: None,
             unreported: Unreported::default(),
+            saving: tokio::sync::Mutex::default(),
+            follows_system: false,
         }
     }
 
@@ -76,7 +84,9 @@ impl Niri {
 
     pub fn from_env() -> Option<Self> {
         let socket = std::env::var_os("NIRI_SOCKET").filter(|socket| !socket.is_empty())?;
-        Some(Self::at(PathBuf::from(socket)).configured(files::config_path()))
+        let mut niri = Self::at(PathBuf::from(socket)).configured(files::config_path());
+        niri.follows_system = true;
+        Some(niri)
     }
 
     async fn wire_outputs(&self) -> Result<Vec<WireOutput>, Error> {
@@ -117,6 +127,81 @@ impl Niri {
             }
         })
         .boxed())
+    }
+
+    async fn accepted(&self, loads: &mut BoxStream<'static, bool>) -> Result<(), Error> {
+        match tokio::time::timeout(LOAD_DEADLINE, loads.next()).await {
+            Ok(Some(false)) => Err(failed("niri's configuration has an error")),
+            _ => Ok(()),
+        }
+    }
+
+    async fn sources(&self) -> Result<settings::Sources, Error> {
+        let config = self.config.clone().ok_or_else(no_config)?;
+        let read = tokio::task::spawn_blocking(move || settings::read(&config));
+        let mut sources = read.await.map_err(failed)??;
+        if self.follows_system && sources.follows_system() {
+            sources.system = system_xkb()
+                .await
+                .inspect_err(|error| tracing::warn!(%error, "cannot read the system's layout"))
+                .unwrap_or_default();
+        }
+        Ok(sources)
+    }
+
+    async fn save_settings(
+        &self,
+        edit: impl FnOnce(&settings::Sources, &str) -> Result<String, Error> + Send + 'static,
+    ) -> Result<(), Error> {
+        let system = self.sources().await?.system;
+        self.save(settings::FILE, move |config, previous| {
+            let mut sources = settings::read(config)?;
+            sources.system = system;
+            match sources.included {
+                true => Ok((true, edit(&sources, previous)?)),
+                false => Err(Error::Refused(
+                    "config.kdl does not include glimpse/settings.kdl as its last line".to_owned(),
+                )),
+            }
+        })
+        .await
+    }
+
+    async fn save(
+        &self,
+        file: &str,
+        edit: impl FnOnce(&Path, &str) -> Result<(bool, String), Error> + Send + 'static,
+    ) -> Result<(), Error> {
+        let _saving = self.saving.lock().await;
+        let config = self.config.clone().ok_or_else(no_config)?;
+        let mut loads = self.config_loads().await?;
+        self.accepted(&mut loads).await?;
+
+        let path = config.with_file_name(file);
+        let written = path.clone();
+        let saved = tokio::task::spawn_blocking(move || {
+            let previous = files::load(&path)?;
+            let (included, text) = edit(&config, &previous)?;
+            if text == previous {
+                return Ok(None);
+            }
+            files::write(&path, &text).map_err(failed)?;
+            Ok::<_, Error>(included.then_some(previous))
+        })
+        .await
+        .map_err(failed)??;
+        let Some(previous) = saved else {
+            return Ok(());
+        };
+
+        if tokio::time::timeout(RELOAD_DEADLINE, loads.next()).await == Ok(Some(true)) {
+            return Ok(());
+        }
+        tokio::task::spawn_blocking(move || files::write(&written, &previous))
+            .await
+            .map_err(failed)?
+            .map_err(failed)?;
+        Err(failed("niri did not load the saved file"))
     }
 
     async fn fetch<T: for<'de> Deserialize<'de>>(&self, name: &'static str) -> Result<T, Error> {
@@ -178,6 +263,7 @@ impl Backend for Niri {
         Capability::WindowGeometry,
         Capability::OverviewBackdrop,
         Capability::OutputLayout,
+        Capability::Settings,
     ];
 
     async fn snapshot(&self) -> Result<Snapshot, Error> {
@@ -365,42 +451,36 @@ impl Backend for Niri {
     }
 
     async fn save_outputs(&self, layout: Vec<OutputLayout>) -> Result<(), Error> {
-        let config = self
-            .config
-            .clone()
-            .ok_or_else(|| failed("there is no configuration directory"))?;
         let present = self.wire_outputs().await?;
-        let mut loads = self.config_loads().await?;
-        let loaded = tokio::time::timeout(LOAD_DEADLINE, loads.next()).await;
-
-        let path = config.with_file_name(outputs::FILE);
-        let file = path.clone();
-        let (included, previous) = tokio::task::spawn_blocking(move || {
-            let blocks = outputs::read(&config)?;
-            let previous = files::load(&path)?;
-            let text = outputs::merged(&blocks, &previous, &present, &layout)?;
-            files::write(&path, &text).map_err(failed)?;
-            Ok::<_, Error>((blocks.included, previous))
+        self.save(outputs::FILE, move |config, previous| {
+            let blocks = outputs::read(config)?;
+            let text = outputs::merged(&blocks, previous, &present, &layout)?;
+            Ok((blocks.included, text))
         })
         .await
-        .map_err(failed)??;
-        if !included {
-            return Ok(());
-        }
-
-        let reloaded = tokio::time::timeout(LOAD_DEADLINE, loads.next()).await;
-        if loaded == Ok(Some(true)) && reloaded == Ok(Some(false)) {
-            tokio::task::spawn_blocking(move || files::write(&file, &previous))
-                .await
-                .map_err(failed)?
-                .map_err(failed)?;
-            return Err(failed("niri did not accept the saved layout"));
-        }
-        Ok(())
     }
 
     async fn outputs_included(&self) -> Result<bool, Error> {
         Ok(self.blocks().await.included)
+    }
+
+    async fn settings(&self) -> Result<Settings, Error> {
+        self.accepted(&mut self.config_loads().await?).await?;
+        Ok(self.sources().await?.settings())
+    }
+
+    async fn set_settings(&self, changes: SettingChanges) -> Result<(), Error> {
+        self.save_settings(move |sources, previous| settings::edited(sources, previous, &changes))
+            .await
+    }
+
+    async fn shortcuts(&self) -> Result<Vec<Shortcut>, Error> {
+        Ok(shortcuts::list(&self.sources().await?))
+    }
+
+    async fn set_shortcuts(&self, wanted: Vec<Shortcut>) -> Result<(), Error> {
+        self.save_settings(move |sources, previous| shortcuts::edited(sources, previous, &wanted))
+            .await
     }
 
     async fn power_off_monitors(&self) -> Result<(), Error> {
@@ -441,6 +521,23 @@ impl Backend for Niri {
         let version = tokio::time::timeout(PROBE_DEADLINE, self.fetch::<String>("Version")).await;
         matches!(version, Ok(Ok(_)))
     }
+}
+
+fn no_config() -> Error {
+    failed("there is no configuration directory")
+}
+
+async fn system_xkb() -> zbus::Result<Option<kdl::KdlNode>> {
+    let bus = zbus::Connection::system().await?;
+    let path = "/org/freedesktop/locale1";
+    let locale = zbus::Proxy::new(&bus, LOCALE, path, LOCALE).await?;
+    let (model, layout, variant, options): (String, String, String, String) = tokio::try_join!(
+        locale.get_property("X11Model"),
+        locale.get_property("X11Layout"),
+        locale.get_property("X11Variant"),
+        locale.get_property("X11Options"),
+    )?;
+    Ok(settings::system_xkb([&model, &layout, &variant, &options]))
 }
 
 fn known<'a>(outputs: &'a [WireOutput], connector: &str) -> Result<&'a WireOutput, Error> {

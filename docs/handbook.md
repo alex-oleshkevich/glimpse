@@ -209,8 +209,9 @@ part of `just verify`, so a string marked wrongly fails the build.
 - **A glimpse process writes runtime state under `$XDG_RUNTIME_DIR/glimpse/` and nothing else.**
   Never `$XDG_CONFIG_HOME`, never the user's home, never `/tmp`. Exceptions: an
   exec applet's data and the geolocation cache, both under `glimpse-config`'s `state_dir()`, and what the
-  user changes in `glimpse-settings`: `config.toml`, `~/.config/autostart`, `mimeapps.list` and
-  `~/.config/niri/glimpse/outputs.kdl`, which the niri provider writes. Never the compositor's own files.
+  user changes in `glimpse-settings`: `config.toml`, `~/.config/autostart`, `mimeapps.list`, and
+  `outputs.kdl` and `settings.kdl` in `~/.config/niri/glimpse/`, which the niri provider writes. Never the
+  compositor's own files.
 - **Treat text from other applications as hostile.** Tray titles, notification summaries and bodies,
   MPRIS metadata and SSIDs are attacker-controlled and unbounded. Cap length, ellipsize, and
   sanitize markup before any of it reaches a label.
