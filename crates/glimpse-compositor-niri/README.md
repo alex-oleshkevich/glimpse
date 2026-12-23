@@ -30,8 +30,18 @@ over niri's IPC socket (`$NIRI_SOCKET`). It reads no glimpse configuration.
   `UpOrColumnLeft` and `SwitchLayout` `Next`/`Prev`, which follow niri's monitor layout.
 - **An empty rename name unsets the workspace name.**
 - **An output is enabled when it has a current mode**; niri has no `enabled` field.
-- **niri has no output event.** A change in the set of outputs named by `WorkspacesChanged`, and a
-  successful `ConfigLoaded`, ask for a resync.
+- **niri has no output event.** A change in the set of outputs named by `WorkspacesChanged`, a
+  successful `ConfigLoaded`, and `MonitorsChanged` from niri's `org.gnome.Mutter.DisplayConfig` ask for a
+  resync. Only the last one reports an output that is off.
+- **The user's niri files are read, never written.** A kept layout goes to `glimpse/outputs.kdl` beside
+  `config.kdl`, which has to include it before its first `output` block: niri uses the first block that matches.
+- **A saved block starts as a copy of the block niri uses**, so settings the layout does not name survive.
+- **A request names the output as its block does**, else by connector; niri keeps a request for an unplugged
+  output under that name, so the undo is sent for those too.
+- **niri answers `OutputConfigChanged` even when the output refuses the mode**, so the provider compares what
+  niri reports afterwards.
+- **niri does not report `on-demand` or a rotation it was asked for while the output is off**; the last request
+  sent is remembered until niri loads its configuration.
 - **There is no session-lock-restore concept**, so that property is not served.
 
 ## Tests

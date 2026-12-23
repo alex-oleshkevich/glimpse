@@ -41,7 +41,8 @@ don't know.
 | --- | --- | --- |
 | `Name` | `s` | Provider name, such as `niri` or `hyprland` |
 | `Capabilities` | `as` | The capabilities you support, from the table below |
-| `Outputs` | `aa{sv}` | `connector s`, `enabled b`, `description s?`, `make s?`, `model s?`, `mode (uuu)?` (width, height, refresh in mHz), `logical (iiuud)?` (x, y, width, height, scale) |
+| `Outputs` | `aa{sv}` | `connector s`, `enabled b`, `description s?`, `make s?`, `model s?`, `mode (uuu)?` (width, height, refresh in mHz), `logical (iiuud)?` (x, y, width, height, scale), `serial s?`, `modes a(uuub)?` (width, height, refresh in mHz, preferred), `custom_mode b?`, `transform s?` (`normal`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, `flipped-270`), `vrr b?` |
+| `OutputsPendingUntil` | `t` | When an unconfirmed layout is reverted, in milliseconds since 1970; `0` when none waits |
 | `Workspaces` | `aa{sv}` | `id t`, `index y?`, `name s?`, `output s?`, `active b` |
 | `Windows` | `aa{sv}` | `id t`, `title s?`, `app_id s?`, `pid i?`, `workspace t?`, `floating b`, `urgent b`, `order q?` |
 | `Focus` | `a{sv}` | `output s?`, `window t?` |
@@ -63,6 +64,7 @@ control characters stripped.
 | --- | --- | --- | --- |
 | `rename-workspace` | `RenameWorkspace` | Yes | Yes |
 | `output-power` | `SetOutputEnabled` | Yes | Yes |
+| `output-layout` | `ApplyOutputs`, `ConfirmOutputs`, `RevertOutputs`, `OutputsIncluded` | Yes | No |
 | `blank-screens` | `PowerOffMonitors` | Yes | No |
 | `window-screenshot` | `ScreenshotWindow` | Yes | No |
 | `window-geometry` | `WindowGeometries` | Yes | Yes |
@@ -84,6 +86,10 @@ next index from their copy of the state.
 | `SwitchKeyboardLayout(u index)` | Select a layout by zero-based index |
 | `StepKeyboardLayout(b forward) → u` | Step between layouts and return the selected zero-based index |
 | `SetOutputEnabled(s connector, b enabled)` | Turn the named output on or off |
+| `ApplyOutputs(aa{sv} layout)` | Try a layout. Each entry has `connector s` and any of `enabled b`, `mode (uuu)`, `scale d`, `position (ii)`, `transform s`, `vrr b`. The previous layout returns after 20 seconds without `ConfirmOutputs` |
+| `ConfirmOutputs()` | Keep the layout and save it |
+| `RevertOutputs()` | Return to the previous layout at once |
+| `OutputsIncluded() → b` | Whether the compositor's configuration loads the saved layout |
 | `PowerOffMonitors()` | Blank the screens |
 | `StopScreencast(t session)` | Stop the cast whose `session` field matches |
 | `ScreenshotWindow(t id, s path)` | Write the screenshot to an absolute UTF-8 path, and reply only once the file is complete |
