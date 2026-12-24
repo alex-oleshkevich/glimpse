@@ -1219,36 +1219,6 @@ async fn a_detached_plugin_leaves_nothing_behind_and_its_late_answer_changes_not
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_plugin_that_left_without_an_answer_is_asked_for_the_same_text_only_by_retry() {
-    let mut rig = Rig::new(&["one"]);
-    let echo = Probe {
-        global: true,
-        ..external("echo")
-    };
-    rig.attach(echo.clone(), false);
-    rig.host.shown(Some("s"));
-    settle().await;
-    let query = rig.last_query(1);
-    rig.host.detach("echo");
-    rig.attach(echo, true);
-    settle().await;
-    let asked = |rig: &Rig| {
-        let calls = rig.calls(1);
-        let same = calls
-            .iter()
-            .filter(|call| **call == Call::Query(query, "s".into()));
-        same.count()
-    };
-    assert_eq!(asked(&rig), 1);
-    assert_eq!(order(&rig.host.view()), [TIMEOUT_KEY]);
-    rig.host.activate(None);
-    settle().await;
-    assert_eq!(asked(&rig), 2);
-    let view = rig.answer(1, query, vec![menu("s1")]).expect("view");
-    assert_eq!(order(&view), ["s1"]);
-}
-
-#[tokio::test(start_paused = true)]
 async fn a_plugin_that_comes_back_under_a_page_is_asked_for_the_typed_text() {
     let mut rig = Rig::new(&["one"]);
     rig.host.shown(Some("s"));
@@ -1267,26 +1237,6 @@ async fn a_plugin_that_comes_back_under_a_page_is_asked_for_the_typed_text() {
     assert!(rig.answer(1, query, vec![menu("s1")]).is_none());
     rig.host.pop().expect("popped");
     assert!(order(&rig.host.view()).contains(&"s1".to_owned()));
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_plugin_that_did_not_answer_comes_back_with_its_retry_row() {
-    let mut rig = Rig::new(&["one"]);
-    let echo = Probe {
-        global: true,
-        ..external("echo")
-    };
-    rig.attach(echo.clone(), false);
-    rig.host.shown(Some("s"));
-    settle().await;
-    rig.answer(0, rig.last_query(0), vec![menu("s1")]);
-    tokio::time::sleep(Duration::from_secs(4)).await;
-    while let Ok(tick) = rig.ticks.try_recv() {
-        rig.host.tick(tick);
-    }
-    assert_eq!(rig.host.view().sections.len(), 2);
-    rig.attach(echo, true);
-    assert_eq!(order(&rig.host.view()), ["s1", TIMEOUT_KEY]);
 }
 
 #[tokio::test(start_paused = true)]

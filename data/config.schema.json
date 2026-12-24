@@ -612,7 +612,7 @@
       "type": "object",
       "properties": {
         "plugins": {
-          "description": "Plugins that add results to the launcher, one table for each, named by the plugin's desktop\nid, such as `[launcher.plugins.\"me.example.Echo\"]`. A plugin runs only when it has a table\nhere.",
+          "description": "Plugins that add results to the launcher, one table for each, named by the plugin's desktop\nid, such as `[launcher.plugins.\"me.example.Echo\"]`. The launcher uses a plugin only when it\nhas a table here.",
           "type": "object",
           "additionalProperties": {
             "$ref": "#/$defs/LauncherPlugin"
@@ -626,7 +626,7 @@
       "type": "object",
       "properties": {
         "enabled": {
-          "description": "Whether the plugin runs. Set `false` to stop it and keep its table.",
+          "description": "Whether the launcher uses the plugin. Set `false` to leave it out and keep its table.",
           "type": "boolean",
           "default": true
         },

@@ -58,22 +58,23 @@ Bluetooth mirrors it shares with `devices`. The weather, calendar, idle, night l
 notification followers are always on; clipboard, power profiles and the compositor are read only
 while shown.
 
-**An external plugin is a systemd unit that connects back over D-Bus.** A desktop entry with
-`Implements=me.aresa.Glimpse.LauncherPlugin1` runs only when `[launcher.plugins."<id>"]` exists and
-is enabled. The unit is the plugin's identity: `Register` accepts a caller whose cgroup names a unit
-the launcher started, and `Update` accepts only the bus name that registered last. One task,
-`remote::serve`, owns discovery, units and sessions. A session ends with its bus name: every row
-leaves and systemd restarts the process. Over 120 calls in a second kills the unit; a message over
-256 KiB is refused before its rows are built. Typed text reaches a plugin with `global = true` in
-its table, on its own page that asks for it, or behind its `X-Glimpse-Launcher-Prefix`, a word of 2
-to 16 lowercase letters and digits that works once a space follows it; every enabled plugin fills
-the start list. Its rows rank, group and look like a built-in's, and its icons are theme names.
+**An external plugin is a D-Bus service that the bus starts.** A desktop entry with
+`Implements=me.aresa.Glimpse.LauncherPlugin1` is used only when `[launcher.plugins."<id>"]` exists
+and is enabled. Its desktop id is its bus name, and a D-Bus service file for that name starts it on
+the first call, the empty query at boot. `RowsChanged` counts only from the owner of that name. The
+launcher supervises no process: a plugin that exits keeps its rows until its next answer, and the
+next call starts it again. A message over 256 KiB is dropped before its rows are built. Typed text
+reaches a plugin with `global = true` in its table, on its own page that asks for it, or behind its
+`X-Glimpse-Launcher-Prefix`, a word of 2 to 16 lowercase letters and digits that works once a space
+follows it; every enabled plugin fills the start list. Its rows rank, group and look like a
+built-in's, and its icons are theme names.
 
 **A page belongs to the plugin that opened it.** The reply to `Activate` opens a page or goes back
 one. The host ranks and filters a page's rows itself, and the plugin hears nothing of what is typed,
 unless the page asks for `filter = plugin`: then every text on it, empty included, is a `Query`
-carrying the page's `id`, and the answer keeps the plugin's order. When a plugin leaves, its pages
-close.
+carrying the page's `id`, and the answer keeps the plugin's order. A plugin that is disabled or
+removed takes its pages with it.
 
 The protocol is `data/dbus-1/interfaces/me.aresa.Glimpse.LauncherPlugin1.xml` and
-`me.aresa.Glimpse.Shell.Launcher1.xml`; `examples/echo_plugin.rs` implements it.
+`me.aresa.Glimpse.Shell.Launcher1.xml`; `examples/echo_plugin.rs` implements it, with the two files
+a plugin installs beside it.

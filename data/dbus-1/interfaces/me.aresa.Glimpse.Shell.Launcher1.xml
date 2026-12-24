@@ -7,12 +7,5 @@
     </method>
     <method name="Toggle">
     </method>
-    <method name="Register">
-      <arg name="protocol" type="u" direction="in"/>
-    </method>
-    <method name="Update">
-      <arg name="rows" type="aa{sv}" direction="in"/>
-      <arg name="remove" type="as" direction="in"/>
-    </method>
   </interface>
 </node>

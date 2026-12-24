@@ -431,7 +431,7 @@ impl SlotStream {
                 argv,
                 cwd,
                 panel_env(),
-                Some(&socket),
+                &socket,
                 &env,
                 restart,
                 None,

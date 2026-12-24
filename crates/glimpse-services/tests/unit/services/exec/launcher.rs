@@ -18,13 +18,6 @@ fn unit_naming_escapes_panel_and_applet() {
 }
 
 #[test]
-fn env_without_a_socket_has_no_socket_variable() {
-    let panel = vec![("DISPLAY".to_owned(), ":0".to_owned())];
-    let env = build_env(panel.clone(), None, &BTreeMap::new());
-    assert_eq!(env, panel);
-}
-
-#[test]
 fn env_filters_systemd_vars_and_config_wins() {
     let panel = vec![
         ("DISPLAY".to_owned(), ":0".to_owned()),
@@ -41,7 +34,7 @@ fn env_filters_systemd_vars_and_config_wins() {
         ("XDG_RUNTIME_DIR".to_owned(), "/run/user/1000".to_owned()),
     ];
     let config = BTreeMap::from([("FOO".to_owned(), "1".to_owned())]);
-    let env = build_env(panel, Some(Path::new("/run/glimpse/a.sock")), &config);
+    let env = build_env(panel, Path::new("/run/glimpse/a.sock"), &config);
     let get = |name: &str| {
         env.iter()
             .find(|(key, _)| key == name)
@@ -103,7 +96,7 @@ fn spec_building_resolves_argv0_or_fails() {
         vec!["sh".to_owned(), "-c".to_owned(), "true".to_owned()],
         None,
         panel.clone(),
-        Some(Path::new("/run/a.sock")),
+        Path::new("/run/a.sock"),
         &BTreeMap::new(),
         true,
         None,
@@ -117,7 +110,7 @@ fn spec_building_resolves_argv0_or_fails() {
         vec!["definitely-not-a-program-xyz".to_owned()],
         None,
         panel,
-        Some(Path::new("/run/a.sock")),
+        Path::new("/run/a.sock"),
         &BTreeMap::new(),
         true,
         None,
@@ -143,7 +136,7 @@ fn spec_building_uses_the_configured_path_without_a_panel_path() {
         vec!["configured-applet".to_owned()],
         None,
         Vec::new(),
-        Some(Path::new("/run/glimpse/a.sock")),
+        Path::new("/run/glimpse/a.sock"),
         &BTreeMap::from([("PATH".to_owned(), path.clone())]),
         true,
         None,

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use glimpse_dbus::launcher::{LauncherProxy, PLUGIN_PATH, PROTOCOL};
+use glimpse_dbus::launcher::PLUGIN_PATH;
 use zbus::fdo;
 use zbus::zvariant::Value;
 
@@ -179,10 +179,7 @@ async fn run() -> zbus::Result<()> {
         .object_server()
         .at(PLUGIN_PATH, Echo::default())
         .await?;
-    LauncherProxy::new(&connection)
-        .await?
-        .register(PROTOCOL)
-        .await?;
+    glimpse_dbus::own_name(&connection, "me.aresa.GlimpseEcho").await?;
     connection.closed().await;
     Ok(())
 }

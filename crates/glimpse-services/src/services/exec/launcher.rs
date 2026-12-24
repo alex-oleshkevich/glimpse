@@ -94,7 +94,7 @@ pub(super) fn set_env(env: &mut Vec<(String, String)>, name: String, value: Stri
 
 pub fn build_env(
     panel_env: Vec<(String, String)>,
-    socket: Option<&Path>,
+    socket: &Path,
     config_env: &BTreeMap<String, String>,
 ) -> Vec<(String, String)> {
     let mut env = Vec::new();
@@ -103,13 +103,11 @@ pub fn build_env(
             set_env(&mut env, name, value);
         }
     }
-    if let Some(socket) = socket {
-        set_env(
-            &mut env,
-            "GLIMPSE_APPLET_SOCKET".to_owned(),
-            socket.display().to_string(),
-        );
-    }
+    set_env(
+        &mut env,
+        "GLIMPSE_APPLET_SOCKET".to_owned(),
+        socket.display().to_string(),
+    );
     for (name, value) in config_env {
         if glimpse_config::exec_env_name_allowed(name) {
             set_env(&mut env, name.clone(), value.clone());
@@ -151,7 +149,7 @@ pub fn build_spec(
     mut argv: Vec<String>,
     cwd: Option<PathBuf>,
     panel_environment: Vec<(String, String)>,
-    socket: Option<&Path>,
+    socket: &Path,
     config_env: &BTreeMap<String, String>,
     restart: bool,
     stderr: Option<OwnedFd>,

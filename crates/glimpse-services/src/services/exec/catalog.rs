@@ -68,7 +68,7 @@ impl DesktopCatalog {
     pub fn resolve_file(&self, path: &Path) -> Result<Entry, String> {
         let subject = path.display().to_string();
         if let Some(info) = DesktopAppInfo::from_filename(path) {
-            return entry_of(&info, &subject, None, INTERFACE);
+            return entry_of(&info, &subject, None);
         }
         if !path.exists() {
             return Err(format!("{subject}: no desktop entry"));
@@ -76,16 +76,12 @@ impl DesktopCatalog {
         let info = relative_exec_info(path).ok_or_else(|| {
             format!("{subject}: cannot be loaded (not Type=Application, or its TryExec/Exec program is not on PATH)")
         })?;
-        entry_of(&info, &subject, Some(path.to_path_buf()), INTERFACE)
+        entry_of(&info, &subject, Some(path.to_path_buf()))
     }
 
     pub fn installed(&self) -> Vec<(String, Result<Entry, String>)> {
-        self.implementations(INTERFACE)
-    }
-
-    pub fn implementations(&self, interface: &str) -> Vec<(String, Result<Entry, String>)> {
         let mut rows = Vec::new();
-        for info in DesktopAppInfo::implementations(interface) {
+        for info in DesktopAppInfo::implementations(INTERFACE) {
             let Some(raw) = info.id() else {
                 continue;
             };
@@ -93,7 +89,7 @@ impl DesktopCatalog {
                 Some(id) => id.to_owned(),
                 None => raw.to_string(),
             };
-            let resolved = entry_of(&info, &id, None, interface);
+            let resolved = entry_of(&info, &id, None);
             rows.push((id, resolved));
         }
         rows.sort_by(|left, right| left.0.cmp(&right.0));
@@ -144,7 +140,6 @@ fn entry_of(
     info: &DesktopAppInfo,
     subject: &str,
     path_override: Option<PathBuf>,
-    interface: &str,
 ) -> Result<Entry, String> {
     if info.is_hidden() {
         return Err(format!("{subject}: Hidden"));
@@ -152,10 +147,10 @@ fn entry_of(
     if !info
         .string_list("Implements")
         .iter()
-        .any(|item| item.as_str() == interface)
+        .any(|item| item.as_str() == INTERFACE)
     {
         return Err(format!(
-            "{subject}: Implements does not include {interface}"
+            "{subject}: Implements does not include {INTERFACE}"
         ));
     }
     if info.boolean("DBusActivatable") {

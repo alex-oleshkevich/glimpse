@@ -21,5 +21,9 @@
     <method name="Visibility">
       <arg name="shown" type="b" direction="in"/>
     </method>
+    <signal name="RowsChanged">
+      <arg name="rows" type="aa{sv}"/>
+      <arg name="removed" type="as"/>
+    </signal>
   </interface>
 </node>

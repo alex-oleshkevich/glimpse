@@ -1,63 +1,54 @@
+use std::future::ready;
+
+use futures_util::StreamExt;
+use futures_util::stream::BoxStream;
 use gettextrs::gettext;
-use glimpse_dbus::DEADLINE;
-use glimpse_dbus::launcher::{PLUGIN_INTERFACE, PLUGIN_PATH};
+use glimpse_dbus::launcher::{PLUGIN_INTERFACE, PLUGIN_PATH, Record};
+use glimpse_dbus::{DEADLINE, Delivery};
 use serde::Serialize;
 use tokio::sync::watch;
 use tokio::time::timeout;
-use zbus::names::OwnedUniqueName;
-use zbus::proxy::{Builder, CacheProperties};
+use zbus::proxy::{Builder, CacheProperties, MethodFlags};
 use zbus::zvariant::{DynamicDeserialize, DynamicType};
 use zbus::{Connection, Message, Proxy, fdo};
 
-use super::{MESSAGE_BYTES, wire};
+use super::wire;
 use crate::host::{ActivationId, Event, Manifest, Outcome, Plugin, Query, Sink, admit_text};
 
+const MESSAGE_BYTES: usize = 262_144;
 const NO_REPLY: &str = "org.freedesktop.DBus.Error.NoReply";
 
 pub struct Remote {
     manifest: Manifest,
-    proxy: Proxy<'static>,
+    pub(super) proxy: Proxy<'static>,
     shown: watch::Sender<bool>,
 }
 
 impl Remote {
     pub async fn connect(
         connection: &Connection,
-        sender: OwnedUniqueName,
         manifest: Manifest,
+        sink: Sink,
     ) -> zbus::Result<Self> {
         let proxy = Builder::<Proxy<'static>>::new(connection)
-            .destination(sender)?
+            .destination(manifest.id)?
             .path(PLUGIN_PATH)?
             .interface(PLUGIN_INTERFACE)?
             .cache_properties(CacheProperties::No)
             .build()
             .await?;
-        let (shown, mut changes) = watch::channel(false);
-        let told = proxy.clone();
-        tokio::spawn(async move {
-            while changes.changed().await.is_ok() {
-                let shown = *changes.borrow_and_update();
-                let _ = told.call_noreply("Visibility", &(shown,)).await;
-            }
-        });
+        let signals = proxy
+            .receive_signal("RowsChanged")
+            .await?
+            .filter(|signal| ready(signal.body().len() <= MESSAGE_BYTES));
+        let (shown, told) = watch::channel(false);
+        let signals = glimpse_dbus::events(signals);
+        tokio::spawn(follow(proxy.clone(), told, signals, sink));
         Ok(Self {
             manifest,
             proxy,
             shown,
         })
-    }
-
-    async fn call<B: Serialize + DynamicType>(
-        &self,
-        member: &str,
-        body: &B,
-    ) -> zbus::Result<Message> {
-        let reply = self.proxy.call_method(member, body).await?;
-        if reply.primary_header().body_len() > MESSAGE_BYTES {
-            return Err(zbus::Error::Failure("the reply is over 256 KiB".to_owned()));
-        }
-        Ok(reply)
     }
 
     async fn ask<B, R>(&self, member: &str, body: &B) -> Result<R, String>
@@ -67,7 +58,7 @@ impl Remote {
     {
         let title = &self.manifest.title;
         let silent = || gettext("{plugin} did not answer").replace("{plugin}", title);
-        let Ok(reply) = timeout(DEADLINE, self.call(member, body)).await else {
+        let Ok(reply) = timeout(DEADLINE, call(&self.proxy, member, body)).await else {
             return Err(silent());
         };
         reply
@@ -83,6 +74,63 @@ impl Remote {
     }
 }
 
+async fn call<B>(proxy: &Proxy<'_>, member: &str, body: &B) -> zbus::Result<Message>
+where
+    B: Serialize + DynamicType,
+{
+    let reply = proxy.call_method(member, body).await?;
+    if reply.body().len() > MESSAGE_BYTES {
+        return Err(zbus::Error::Failure("the reply is over 256 KiB".to_owned()));
+    }
+    Ok(reply)
+}
+
+pub(super) async fn follow(
+    proxy: Proxy<'static>,
+    mut shown: watch::Receiver<bool>,
+    mut signals: BoxStream<'static, Delivery<Message>>,
+    sink: Sink,
+) {
+    loop {
+        let signal = tokio::select! {
+            told = shown.changed() => {
+                if told.is_err() {
+                    return;
+                }
+                let shown = *shown.borrow_and_update();
+                let flags = if shown {
+                    MethodFlags::NoReplyExpected.into()
+                } else {
+                    MethodFlags::NoReplyExpected | MethodFlags::NoAutoStart
+                };
+                let _ = proxy
+                    .call_with_flags::<_, _, ()>("Visibility", flags, &(shown,))
+                    .await;
+                continue;
+            }
+            signal = signals.next() => signal,
+        };
+        let changed: zbus::Result<(Vec<Record>, Vec<String>)> = match signal {
+            None => return,
+            Some(Delivery::Item(signal)) => signal.body().deserialize(),
+            Some(Delivery::Missed) => timeout(DEADLINE, call(&proxy, "Start", &()))
+                .await
+                .unwrap_or_else(|_| Err(zbus::Error::Failure("no reply to Start".to_owned())))
+                .and_then(|reply| reply.body().deserialize())
+                .map(|rows| (rows, Vec::new())),
+        };
+        match changed {
+            Ok((rows, remove)) => {
+                sink.send(Event::Update {
+                    rows: wire::rows(rows),
+                    remove,
+                });
+            }
+            Err(error) => tracing::debug!(%error, "a launcher plugin sent rows that do not read"),
+        }
+    }
+}
+
 impl Plugin for Remote {
     fn manifest(&self) -> Manifest {
         self.manifest.clone()
@@ -91,7 +139,7 @@ impl Plugin for Remote {
     async fn query(&self, query: Query, sink: Sink) {
         let start = query.page.is_none() && query.text.is_empty();
         let reply = if start {
-            self.call("Start", &()).await
+            call(&self.proxy, "Start", &()).await
         } else {
             let text = self
                 .manifest
@@ -100,7 +148,7 @@ impl Plugin for Remote {
                 .and_then(|prefix| query.text.strip_prefix(prefix))
                 .unwrap_or(&query.text);
             let page = query.page.as_deref().unwrap_or_default();
-            self.call("Query", &(page, text)).await
+            call(&self.proxy, "Query", &(page, text)).await
         };
         let plugin = self.manifest.id;
         let records = match reply.and_then(|reply| reply.body().deserialize()) {

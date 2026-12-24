@@ -7,15 +7,15 @@ use serde::{Deserialize, Serialize};
 #[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
 pub struct Launcher {
     /// Plugins that add results to the launcher, one table for each, named by the plugin's desktop
-    /// id, such as `[launcher.plugins."me.example.Echo"]`. A plugin runs only when it has a table
-    /// here.
+    /// id, such as `[launcher.plugins."me.example.Echo"]`. The launcher uses a plugin only when it
+    /// has a table here.
     pub plugins: BTreeMap<String, LauncherPlugin>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
 pub struct LauncherPlugin {
-    /// Whether the plugin runs. Set `false` to stop it and keep its table.
+    /// Whether the launcher uses the plugin. Set `false` to leave it out and keep its table.
     pub enabled: bool,
     /// Whether the plugin receives everything you type in the launcher. With `false`, it receives
     /// only what follows its prefix word. Its rows in the start list show either way.

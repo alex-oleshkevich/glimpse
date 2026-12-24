@@ -1,21 +1,23 @@
-use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use futures_util::future::{BoxFuture, pending, ready};
-use futures_util::stream::{self, BoxStream};
+use futures_util::StreamExt;
+use futures_util::future::pending;
+use futures_util::stream;
 use glimpse_config::LauncherPluginConfig;
-use glimpse_dbus::launcher::{LAUNCHER_BUS_NAME, LAUNCHER_PATH, LauncherProxy, PLUGIN_PATH};
+use glimpse_dbus::Delivery;
+use glimpse_dbus::launcher::{PLUGIN_PATH, Record};
 use glimpse_dbus::testing::{PrivateBus, check_server};
-use glimpse_services::{ExecUnitSpec, ExecUnitState};
 use tokio::time::timeout;
-use zbus::Connection;
-use zbus::zvariant::Value;
+use zbus::object_server::SignalEmitter;
+use zbus::{Connection, fdo};
 
+use super::plugin::follow;
 use super::wire::tests::record;
 use super::*;
 use crate::bus::Server;
 use crate::host::{
-    ActivationId, Effect, Filter, Kind, Outcome, PageKind, Plugin, Query, QueryId, RowSpec,
+    ActivationId, Effect, Event, Filter, Kind, Outcome, PageKind, Plugin, Query, QueryId, RowSpec,
 };
 
 const ECHO: &str = "me.example.Echo";
@@ -115,165 +117,51 @@ impl Echo {
     async fn visibility(&self, shown: bool) {
         self.note(format!("Visibility({shown})"));
     }
-}
 
-#[derive(Clone, Default)]
-struct FakeUnits {
-    calls: Arc<Mutex<Vec<String>>>,
-    specs: Arc<Mutex<Vec<ExecUnitSpec>>>,
-}
-
-impl FakeUnits {
-    fn note(&self, call: &str, name: &str) -> BoxFuture<'static, ()> {
-        let call = format!("{call} {name}");
-        self.calls.lock().expect("calls").push(call);
-        Box::pin(ready(()))
-    }
-
-    fn calls(&self) -> Vec<String> {
-        self.calls.lock().expect("calls").clone()
-    }
-}
-
-impl ExecLauncher for FakeUnits {
-    fn start(&self, spec: ExecUnitSpec) -> BoxFuture<'static, Result<(), String>> {
-        let noted = self.note("start", &spec.name);
-        self.specs.lock().expect("specs").push(spec);
-        Box::pin(async move {
-            noted.await;
-            Ok(())
-        })
-    }
-
-    fn stop(&self, name: &str) -> BoxFuture<'static, ()> {
-        self.note("stop", name)
-    }
-
-    fn kill(&self, name: &str) -> BoxFuture<'static, ()> {
-        self.note("kill", name)
-    }
-
-    fn reset_failed(&self, name: &str) -> BoxFuture<'static, ()> {
-        self.note("reset", name)
-    }
-
-    fn watch(&self, _name: &str) -> BoxStream<'static, ExecUnitState> {
-        Box::pin(stream::empty())
-    }
-
-    fn sweep(&self, prefix: &str) -> BoxFuture<'static, ()> {
-        self.note("sweep", prefix)
-    }
+    #[zbus(signal)]
+    async fn rows_changed(
+        emitter: &SignalEmitter<'_>,
+        rows: Vec<Record>,
+        removed: Vec<String>,
+    ) -> zbus::Result<()>;
 }
 
 fn found(id: &str, word: &str) -> Found {
     Found {
         id: id.into(),
-        entry: ExecEntry {
-            argv: vec!["/opt/echo".into()],
-            cwd: None,
-            name: "Echo".into(),
-            icon: None,
-            path: "/opt/echo.desktop".into(),
-            exec: "/opt/echo".into(),
-        },
+        title: "Echo".into(),
         prefix: prefix(word),
     }
 }
 
-fn unit(n: u64) -> String {
-    let pid = std::process::id();
-    format!("app-glimpse-me.aresa.GlimpseLauncher-me.example.Echo-0-{pid}-{n}.service")
-}
-
-fn cgroup(unit: &str) -> String {
-    format!("0::/user.slice/user@1000.service/app.slice/{unit}\n")
-}
-
-const SWEEP: &str = "sweep app-glimpse-me.aresa.GlimpseLauncher-";
-
 struct Rig {
-    bus: PrivateBus,
-    launcher: Connection,
-    remotes: Remotes,
-    units: FakeUnits,
-    installed: Arc<Mutex<Vec<Found>>>,
-    events: mpsc::UnboundedReceiver<Envelope>,
+    _bus: PrivateBus,
+    config: watch::Sender<LauncherConfig>,
     changes: mpsc::UnboundedReceiver<Change>,
 }
 
 impl Rig {
     async fn new(plugins: Vec<Found>) -> Self {
         let bus = PrivateBus::start();
-        let launcher = bus.connection().await;
-        let (remotes, requests) = Remotes::new();
-        let (published, events) = mpsc::unbounded_channel();
+        let (config, tables) = watch::channel(LauncherConfig::default());
+        let (events, _) = mpsc::unbounded_channel();
         let (changed, changes) = mpsc::unbounded_channel();
-        let units = FakeUnits::default();
-        let installed = Arc::new(Mutex::new(plugins));
-        let listed = installed.clone();
-        let setup = Setup {
-            connection: launcher.clone(),
-            units: Arc::new(units.clone()),
-            discover: Arc::new(move || listed.lock().expect("installed").clone()),
-            events: published,
-            changes: changed,
-        };
-        tokio::spawn(serve(remotes.clone(), requests, setup));
+        let connection = bus.connection().await;
+        let discover = move || plugins.clone();
+        tokio::spawn(serve(tables, connection, discover, events, changed));
         Self {
-            bus,
-            launcher,
-            remotes,
-            units,
-            installed,
-            events,
+            _bus: bus,
+            config,
             changes,
         }
     }
 
-    async fn echo() -> Self {
-        let rig = Self::new(vec![found(ECHO, "echo")]).await;
-        rig.configure(&[(ECHO, true, false)]).await;
-        rig
-    }
-
-    async fn configure(&self, plugins: &[(&str, bool, bool)]) {
+    fn configure(&self, plugins: &[(&str, bool, bool)]) {
         let plugins = plugins
             .iter()
             .map(|&(id, enabled, global)| (id.into(), LauncherPluginConfig { enabled, global }))
             .collect();
-        self.remotes.configure(LauncherConfig { plugins });
-        self.settled().await;
-    }
-
-    async fn settled(&self) {
-        let stranger = OwnedUniqueName::try_from(":9.9").expect("a unique name");
-        assert_eq!(
-            self.update(&stranger, 0).await,
-            Err(fdo::Error::AccessDenied("register first".into()))
-        );
-    }
-
-    async fn update(&self, sender: &OwnedUniqueName, bytes: u32) -> fdo::Result<()> {
-        let rows = vec![text_row("hi".into())];
-        self.remotes
-            .update(sender.clone(), bytes, rows, Vec::new())
-            .await
-    }
-
-    async fn connect(&self) -> (Connection, OwnedUniqueName) {
-        let connection = self.bus.connection().await;
-        let name = connection.unique_name().expect("a unique name").clone();
-        (connection, name)
-    }
-
-    async fn register(&self, unit: &str) -> (Connection, OwnedUniqueName) {
-        let (connection, name) = self.connect().await;
-        self.remotes
-            .register(name.clone(), cgroup(unit))
-            .await
-            .expect("registered");
-        (connection, name)
+        self.config.send_replace(LauncherConfig { plugins });
     }
 
     async fn change(&mut self) -> Change {
@@ -301,7 +189,7 @@ impl Rig {
 #[test]
 fn the_published_interfaces_match_the_launcher_and_a_plugin() {
     let (input, _inbox) = relm4::channel();
-    check_server(&Server::new(input, Remotes::new().0));
+    check_server(&Server::new(input));
     check_server(&Echo::default());
 }
 
@@ -315,244 +203,47 @@ fn a_prefix_is_a_lowercase_word_with_a_space_after_it() {
 }
 
 #[tokio::test]
-async fn a_plugin_without_an_enabled_table_does_not_start() {
-    let rig = Rig::new(vec![found(ECHO, "echo")]).await;
-    rig.configure(&[]).await;
-    rig.configure(&[(ECHO, false, false)]).await;
-    assert_eq!(rig.units.calls(), [SWEEP]);
-}
-
-#[tokio::test]
-async fn an_enabled_plugin_starts_once_after_the_sweep() {
-    let rig = Rig::echo().await;
-    rig.remotes.rescan();
-    rig.settled().await;
-    assert_eq!(
-        rig.units.calls(),
-        [SWEEP.to_owned(), format!("start {}", unit(1))]
-    );
-    let specs = rig.units.specs.lock().expect("specs");
-    assert!(specs[0].restart);
-    assert!(
-        !specs[0]
-            .env
-            .iter()
-            .any(|(name, _)| name == "GLIMPSE_APPLET_SOCKET")
-    );
-}
-
-#[tokio::test]
-async fn a_disabled_plugin_is_detached_and_stopped() {
-    let mut rig = Rig::echo().await;
-    let _plugin = rig.register(&unit(1)).await;
-    rig.attached().await;
-    rig.configure(&[(ECHO, false, false)]).await;
-    assert_eq!(rig.detached().await, ECHO);
-    assert_eq!(rig.units.calls().last(), Some(&format!("stop {}", unit(1))));
-}
-
-#[tokio::test]
-async fn a_changed_entry_restarts_its_plugin_and_stop_stops_every_unit() {
+async fn a_plugin_attaches_while_its_table_enables_it_and_again_with_a_new_grant() {
     let other = "me.example.Other";
-    let mut rig = Rig::new(vec![found(ECHO, "echo"), found(other, "other")]).await;
-    rig.configure(&[(ECHO, true, false), (other, true, false)])
-        .await;
-    let _plugin = rig.register(&unit(1)).await;
-    rig.attached().await;
-    rig.installed.lock().expect("installed")[0].entry.exec = "/opt/echo --loud".into();
-    rig.remotes.rescan();
-    assert_eq!(rig.detached().await, ECHO);
-    rig.settled().await;
-    rig.remotes.stop().await;
-    assert_eq!(
-        rig.units.calls()[3..],
-        [
-            format!("stop {}", unit(1)),
-            format!("start {}", unit(3)),
-            format!("stop {}", unit(3)),
-            format!("stop {}", exec_unit_name(UNIT_OWNER, other, 0, 2)),
-        ]
-    );
-}
-
-#[tokio::test]
-async fn a_new_grant_attaches_a_connected_plugin_again_without_a_restart() {
-    let mut rig = Rig::echo().await;
-    let _plugin = rig.register(&unit(1)).await;
+    let mut rig = Rig::new(vec![found(ECHO, "echo"), found(other, "echo")]).await;
+    rig.configure(&[(ECHO, false, false), (other, true, false)]);
     let manifest = rig.attached().await;
-    assert_eq!((manifest.id, manifest.title.as_str()), (ECHO, "Echo"));
+    assert_eq!((manifest.id, manifest.title.as_str()), (other, "Echo"));
     assert_eq!(
         (manifest.prefix, manifest.priority, manifest.global),
         (Some("echo "), 0, false)
     );
-    let calls = rig.units.calls();
-    rig.configure(&[(ECHO, true, true)]).await;
-    assert!(rig.attached().await.global);
-    assert_eq!(rig.units.calls(), calls);
-}
-
-#[tokio::test]
-async fn registering_again_and_again_keeps_one_watch() {
-    let mut rig = Rig::echo().await;
-    let (_first, first) = rig.register(&unit(1)).await;
-    let (_second, second) = rig.register(&unit(1)).await;
-    rig.attached().await;
-    rig.attached().await;
-    let alive = || {
-        tokio::runtime::Handle::current()
-            .metrics()
-            .num_alive_tasks()
-    };
-    let before = alive();
-    for name in [&first, &second, &second].repeat(10) {
-        rig.remotes
-            .register(name.clone(), cgroup(&unit(1)))
-            .await
-            .expect("registered");
-        rig.attached().await;
-    }
-    timeout(WAIT, async {
-        while alive() > before + 5 {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    })
-    .await
-    .expect("the replaced watches end");
-}
-
-#[tokio::test]
-async fn a_caller_outside_a_plugin_unit_is_refused() {
-    let mut rig = Rig::echo().await;
-    let (_connection, name) = rig.connect().await;
-    assert_eq!(
-        rig.remotes.register(name, cgroup("other.service")).await,
-        Err(fdo::Error::AccessDenied(
-            "not a launcher plugin unit".into()
-        ))
-    );
-    assert!(rig.changes.try_recv().is_err());
-}
-
-#[tokio::test]
-async fn the_server_checks_the_protocol_the_unit_and_the_size() {
-    let mut rig = Rig::echo().await;
-    let (input, _inbox) = relm4::channel();
-    let server = Server::new(input, rig.remotes.clone());
-    let objects = rig.launcher.object_server();
-    objects.at(LAUNCHER_PATH, server).await.expect("exported");
-    glimpse_dbus::own_name(&rig.launcher, LAUNCHER_BUS_NAME)
-        .await
-        .expect("owned");
-    let (connection, name) = rig.connect().await;
-    let proxy = LauncherProxy::new(&connection).await.expect("a proxy");
-    let refused = |reply: zbus::Result<()>| fdo::Error::from(reply.expect_err("refused"));
-    assert_eq!(
-        refused(proxy.register(2).await),
-        fdo::Error::NotSupported("protocol 2 is not supported".into())
-    );
-    assert_eq!(
-        refused(proxy.register(1).await),
-        fdo::Error::AccessDenied("not a launcher plugin unit".into())
-    );
-    assert_eq!(
-        refused(proxy.update(&[], &[]).await),
-        fdo::Error::AccessDenied("register first".into())
-    );
-    rig.remotes
-        .register(name, cgroup(&unit(1)))
-        .await
-        .expect("registered");
-    let row =
-        |title: String| HashMap::from([("key", Value::from("text")), ("title", title.into())]);
-    assert_eq!(
-        refused(proxy.update(&[row("x".repeat(270_000))], &[]).await),
-        fdo::Error::LimitsExceeded("over 256 KiB".into())
-    );
-    proxy
-        .update(&[row("hi".into())], &["gone"])
-        .await
-        .expect("published");
-    let event = rig.events.recv().await.expect("an event").event;
-    let Event::Update { rows, remove } = event else {
-        panic!("{event:?}");
-    };
-    assert_eq!(rows, [RowSpec::new("text", Kind::Menu, "hi")]);
-    assert_eq!(remove, ["gone"]);
-}
-
-#[tokio::test]
-async fn a_second_connection_from_the_unit_replaces_the_first() {
-    let mut rig = Rig::echo().await;
-    let (_first, old) = rig.register(&unit(1)).await;
-    rig.attached().await;
-    let (_second, new) = rig.register(&unit(1)).await;
-    rig.attached().await;
-    let _ = rig.remotes.requests.send(Request::Left(old.clone()));
-    assert_eq!(
-        rig.update(&old, 0).await,
-        Err(fdo::Error::AccessDenied("register first".into()))
-    );
-    assert_eq!(rig.update(&new, 0).await, Ok(()));
-    assert!(rig.changes.try_recv().is_err());
-}
-
-#[tokio::test]
-async fn an_oversized_update_publishes_nothing_and_counts_toward_the_flood_limit() {
-    let mut rig = Rig::echo().await;
-    let (_plugin, name) = rig.register(&unit(1)).await;
-    rig.attached().await;
-    assert_eq!(
-        rig.update(&name, MESSAGE_BYTES + 1).await,
-        Err(fdo::Error::LimitsExceeded("over 256 KiB".into()))
-    );
-    assert!(rig.events.try_recv().is_err());
-    for _ in 2..CALLS_PER_SECOND {
-        assert_eq!(rig.update(&name, MESSAGE_BYTES).await, Ok(()));
-    }
-    assert_eq!(
-        rig.update(&name, 0).await,
-        Err(fdo::Error::LimitsExceeded(
-            "over 120 calls per second".into()
-        ))
-    );
-    assert_eq!(rig.detached().await, ECHO);
-    assert!(rig.remotes.register(name, cgroup(&unit(1))).await.is_err());
-    assert_eq!(rig.units.calls()[2..], [format!("kill {}", unit(1))]);
-}
-
-#[tokio::test]
-async fn a_closed_connection_detaches_and_the_next_one_attaches() {
-    let mut rig = Rig::echo().await;
-    let (connection, _) = rig.register(&unit(1)).await;
-    rig.attached().await;
-    connection.close().await.expect("closed");
-    assert_eq!(rig.detached().await, ECHO);
-    let _plugin = rig.register(&unit(1)).await;
-    rig.attached().await;
-}
-
-#[tokio::test]
-async fn the_first_of_two_equal_prefixes_wins_until_its_plugin_is_disabled() {
-    let (first, second) = ("me.example.A", "me.example.B");
-    let mut rig = Rig::new(vec![found(first, "gh"), found(second, "gh")]).await;
-    rig.configure(&[(first, true, false), (second, true, false)])
-        .await;
-    let _first = rig.register(&exec_unit_name(UNIT_OWNER, first, 0, 1)).await;
-    assert_eq!(rig.attached().await.prefix, Some("gh "));
-    let _second = rig
-        .register(&exec_unit_name(UNIT_OWNER, second, 0, 2))
-        .await;
-    assert_eq!(rig.attached().await.prefix, None);
-    rig.configure(&[(first, false, false), (second, true, false)])
-        .await;
-    assert_eq!(rig.detached().await, first);
+    rig.configure(&[(ECHO, true, false), (other, true, false)]);
     let manifest = rig.attached().await;
-    assert_eq!((manifest.id, manifest.prefix), (second, Some("gh ")));
+    assert_eq!((manifest.id, manifest.prefix), (ECHO, Some("echo ")));
+    rig.config.send_modify(|_| ());
+    rig.configure(&[(ECHO, true, true), (other, true, false)]);
+    assert_eq!(rig.detached().await, ECHO);
+    assert!(rig.attached().await.global);
+    rig.configure(&[(ECHO, true, true)]);
+    assert_eq!(rig.detached().await, other);
+}
+
+#[tokio::test]
+async fn an_id_that_is_no_bus_name_is_left_out_alone() {
+    let mut rig = Rig::new(vec![found("no name", "no"), found(ECHO, "echo")]).await;
+    rig.configure(&[("no name", true, false), (ECHO, true, false)]);
+    assert_eq!(rig.attached().await.id, ECHO);
+}
+
+fn manifest() -> Manifest {
+    Manifest {
+        id: ECHO,
+        title: "Echo".into(),
+        prefix: Some("echo "),
+        priority: 0,
+        global: true,
+    }
 }
 
 struct Wire {
-    _bus: PrivateBus,
-    _plugin: Connection,
+    bus: PrivateBus,
+    plugin: Connection,
     echo: Echo,
     remote: Remote,
     sink: Sink,
@@ -569,24 +260,19 @@ impl Wire {
             .at(PLUGIN_PATH, echo.clone())
             .await
             .expect("exported");
-        let name = plugin.unique_name().expect("a unique name").clone();
-        let manifest = Manifest {
-            id: ECHO,
-            title: "Echo".into(),
-            prefix: Some("echo "),
-            priority: 0,
-            global: true,
-        };
-        let remote = Remote::connect(&bus.connection().await, name, manifest)
+        glimpse_dbus::own_name(&plugin, ECHO).await.expect("owned");
+        let manifest = manifest();
+        let (published, events) = mpsc::unbounded_channel();
+        let sink = Sink::new(ECHO, published);
+        let remote = Remote::connect(&bus.connection().await, manifest, sink.clone())
             .await
             .expect("a remote");
-        let (published, events) = mpsc::unbounded_channel();
         Self {
-            _bus: bus,
-            _plugin: plugin,
+            bus,
+            plugin,
             echo,
             remote,
-            sink: Sink::new(ECHO, published),
+            sink,
             events,
         }
     }
@@ -766,4 +452,81 @@ async fn a_plugin_is_told_when_the_launcher_shows_and_hides() {
         .await
         .expect("told");
     }
+}
+
+#[tokio::test]
+async fn only_the_owner_of_the_name_changes_rows_and_an_oversized_change_is_dropped() {
+    let mut wire = Wire::new().await;
+    let stranger = wire.bus.connection().await;
+    let send = async |connection: &Connection, title: String| {
+        let emitter = SignalEmitter::new(connection, PLUGIN_PATH).expect("an emitter");
+        let rows = vec![text_row(title)];
+        Echo::rows_changed(&emitter, rows, vec!["gone".into()])
+            .await
+            .expect("sent");
+    };
+    send(&stranger, "spoofed".into()).await;
+    send(&wire.plugin, "x".repeat(270_000)).await;
+    send(&wire.plugin, "changed".into()).await;
+    let event = timeout(WAIT, wire.events.recv()).await.expect("in time");
+    let Some(Envelope {
+        event: Event::Update { rows, remove },
+        ..
+    }) = event
+    else {
+        panic!("{event:?}");
+    };
+    assert_eq!(rows[0].title, "changed");
+    assert_eq!(remove, ["gone"]);
+}
+
+#[tokio::test]
+async fn a_call_starts_the_plugin_and_hiding_does_not() {
+    let bus = PrivateBus::start();
+    let marker = bus.service_dir().join("started");
+    let exec = format!("/bin/sh -c 'touch {}; exit 1'", marker.display());
+    std::fs::write(
+        bus.service_dir().join("echo.service"),
+        format!("[D-BUS Service]\nName={ECHO}\nExec={exec}\n"),
+    )
+    .expect("a service file");
+    let connection = bus.connection().await;
+    let dbus = fdo::DBusProxy::new(&connection).await.expect("the bus");
+    dbus.reload_config().await.expect("reloaded");
+    let (published, mut events) = mpsc::unbounded_channel();
+    let sink = Sink::new(ECHO, published);
+    let manifest = manifest();
+    let remote = Remote::connect(&connection, manifest, sink.clone())
+        .await
+        .expect("a remote");
+    remote.visibility(false, sink.clone());
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(!marker.exists());
+    let query = Query {
+        id: QueryId(7),
+        page: None,
+        text: String::new(),
+    };
+    remote.query(query, sink).await;
+    assert!(marker.exists());
+    let answer = events.try_recv().expect("an answer").event;
+    assert!(matches!(answer, Event::Answer { rows, .. } if rows.is_empty()));
+}
+
+#[tokio::test]
+async fn missed_changes_are_read_again_from_start() {
+    let mut wire = Wire::new().await;
+    let (_shown, told) = watch::channel(false);
+    let missed = stream::iter([Delivery::Missed]).chain(stream::pending());
+    let proxy = wire.remote.proxy.clone();
+    tokio::spawn(follow(proxy, told, missed.boxed(), wire.sink.clone()));
+    let event = timeout(WAIT, wire.events.recv()).await.expect("in time");
+    assert!(matches!(
+        event,
+        Some(Envelope {
+            event: Event::Update { .. },
+            ..
+        })
+    ));
+    assert_eq!(wire.echo.calls(), ["Start()"]);
 }

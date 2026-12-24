@@ -111,11 +111,6 @@ pub use exec::{
     Status as ExecStatus, SystemdLauncher, UserEvent as ExecUserEvent, adopt_processes,
     launch_command,
 };
-pub use exec::{
-    Launcher as ExecLauncher, UnitSpec as ExecUnitSpec, UnitState as ExecUnitState,
-    build_spec as exec_build_spec, panel_env as exec_panel_env, sweep_prefix as exec_sweep_prefix,
-    unit_name as exec_unit_name,
-};
 pub use geolocation::{Geolocation, GeolocationDependencies, GeolocationHandle};
 pub use glimpse_compositors::{
     client::{CompositorProvider, Handle as CompositorProviderHandle},

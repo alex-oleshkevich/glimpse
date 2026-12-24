@@ -7,15 +7,14 @@ use std::time::Duration;
 use futures_util::StreamExt;
 use gettextrs::gettext;
 use glimpse_config::{
-    Config, Documents, PANEL_STYLESHEET, Reload, Theme, watch_config, watch_theme,
+    Config, Documents, LauncherConfig, PANEL_STYLESHEET, Reload, Theme, watch_config, watch_theme,
 };
 use glimpse_dbus::{Buses, DEADLINE, freedesktop_notifications::FreedesktopNotificationsProxy};
-use glimpse_services::SystemdLauncher;
 use glimpse_widgets::{Styles, actions::ComponentActions, color_scheme};
 use gtk4::{accessible, gdk, gio, glib, graphene, prelude::*};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use relm4::{ComponentParts, ComponentSender, SimpleComponent};
-use tokio::sync::{Notify, mpsc, oneshot};
+use tokio::sync::{Notify, mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 use zbus::zvariant::Value;
 
@@ -23,7 +22,7 @@ use crate::host::{
     Command, Envelope, Event, Host, Outcome, PageKind, RowKey, Scope, Step, Tick, View,
 };
 use crate::keys;
-use crate::remote::{self, Remotes};
+use crate::remote;
 use crate::ui::{ActionsMenu, GridPage, ListPage};
 
 const FOOTER_FOR: Duration = Duration::from_secs(2);
@@ -59,8 +58,6 @@ pub struct Init {
     pub session: zbus::Connection,
     pub buses: Buses,
     pub inbox: relm4::Receiver<Input>,
-    pub remotes: Remotes,
-    pub requests: mpsc::UnboundedReceiver<remote::Request>,
     pub version: &'static str,
 }
 
@@ -148,7 +145,7 @@ pub struct App {
     styles: Styles,
     actions: ComponentActions,
     theme_watch: JoinHandle<()>,
-    remotes: Remotes,
+    remotes: watch::Sender<LauncherConfig>,
     _apps: gio::AppInfoMonitor,
 }
 
@@ -207,10 +204,11 @@ impl SimpleComponent for App {
             ticks,
         );
         let apps = gio::AppInfoMonitor::get();
-        let remotes = init.remotes.clone();
+        let (remotes, tables) = watch::channel(init.config.launcher.clone());
+        let rescan = remotes.clone();
         apps.connect_changed(move |_| {
             apps_changed.notify_one();
-            remotes.rescan();
+            rescan.send_modify(|_| ());
         });
 
         let kind = Rc::new(Cell::new(PageKind::List));
@@ -235,22 +233,21 @@ impl SimpleComponent for App {
             styles,
             actions,
             theme_watch,
-            remotes: init.remotes,
+            remotes,
             _apps: apps,
         };
         model.reload_styles();
         model.flush_now(&sender);
         root.present();
         root.set_visible(false);
-        model.remotes.configure(model.config.launcher.clone());
-        let setup = remote::Setup {
-            connection: model.session.clone(),
-            units: Arc::new(SystemdLauncher::new(Some(model.session.clone()))),
-            discover: Arc::new(remote::discover),
+        let session = model.session.clone();
+        tokio::spawn(remote::serve(
+            tables,
+            session,
+            remote::discover,
             events,
             changes,
-        };
-        tokio::spawn(remote::serve(model.remotes.clone(), init.requests, setup));
+        ));
         ComponentParts { model, widgets }
     }
 
@@ -692,7 +689,7 @@ impl App {
     fn configure(&mut self, config: Config, sender: &ComponentSender<Self>) {
         let renamed = config.appearance.theme != self.config.appearance.theme;
         if config.launcher != self.config.launcher {
-            self.remotes.configure(config.launcher.clone());
+            self.remotes.send_replace(config.launcher.clone());
         }
         self.config = config;
         self.styles

@@ -21,9 +21,7 @@ use tokio_util::sync::CancellationToken;
 use crate::{CommandError, Ctx, Input, Service, ServiceEndpoint, Sub};
 
 pub use launch::{adopt_processes, launch_command};
-pub use launcher::{
-    Launcher, SystemdLauncher, UnitSpec, UnitState, build_spec, panel_env, sweep_prefix, unit_name,
-};
+pub use launcher::{Launcher, SystemdLauncher, UnitState};
 
 pub use catalog::{Catalog, DesktopCatalog, Entry, desktop_icon, expand};
 pub use tree::{

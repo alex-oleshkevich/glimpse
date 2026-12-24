@@ -214,7 +214,6 @@ impl Host {
 
     pub fn attach(&mut self, plugin: PluginHandle, shown: bool) {
         let Manifest { id, priority, .. } = plugin.manifest;
-        self.detach(id);
         if shown {
             plugin.visibility(true);
         }
@@ -225,26 +224,20 @@ impl Host {
         let root = &self.stack[0];
         if root.text.is_empty() || !targets(&self.plugins, root, &root.text).contains(&id) {
             self.ask(id);
-        } else if !root.rows.contains_key(id) {
+        } else {
             self.stack[0].pending.insert(id);
             self.retry(0, id);
         }
     }
 
     pub fn detach(&mut self, id: PluginId) {
-        let held = self.plugins.iter().position(|held| held.manifest.id == id);
-        let Some(at) = held else {
-            return;
-        };
-        let left = self.plugins.remove(at);
+        self.plugins.retain(|plugin| plugin.manifest.id != id);
         self.start_rows.remove(id);
         self.start_done.remove(id);
         self.toggles.retain(|key, _| key.plugin != id);
         for level in &mut self.stack {
-            let rows = level.rows.remove(id);
-            if level.pending.remove(id) || rows.is_some_and(|rows| timed_out(&rows)) {
-                level.rows.insert(id, vec![timeout_row(&left.manifest)]);
-            }
+            level.pending.remove(id);
+            level.rows.remove(id);
         }
         if self.top().owner == Some(id) {
             while self.pop().is_some() {}
