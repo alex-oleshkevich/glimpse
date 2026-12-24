@@ -615,6 +615,7 @@ impl WireMonitor {
             make: self.make.as_deref().and_then(capped_edid_str),
             model: self.model.as_deref().and_then(capped_edid_str),
             enabled,
+            ..Output::default()
         }
     }
 }

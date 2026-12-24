@@ -2,11 +2,24 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::path::PathBuf;
 
-use futures_util::stream::BoxStream;
+use futures_util::StreamExt;
+use futures_util::stream::{self, BoxStream};
 
 use crate::contract::{Capability, Error};
 use crate::event::Event;
-use crate::model::{KeyboardLayouts, Rect, Snapshot, WindowId, WorkspaceId};
+use crate::model::{
+    KeyboardLayouts, OutputLayout, Rect, SettingChanges, Settings, Shortcut, Snapshot, WindowId,
+    WorkspaceId,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Undo(pub String);
+
+fn unsupported<T: Send>() -> impl Future<Output = Result<T, Error>> + Send {
+    std::future::ready(Err(Error::Unsupported(
+        "this compositor cannot do this".to_owned(),
+    )))
+}
 
 pub trait Backend: Send + Sync + 'static {
     const NAME: &'static str;
@@ -44,4 +57,53 @@ pub trait Backend: Send + Sync + 'static {
         &self,
     ) -> impl Future<Output = Result<HashMap<WindowId, Rect>, Error>> + Send;
     fn probe(&self) -> impl Future<Output = bool> + Send;
+
+    fn display_changes(
+        &self,
+        _bus: &zbus::Connection,
+    ) -> impl Future<Output = BoxStream<'static, ()>> + Send {
+        std::future::ready(stream::pending().boxed())
+    }
+    fn outputs_undo(
+        &self,
+        _layout: Vec<OutputLayout>,
+    ) -> impl Future<Output = Result<Undo, Error>> + Send {
+        unsupported()
+    }
+    fn apply_outputs(
+        &self,
+        _layout: Vec<OutputLayout>,
+    ) -> impl Future<Output = Result<(), Error>> + Send {
+        unsupported()
+    }
+    fn restore_outputs(&self, _undo: Undo) -> impl Future<Output = Result<(), Error>> + Send {
+        unsupported()
+    }
+    fn save_outputs(
+        &self,
+        _layout: Vec<OutputLayout>,
+    ) -> impl Future<Output = Result<(), Error>> + Send {
+        unsupported()
+    }
+    fn outputs_included(&self) -> impl Future<Output = Result<bool, Error>> + Send {
+        unsupported()
+    }
+    fn settings(&self) -> impl Future<Output = Result<Settings, Error>> + Send {
+        unsupported()
+    }
+    fn set_settings(
+        &self,
+        _changes: SettingChanges,
+    ) -> impl Future<Output = Result<(), Error>> + Send {
+        unsupported()
+    }
+    fn shortcuts(&self) -> impl Future<Output = Result<Vec<Shortcut>, Error>> + Send {
+        unsupported()
+    }
+    fn set_shortcuts(
+        &self,
+        _shortcuts: Vec<Shortcut>,
+    ) -> impl Future<Output = Result<(), Error>> + Send {
+        unsupported()
+    }
 }

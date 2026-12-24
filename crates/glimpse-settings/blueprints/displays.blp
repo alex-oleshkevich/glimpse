@@ -1,0 +1,192 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar header {
+    [start]
+    Gtk.Button cancel {
+      label: _("Cancel");
+      visible: false;
+    }
+
+    [end]
+    Gtk.Button apply {
+      label: _("Apply");
+      visible: false;
+
+      styles [
+        "suggested-action",
+      ]
+    }
+  }
+
+  [top]
+  Adw.Banner banner {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup arrange {
+      title: _("Arrangement");
+      description: _("Drag displays to match your desk, or select one and use the arrow keys");
+
+      [header-suffix]
+      $FlatButton identify {
+        label: _("Identify");
+      }
+
+      Adw.PreferencesRow {
+        activatable: false;
+
+        child: Adw.Bin arrangement {
+          height-request: 230;
+        };
+      }
+    }
+
+    Adw.PreferencesGroup displays {
+      title: _("Displays");
+    }
+
+    Adw.PreferencesGroup {
+      $DialogRow night_value {
+        title: _("Night Light");
+        dialog: "night_light_dialog";
+        value: _("Sunset to Sunrise");
+      }
+    }
+  };
+}
+
+$SettingsDialog detail {
+  title: _("Display");
+  content-width: 480;
+
+  Adw.PreferencesGroup {
+    Adw.SwitchRow enabled {
+      title: _("Use This Display");
+      active: true;
+    }
+  }
+
+  Adw.PreferencesGroup mode {
+    Adw.ComboRow orientation {
+      title: _("Orientation");
+    }
+
+    Adw.ComboRow resolution {
+      title: _("Resolution");
+    }
+
+    Adw.ComboRow refresh {
+      title: _("Refresh Rate");
+    }
+
+    Adw.SwitchRow vrr {
+      title: _("Variable Refresh Rate");
+      subtitle: _("Smoother games and video");
+    }
+
+    Adw.ComboRow scale {
+      title: _("Scale");
+    }
+  }
+
+  Adw.PreferencesGroup light {
+    Adw.ActionRow {
+      title: _("Brightness");
+
+      $Slider brightness {
+        adjustment: Gtk.Adjustment {
+          lower: 0;
+          upper: 100;
+          value: 70;
+          step-increment: 1;
+          page-increment: 10;
+        };
+      }
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("Details");
+
+    $PropertyRow connector {
+      title: _("Connector");
+    }
+
+    $PropertyRow serial {
+      title: _("Serial Number");
+    }
+  }
+}
+
+$SettingsDialog night_light_dialog {
+  title: _("Night Light");
+  content-width: 480;
+  content-height: 470;
+
+  Adw.PreferencesGroup {
+    Adw.ComboRow night_schedule {
+      title: _("Schedule");
+
+      model: Gtk.StringList {
+        strings [
+          _("Off"),
+          _("Sunset to Sunrise"),
+          _("Custom"),
+        ]
+      };
+
+      selected: 1;
+    }
+
+    Adw.EntryRow night_from {
+      title: _("From");
+    }
+
+    Adw.EntryRow night_to {
+      title: _("To");
+    }
+  }
+
+  Adw.PreferencesGroup night_tone {
+    Adw.ActionRow temperature_row {
+      title: _("Color Temperature");
+
+      $Slider temperature {
+        adjustment: Gtk.Adjustment {
+          lower: 2500;
+          upper: 6500;
+          value: 4200;
+          step-increment: 100;
+          page-increment: 1000;
+        };
+
+        marks [
+          mark (2500, bottom, _("Warmer")),
+          mark (6500, bottom, _("Cooler")),
+        ]
+      }
+    }
+
+    Adw.SpinRow fade {
+      title: _("Fade");
+      subtitle: _("Minutes from day to night");
+
+      adjustment: Gtk.Adjustment {
+        lower: 0;
+        upper: 120;
+        value: 15;
+        step-increment: 5;
+        page-increment: 25;
+      };
+    }
+  }
+
+  Adw.PreferencesGroup {
+    Adw.ActionRow night_preview {
+      title: _("Preview for 10 Seconds");
+      activatable: true;
+    }
+  }
+}

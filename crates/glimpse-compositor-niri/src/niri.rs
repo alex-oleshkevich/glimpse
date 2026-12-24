@@ -1,18 +1,25 @@
 mod event;
+mod files;
+mod outputs;
+mod settings;
+mod shortcuts;
 #[cfg(test)]
 mod testing;
 
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use futures_util::stream::BoxStream;
-use glimpse_compositors::backend::Backend;
+use futures_util::StreamExt;
+use futures_util::stream::{self, BoxStream};
+use glimpse_compositors::backend::{Backend, Undo};
 use glimpse_compositors::contract::{Capability, Error};
 use glimpse_compositors::event::{Event, LineDecoder, line_events};
 use glimpse_compositors::model::{
-    Focus, KeyboardLayouts, Logical, Mode, Output, Rect, Snapshot, WindowId, WorkspaceId,
+    Focus, KeyboardLayouts, Logical, Mode, Output, OutputLayout, OutputMode, Rect, SettingChanges,
+    Settings, Shortcut, Snapshot, WindowId, WorkspaceId,
 };
 use glimpse_compositors::sanitize::{
     NAME_CAP, TITLE_CAP, capped_edid_str, capped_name_str, sanitize,
@@ -20,7 +27,7 @@ use glimpse_compositors::sanitize::{
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::fd::OwnedFd;
 use rustix::fs::inotify;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::net::UnixStream;
@@ -31,21 +38,174 @@ use event::{
 
 const SCREENSHOT_DEADLINE: Duration = Duration::from_secs(2);
 const PROBE_DEADLINE: Duration = Duration::from_secs(2);
+const LOAD_DEADLINE: Duration = Duration::from_secs(1);
+const RELOAD_DEADLINE: Duration = Duration::from_secs(3);
+const LOCALE: &str = "org.freedesktop.locale1";
+const DISPLAY_CONFIG: &str = "org.gnome.Mutter.DisplayConfig";
 
 pub struct Niri {
     socket: PathBuf,
+    config: Option<PathBuf>,
+    unreported: Unreported,
+    saving: tokio::sync::Mutex<()>,
+    follows_system: bool,
+}
+
+#[derive(Clone, Default)]
+struct Unreported(Arc<Mutex<HashMap<(String, String), Value>>>);
+
+impl Unreported {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<(String, String), Value>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct WireUndo {
+    socket: PathBuf,
+    requests: Vec<(String, Value)>,
 }
 
 impl Niri {
     pub fn at(socket: impl Into<PathBuf>) -> Self {
         Self {
             socket: socket.into(),
+            config: None,
+            unreported: Unreported::default(),
+            saving: tokio::sync::Mutex::default(),
+            follows_system: false,
         }
+    }
+
+    pub fn configured(mut self, config: Option<PathBuf>) -> Self {
+        self.config = config;
+        self
     }
 
     pub fn from_env() -> Option<Self> {
         let socket = std::env::var_os("NIRI_SOCKET").filter(|socket| !socket.is_empty())?;
-        Some(Self::at(PathBuf::from(socket)))
+        let mut niri = Self::at(PathBuf::from(socket)).configured(files::config_path());
+        niri.follows_system = true;
+        Some(niri)
+    }
+
+    async fn wire_outputs(&self) -> Result<Vec<WireOutput>, Error> {
+        let outputs = self.fetch::<BTreeMap<String, WireOutput>>("Outputs");
+        Ok(outputs.await?.into_values().collect())
+    }
+
+    async fn blocks(&self) -> outputs::Blocks {
+        let Some(config) = self.config.clone() else {
+            return outputs::Blocks::default();
+        };
+        tokio::task::spawn_blocking(move || outputs::read(&config))
+            .await
+            .map_err(failed)
+            .flatten()
+            .inspect_err(|error| tracing::warn!(%error, "cannot read niri's configuration"))
+            .unwrap_or_default()
+    }
+
+    async fn configure(&self, output: &str, action: &Value) -> Result<bool, Error> {
+        let reply = self.request(&output_request(output, action)).await?;
+        if let Some(kind @ ("Transform" | "Vrr")) = outputs::kind(action) {
+            let key = (output.to_owned(), kind.to_owned());
+            self.unreported.lock().insert(key, action.clone());
+        }
+        Ok(reply["OutputConfigChanged"] != "OutputWasMissing")
+    }
+
+    async fn config_loads(&self) -> Result<BoxStream<'static, bool>, Error> {
+        let lines = self.open(&json!("EventStream")).await?;
+        Ok(stream::unfold(lines, |mut lines| async move {
+            loop {
+                let line = lines.next_line().await.ok()??;
+                let event = serde_json::from_str::<Value>(&line).unwrap_or_default();
+                if let Some(failed) = event.pointer("/ConfigLoaded/failed") {
+                    return Some((failed == &Value::Bool(false), lines));
+                }
+            }
+        })
+        .boxed())
+    }
+
+    async fn accepted(&self, loads: &mut BoxStream<'static, bool>) -> Result<(), Error> {
+        match tokio::time::timeout(LOAD_DEADLINE, loads.next()).await {
+            Ok(Some(false)) => Err(failed("niri's configuration has an error")),
+            _ => Ok(()),
+        }
+    }
+
+    async fn sources(&self) -> Result<settings::Sources, Error> {
+        let config = self.config.clone().ok_or_else(no_config)?;
+        let read = tokio::task::spawn_blocking(move || settings::read(&config));
+        let mut sources = read.await.map_err(failed)??;
+        if self.follows_system && sources.follows_system() {
+            sources.system = system_xkb()
+                .await
+                .inspect_err(|error| tracing::warn!(%error, "cannot read the system's layout"))
+                .unwrap_or_default();
+        }
+        Ok(sources)
+    }
+
+    async fn save_settings(
+        &self,
+        edit: impl FnOnce(&settings::Sources, &str) -> Result<String, Error> + Send + 'static,
+    ) -> Result<(), Error> {
+        let system = self.sources().await?.system;
+        self.save(settings::FILE, move |config, previous| {
+            let mut sources = settings::read(config)?;
+            sources.system = system;
+            match sources.included {
+                true => Ok((true, edit(&sources, previous)?)),
+                false => Err(Error::Refused(
+                    "config.kdl does not include glimpse/settings.kdl as its last line".to_owned(),
+                )),
+            }
+        })
+        .await
+    }
+
+    async fn save(
+        &self,
+        file: &str,
+        edit: impl FnOnce(&Path, &str) -> Result<(bool, String), Error> + Send + 'static,
+    ) -> Result<(), Error> {
+        let _saving = self.saving.lock().await;
+        let config = self.config.clone().ok_or_else(no_config)?;
+        let mut loads = self.config_loads().await?;
+        self.accepted(&mut loads).await?;
+
+        let path = config.with_file_name(file);
+        let written = path.clone();
+        let saved = tokio::task::spawn_blocking(move || {
+            let previous = files::load(&path)?;
+            let (included, text) = edit(&config, &previous)?;
+            if text == previous {
+                return Ok(None);
+            }
+            files::write(&path, &text).map_err(failed)?;
+            Ok::<_, Error>(included.then_some(previous))
+        })
+        .await
+        .map_err(failed)??;
+        let Some(previous) = saved else {
+            return Ok(());
+        };
+
+        let loaded = tokio::time::timeout(RELOAD_DEADLINE, loads.next()).await;
+        if loaded == Ok(Some(true)) {
+            return Ok(());
+        }
+        tokio::task::spawn_blocking(move || files::write(&written, &previous))
+            .await
+            .map_err(failed)?
+            .map_err(failed)?;
+        if loaded == Ok(Some(false)) {
+            let _ = tokio::time::timeout(LOAD_DEADLINE, loads.next()).await;
+        }
+        Err(failed("niri did not load the saved file"))
     }
 
     async fn fetch<T: for<'de> Deserialize<'de>>(&self, name: &'static str) -> Result<T, Error> {
@@ -82,6 +242,21 @@ impl Niri {
     }
 }
 
+impl Niri {
+    fn vrr(&self, output: &WireOutput, blocks: &outputs::Blocks) -> Option<bool> {
+        let block = blocks.of(output);
+        let key = (outputs::address(block, output), "Vrr".to_owned());
+        let sent = self
+            .unreported
+            .lock()
+            .get(&key)
+            .and_then(|sent| sent.pointer("/Vrr/vrr/vrr")?.as_bool());
+        output.vrr_supported.then(|| {
+            sent.unwrap_or(output.vrr_enabled || block.and_then(outputs::on_demand) == Some(true))
+        })
+    }
+}
+
 impl Backend for Niri {
     const NAME: &'static str = "niri";
     const CAPABILITIES: &'static [Capability] = &[
@@ -91,20 +266,32 @@ impl Backend for Niri {
         Capability::WindowScreenshot,
         Capability::WindowGeometry,
         Capability::OverviewBackdrop,
+        Capability::OutputLayout,
+        Capability::Settings,
     ];
 
     async fn snapshot(&self) -> Result<Snapshot, Error> {
         let (outputs, workspaces, windows, keyboard, focused_output, casts) = tokio::try_join!(
-            self.fetch::<BTreeMap<String, WireOutput>>("Outputs"),
+            self.wire_outputs(),
             self.fetch::<Vec<WireWorkspace>>("Workspaces"),
             self.fetch::<Vec<WireWindow>>("Windows"),
             self.fetch::<WireLayouts>("KeyboardLayouts"),
             self.fetch::<Option<WireFocusedOutput>>("FocusedOutput"),
             self.fetch::<Vec<WireCast>>("Casts"),
         )?;
+        let blocks = self.blocks().await;
 
         Ok(Snapshot {
-            outputs: outputs.into_values().map(WireOutput::into_model).collect(),
+            outputs: outputs
+                .into_iter()
+                .map(|output| {
+                    let vrr = self.vrr(&output, &blocks);
+                    Output {
+                        vrr,
+                        ..output.into_model()
+                    }
+                })
+                .collect(),
             workspaces: into_workspaces(workspaces).0,
             focus: Focus {
                 output: focused_output.and_then(|output| capped_name_str(&output.name)),
@@ -132,7 +319,7 @@ impl Backend for Niri {
         let reply = next_line(&mut lines).await?;
         unwrap_reply(&reply)?;
 
-        let mut state = EventState::default();
+        let mut state = EventState::new(self.unreported.clone());
         for expected in [
             "WorkspacesChanged",
             "WindowsChanged",
@@ -181,11 +368,123 @@ impl Backend for Niri {
     }
 
     async fn set_output_enabled(&self, connector: String, enabled: bool) -> Result<(), Error> {
-        let reply = self.request(&output_request(&connector, enabled)).await?;
-        match reply.get("OutputConfigChanged").and_then(Value::as_str) {
-            Some("OutputWasMissing") => Err(Error::Refused(format!("unknown output {connector}"))),
-            _ => Ok(()),
+        let action = json!(if enabled { "On" } else { "Off" });
+        match self.configure(&connector, &action).await? {
+            true => Ok(()),
+            false => Err(Error::Refused(format!("unknown output {connector}"))),
         }
+    }
+
+    async fn display_changes(&self, bus: &zbus::Connection) -> BoxStream<'static, ()> {
+        let subscribed = async {
+            let proxy = zbus::proxy::Builder::<zbus::Proxy<'static>>::new(bus)
+                .destination(DISPLAY_CONFIG)?
+                .path("/org/gnome/Mutter/DisplayConfig")?
+                .interface(DISPLAY_CONFIG)?
+                .cache_properties(zbus::proxy::CacheProperties::No)
+                .build()
+                .await?;
+            zbus::Result::Ok(glimpse_dbus::wake(
+                proxy.receive_signal("MonitorsChanged").await?,
+            ))
+        };
+        match subscribed.await {
+            Ok(changes) => changes.boxed(),
+            Err(error) => {
+                tracing::warn!(%error, "cannot follow outputs that are off");
+                stream::pending().boxed()
+            }
+        }
+    }
+
+    async fn outputs_undo(&self, layout: Vec<OutputLayout>) -> Result<Undo, Error> {
+        let present = self.wire_outputs().await?;
+        let blocks = self.blocks().await;
+        let mut requests = Vec::new();
+        for entry in &layout {
+            let output = known(&present, &entry.connector)?;
+            let block = blocks.of(output);
+            let address = outputs::address(block, output);
+            for request in outputs::undo_requests(entry, output, block) {
+                let kind = outputs::kind(&request).unwrap_or_default().to_owned();
+                let sent = self
+                    .unreported
+                    .lock()
+                    .get(&(address.clone(), kind))
+                    .cloned();
+                requests.push((address.clone(), sent.unwrap_or(request)));
+            }
+        }
+        let undo = WireUndo {
+            socket: self.socket.clone(),
+            requests,
+        };
+        serde_json::to_string(&undo).map(Undo).map_err(failed)
+    }
+
+    async fn apply_outputs(&self, layout: Vec<OutputLayout>) -> Result<(), Error> {
+        let present = self.wire_outputs().await?;
+        let blocks = self.blocks().await;
+        for entry in &layout {
+            let output = known(&present, &entry.connector)?;
+            let address = outputs::address(blocks.of(output), output);
+            for action in outputs::requests(entry) {
+                if !self.configure(&address, &action).await? {
+                    return Err(Error::Refused(format!(
+                        "unknown output {}",
+                        entry.connector
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    async fn restore_outputs(&self, undo: Undo) -> Result<(), Error> {
+        let undo: WireUndo = serde_json::from_str(&undo.0).map_err(failed)?;
+        if undo.socket != self.socket {
+            return Ok(());
+        }
+        let mut restored = Ok(());
+        for (output, action) in &undo.requests {
+            if let Err(error) = self.configure(output, action).await {
+                restored = Err(error);
+            }
+        }
+        restored
+    }
+
+    async fn save_outputs(&self, layout: Vec<OutputLayout>) -> Result<(), Error> {
+        let present = self.wire_outputs().await?;
+        self.save(outputs::FILE, move |config, previous| {
+            let blocks = outputs::read(config)?;
+            let text = outputs::merged(&blocks, previous, &present, &layout)?;
+            Ok((blocks.included, text))
+        })
+        .await
+    }
+
+    async fn outputs_included(&self) -> Result<bool, Error> {
+        Ok(self.blocks().await.included)
+    }
+
+    async fn settings(&self) -> Result<Settings, Error> {
+        self.accepted(&mut self.config_loads().await?).await?;
+        Ok(self.sources().await?.settings())
+    }
+
+    async fn set_settings(&self, changes: SettingChanges) -> Result<(), Error> {
+        self.save_settings(move |sources, previous| settings::edited(sources, previous, &changes))
+            .await
+    }
+
+    async fn shortcuts(&self) -> Result<Vec<Shortcut>, Error> {
+        Ok(shortcuts::list(&self.sources().await?))
+    }
+
+    async fn set_shortcuts(&self, wanted: Vec<Shortcut>) -> Result<(), Error> {
+        self.save_settings(move |sources, previous| shortcuts::edited(sources, previous, &wanted))
+            .await
     }
 
     async fn power_off_monitors(&self) -> Result<(), Error> {
@@ -228,6 +527,30 @@ impl Backend for Niri {
     }
 }
 
+fn no_config() -> Error {
+    failed("there is no configuration directory")
+}
+
+async fn system_xkb() -> zbus::Result<Option<kdl::KdlNode>> {
+    let bus = zbus::Connection::system().await?;
+    let path = "/org/freedesktop/locale1";
+    let locale = zbus::Proxy::new(&bus, LOCALE, path, LOCALE).await?;
+    let (model, layout, variant, options): (String, String, String, String) = tokio::try_join!(
+        locale.get_property("X11Model"),
+        locale.get_property("X11Layout"),
+        locale.get_property("X11Variant"),
+        locale.get_property("X11Options"),
+    )?;
+    Ok(settings::system_xkb([&model, &layout, &variant, &options]))
+}
+
+fn known<'a>(outputs: &'a [WireOutput], connector: &str) -> Result<&'a WireOutput, Error> {
+    outputs
+        .iter()
+        .find(|output| output.name == connector)
+        .ok_or_else(|| Error::Refused(format!("unknown output {connector}")))
+}
+
 fn failed(context: impl std::fmt::Display) -> Error {
     Error::Failed(context.to_string())
 }
@@ -264,6 +587,18 @@ struct WireMode {
     width: u32,
     height: u32,
     refresh_rate: u32,
+    #[serde(default)]
+    is_preferred: bool,
+}
+
+impl WireMode {
+    fn model(&self) -> Mode {
+        Mode {
+            width: self.width,
+            height: self.height,
+            refresh_mhz: self.refresh_rate,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -273,6 +608,8 @@ struct WireLogical {
     width: u32,
     height: u32,
     scale: f64,
+    #[serde(default)]
+    transform: String,
 }
 
 #[derive(Deserialize)]
@@ -283,31 +620,59 @@ struct WireOutput {
     #[serde(default)]
     model: Option<String>,
     #[serde(default)]
+    serial: Option<String>,
+    #[serde(default)]
     modes: Vec<WireMode>,
     #[serde(default)]
     current_mode: Option<usize>,
+    #[serde(default)]
+    is_custom_mode: bool,
+    #[serde(default)]
+    vrr_supported: bool,
+    #[serde(default)]
+    vrr_enabled: bool,
     #[serde(default)]
     logical: Option<WireLogical>,
 }
 
 impl WireOutput {
+    fn mode(&self) -> Option<Mode> {
+        self.modes.get(self.current_mode?).map(WireMode::model)
+    }
+
     fn into_model(self) -> Output {
-        let mode = self
-            .current_mode
-            .and_then(|index| self.modes.get(index))
-            .map(|mode| Mode {
-                width: mode.width,
-                height: mode.height,
-                refresh_mhz: mode.refresh_rate,
-            });
+        let named = |text: &Option<String>| {
+            let text = text.as_deref().filter(|text| *text != outputs::UNKNOWN);
+            text.and_then(capped_edid_str)
+        };
+        let mode = self.mode();
+        let listed = self.modes.iter().skip(usize::from(self.is_custom_mode));
+        let mut modes: Vec<OutputMode> = Vec::new();
+        for wire in listed {
+            match modes.iter_mut().find(|known| known.mode == wire.model()) {
+                Some(known) => known.preferred |= wire.is_preferred,
+                None => modes.push(OutputMode {
+                    mode: wire.model(),
+                    preferred: wire.is_preferred,
+                }),
+            }
+        }
 
         Output {
             connector: sanitize(&self.name, NAME_CAP),
             enabled: mode.is_some(),
             description: None,
-            make: self.make.as_deref().and_then(capped_edid_str),
-            model: self.model.as_deref().and_then(capped_edid_str),
+            make: named(&self.make),
+            model: named(&self.model),
+            serial: self.serial.as_deref().and_then(capped_edid_str),
             mode,
+            modes,
+            custom_mode: self.is_custom_mode,
+            transform: self
+                .logical
+                .as_ref()
+                .and_then(|logical| outputs::transform(&logical.transform)),
+            vrr: self.vrr_supported.then_some(self.vrr_enabled),
             logical: self.logical.map(|logical| Logical {
                 x: logical.x,
                 y: logical.y,
@@ -345,12 +710,8 @@ fn rename_action(id: WorkspaceId, name: &str) -> Value {
     }
 }
 
-fn output_request(connector: &str, on: bool) -> Value {
-    let action = match on {
-        true => "On",
-        false => "Off",
-    };
-    json!({ "Output": { "output": connector, "action": action } })
+fn output_request(output: &str, action: &Value) -> Value {
+    json!({ "Output": { "output": output, "action": action } })
 }
 
 fn screenshot_action(id: WindowId, path: &str) -> Value {

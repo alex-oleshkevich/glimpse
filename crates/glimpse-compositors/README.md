@@ -26,6 +26,17 @@ This crate touches no Wayland object.
 - **Every action names its subject explicitly.** A rename or a window focus carries the id it
   acts on rather than relying on what is focused; only the `step_*` calls lean on focus, by
   design.
+- **A new layout is tried before it is kept.** The provider owns the 20 s timer, never the client: the
+  previous layout is written to `$XDG_RUNTIME_DIR/glimpse/outputs-revert.json` before anything changes and
+  comes back when nobody confirms, a display comes or goes, or the provider starts and finds the file.
+  A backend saves the layout only after the confirmation.
+- **Every output command runs in the provider's one loop**, so none can overlap; the rest are refused while a
+  layout waits for an answer.
+- **Settings and shortcuts are checked here, before any backend sees them**: known names, the types and ranges of
+  `settings.rs`, keys in their one spelling (`shortcuts.rs`), and no key that typing needs. A new setting is one
+  name in `contract::setting` and one line in `settings.rs`.
+- **One output stays lit.** A layout that turns off all of them is refused, and when the last lit one is
+  unplugged the provider turns another on, and off again when a second one is back.
 - **A title-only change is signalled at most once a second.** The first one goes out at once;
   later ones within the second are held and sent together when it ends. Any other change
   signals immediately and carries the held titles. A spinning terminal title must not wake

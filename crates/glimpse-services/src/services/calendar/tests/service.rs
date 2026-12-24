@@ -524,16 +524,14 @@ fn summaries(events: &CalendarEvents) -> Vec<&str> {
 
 async fn directory(name: &str, files: &[(&str, String)]) -> (tempfile::TempDir, CalendarSource) {
     let root = tempfile::tempdir().expect("a scratch directory");
+    let held = root.path().join("held");
+    tokio::fs::create_dir(&held).await.expect("a directory");
     for (file, body) in files {
-        tokio::fs::write(root.path().join(file), body)
+        tokio::fs::write(held.join(file), body)
             .await
             .expect("a written fixture");
     }
-    let calendar = source(
-        name,
-        CalendarSourceKind::Directory,
-        &root.path().to_string_lossy(),
-    );
+    let calendar = source(name, CalendarSourceKind::Directory, &held.to_string_lossy());
     (root, calendar)
 }
 

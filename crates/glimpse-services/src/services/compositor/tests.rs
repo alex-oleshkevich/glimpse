@@ -210,7 +210,7 @@ pub(crate) async fn serve_on<C: Caps>(bus: &PrivateBus, snapshot: Snapshot) -> S
         events: events.downgrade(),
         caps: PhantomData,
     };
-    let task = tokio::spawn(serve(bus.connection().await, fake));
+    let task = tokio::spawn(serve(bus.connection().await, fake, "/nonexistent".into()));
     let connection = bus.connection().await;
     let dbus = zbus::fdo::DBusProxy::new(&connection).await.expect("dbus");
     let name = zbus::names::BusName::try_from(BUS_NAME).expect("a bus name");
@@ -357,11 +357,9 @@ pub(crate) fn output(connector: &str, enabled: bool) -> Output {
     Output {
         connector: connector.to_owned(),
         enabled,
-        description: None,
         make: Some("Samsung".to_owned()),
         model: Some("ATNA60CL10-0 ".to_owned()),
-        mode: None,
-        logical: None,
+        ..Output::default()
     }
 }
 

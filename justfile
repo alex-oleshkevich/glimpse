@@ -7,7 +7,7 @@ set positional-arguments
 # Single source of truth for every script that walks the shipped binaries, passed to them as
 # GLIMPSE_BINARIES. Static TOML can't read it, so the cargo-deb/cargo-generate-rpm asset lists
 # still hand-duplicate it.
-binaries := "glimpsectl glimpse-panel glimpse-lock glimpse-wallpaper glimpse-sunset glimpse-notifications glimpse-agents glimpse-weather glimpse-calendar glimpse-idle glimpse-lens glimpse-shot glimpse-settings-daemon glimpse-compositor-niri glimpse-compositor-hyprland"
+binaries := "glimpsectl glimpse-panel glimpse-lock glimpse-wallpaper glimpse-sunset glimpse-notifications glimpse-agents glimpse-weather glimpse-calendar glimpse-idle glimpse-lens glimpse-shot glimpse-settings glimpse-settings-daemon glimpse-compositor-niri glimpse-compositor-hyprland"
 
 [doc("list recipes")]
 default:
@@ -111,6 +111,10 @@ check-units:
     GLIMPSE_BINARIES="{{ binaries }}" scripts/check-units.sh
 
 # ---------------------------------------------------------------- run
+
+[doc("run the settings app; arguments: [PAGE] [--compositor niri|hyprland] [--adapters 1|2]")]
+run-settings-app *ARGS:
+    cargo run -p glimpse-settings -- "$@"
 
 [doc("run panel")]
 run-panel *ARGS:

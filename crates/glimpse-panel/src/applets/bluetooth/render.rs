@@ -199,7 +199,7 @@ fn entry(device: &Device, place: Place) -> Entry {
         id: device.id.as_str().to_owned(),
         title: glimpse_utils::clean(&device.name, NAME_CAP),
         problem: problem(device),
-        icon: icon(device.icon).to_owned(),
+        icon: device.icon.icon_name().to_owned(),
         place,
         busy: device.busy.is_some(),
     }
@@ -279,45 +279,6 @@ pub fn details(state: &BluetoothState, id: &DeviceId) -> Option<Details> {
         facts,
         lines,
     })
-}
-
-pub fn wording(failure: Failure) -> String {
-    match failure {
-        Failure::Unreachable => gettext("The device is switched off or out of range."),
-        Failure::Refused => gettext("The device refused the connection."),
-        Failure::NoService => gettext("The device offers nothing this computer can connect to."),
-        Failure::WrongKey => gettext("The PIN or passkey did not match."),
-        Failure::PairingRejected => {
-            gettext("The device rejected the pairing. Put it in pairing mode and try again.")
-        }
-        Failure::PairingTimeout => gettext("The pairing timed out."),
-        Failure::PairingCanceled => gettext("The pairing was cancelled."),
-        Failure::Busy => gettext("The device is busy, possibly connected to another device."),
-        Failure::NotReady => gettext("Bluetooth is switched off."),
-        Failure::Dropped => gettext("The device disconnected."),
-        Failure::BondBroken => gettext("The pairing with this device is no longer valid."),
-        Failure::LocalSetup => gettext(
-            "This computer could not open a connection to the device. Try again, or switch Bluetooth off and on.",
-        ),
-        Failure::Unknown => gettext("Bluetooth could not complete that."),
-    }
-}
-
-pub fn icon(icon: DeviceIcon) -> &'static str {
-    match icon {
-        DeviceIcon::Headset => "audio-headset-symbolic",
-        DeviceIcon::Headphones => "audio-headphones-symbolic",
-        DeviceIcon::Speakers => "audio-speakers-symbolic",
-        DeviceIcon::Keyboard => "input-keyboard-symbolic",
-        DeviceIcon::Mouse => "input-mouse-symbolic",
-        DeviceIcon::Gamepad => "input-gaming-symbolic",
-        DeviceIcon::Tablet => "input-tablet-symbolic",
-        DeviceIcon::Phone => "phone-symbolic",
-        DeviceIcon::Computer => "computer-symbolic",
-        DeviceIcon::Display => "video-display-symbolic",
-        DeviceIcon::Printer => "printer-symbolic",
-        DeviceIcon::Unknown => "bluetooth-symbolic",
-    }
 }
 
 pub fn kind(icon: DeviceIcon) -> String {

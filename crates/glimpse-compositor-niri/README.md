@@ -30,8 +30,31 @@ over niri's IPC socket (`$NIRI_SOCKET`). It reads no glimpse configuration.
   `UpOrColumnLeft` and `SwitchLayout` `Next`/`Prev`, which follow niri's monitor layout.
 - **An empty rename name unsets the workspace name.**
 - **An output is enabled when it has a current mode**; niri has no `enabled` field.
-- **niri has no output event.** A change in the set of outputs named by `WorkspacesChanged`, and a
-  successful `ConfigLoaded`, ask for a resync.
+- **niri has no output event.** A change in the set of outputs named by `WorkspacesChanged`, a
+  successful `ConfigLoaded`, and `MonitorsChanged` from niri's `org.gnome.Mutter.DisplayConfig` ask for a
+  resync. Only the last one reports an output that is off.
+- **The user's niri files are read, never written.** A kept layout goes to `glimpse/outputs.kdl` beside
+  `config.kdl`, which has to include it before its first `output` block: niri uses the first block that matches.
+  Keyboard, pointer and shortcut settings go to `glimpse/settings.kdl`, which has to come after every `input`,
+  `cursor` and `binds` block, because there the last one counts.
+- **A saved file has to pass niri's own check.** The call waits for `ConfigLoaded` and puts the old file back when
+  niri rejects the new one or does not answer: niri starts with its built-in defaults when a file is broken at
+  login. Nothing is written while niri already reports an error.
+- **A comment that ends a block is dropped from the copy**: the KDL formatter would join it with the closing brace.
+- **Whether the layouts come from `locale1` is decided by the user's files alone**, or a saved layout would hide them.
+- **niri replaces `touchpad`, `mouse` and `xkb` whole**, so a saved block starts as a copy of the user's. A block equal
+  to the user's is left out, and "changed" means different from the user's files.
+- **An include cannot unset `focus-follows-mouse` or `warp-mouse-to-focus`**, so they are `fixed` when the user's files
+  set them; `hide-after-inactive-ms` gets its largest value instead.
+- **`Mod+S` and `Super+S` are two shortcuts to niri and the first one wins**, so ours is written once in every
+  spelling the user's files have for the same keys.
+- **A saved block starts as a copy of the block niri uses**, so settings the layout does not name survive.
+- **A request names the output as its block does**, else by connector; niri keeps a request for an unplugged
+  output under that name, so the undo is sent for those too.
+- **niri answers `OutputConfigChanged` even when the output refuses the mode**, so the provider compares what
+  niri reports afterwards.
+- **niri does not report `on-demand` or a rotation it was asked for while the output is off**; the last request
+  sent is remembered until niri loads its configuration.
 - **There is no session-lock-restore concept**, so that property is not served.
 
 ## Tests

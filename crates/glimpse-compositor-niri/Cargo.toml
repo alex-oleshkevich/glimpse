@@ -7,15 +7,19 @@ license.workspace = true
 
 [dependencies]
 clap.workspace = true
+dirs.workspace = true
 futures-util.workspace = true
 glimpse-compositors.workspace = true
+glimpse-dbus.workspace = true
 glimpse-utils.workspace = true
+kdl.workspace = true
 rustix.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+zbus.workspace = true
 
 [dev-dependencies]
-tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

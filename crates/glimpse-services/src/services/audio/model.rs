@@ -43,6 +43,27 @@ pub struct Device {
     pub volume: u32,
     pub muted: bool,
     pub default: bool,
+    pub card: Option<u32>,
+    pub balance: Option<i8>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Card {
+    pub index: u32,
+    pub active: Option<String>,
+    pub profiles: Vec<CardProfile>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CardProfile {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Left,
+    Right,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,6 +123,7 @@ pub struct AudioState {
     pub outputs: Vec<Device>,
     pub inputs: Vec<Device>,
     pub apps: Vec<App>,
+    pub cards: Vec<Card>,
 }
 
 impl AudioState {

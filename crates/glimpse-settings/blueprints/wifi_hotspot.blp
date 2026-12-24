@@ -1,0 +1,33 @@
+using Gtk 4.0;
+using Adw 1;
+
+$SettingsDialog root {
+  title: _("Hotspot");
+  accept-label: _("Turn On");
+  content-width: 460;
+
+  Adw.PreferencesGroup {
+    description: _("Wi-Fi disconnects while the hotspot is on");
+
+    Adw.EntryRow name {
+      title: _("Network Name");
+      text: "glimpse";
+    }
+
+    Adw.PasswordEntryRow password {
+      title: _("Password");
+    }
+
+    Adw.ComboRow {
+      title: _("Band");
+
+      model: Gtk.StringList {
+        strings [
+          _("Automatic"),
+          _("2.4 GHz"),
+          _("5 GHz"),
+        ]
+      };
+    }
+  }
+}

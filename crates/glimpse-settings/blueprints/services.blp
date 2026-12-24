@@ -1,0 +1,248 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      $DialogRow {
+        title: _("Weather and Location");
+        dialog: "weather_dialog";
+      }
+
+      $DialogRow calendars_value {
+        title: _("Calendars");
+        dialog: "calendars_dialog";
+      }
+
+      $DialogRow clipboard_value {
+        title: _("Clipboard");
+        dialog: "clipboard_dialog";
+      }
+
+      $DialogRow {
+        title: _("Media");
+        dialog: "media_dialog";
+      }
+
+      $DialogRow {
+        title: _("Screenshots");
+        dialog: "screenshots_dialog";
+      }
+    }
+  };
+}
+
+$SettingsDialog weather_dialog {
+  title: _("Weather and Location");
+  content-width: 480;
+
+  Adw.PreferencesGroup {
+    title: _("Location");
+
+    Adw.SwitchRow auto_location {
+      title: _("Find Location Automatically");
+      subtitle: _("Uses GeoClue");
+      active: true;
+    }
+
+    Adw.ActionRow coordinates {
+      title: _("Coordinates");
+      activatable: true;
+
+      Gtk.Image {
+        icon-name: "document-edit-symbolic";
+        accessible-role: presentation;
+      }
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("Weather");
+
+    Adw.ComboRow provider {
+      title: _("Provider");
+
+      model: Gtk.StringList {
+        strings [
+          "Open-Meteo",
+          "MET Norway",
+        ]
+      };
+    }
+
+    Adw.SpinRow weather_every {
+      title: _("Update Every");
+      subtitle: _("Minutes");
+
+      adjustment: Gtk.Adjustment {
+        lower: 10;
+        upper: 180;
+        value: 15;
+        step-increment: 5;
+        page-increment: 25;
+      };
+    }
+
+    Adw.SpinRow forecast {
+      title: _("Forecast");
+      subtitle: _("Days");
+
+      adjustment: Gtk.Adjustment {
+        lower: 1;
+        upper: 10;
+        value: 7;
+        step-increment: 1;
+        page-increment: 5;
+      };
+    }
+  }
+}
+
+$SettingsDialog calendars_dialog {
+  title: _("Calendars");
+  content-width: 480;
+
+  Adw.PreferencesGroup calendars {}
+
+  Adw.PreferencesGroup {
+    Adw.SpinRow calendar_every {
+      title: _("Update Every");
+      subtitle: _("Minutes");
+
+      adjustment: Gtk.Adjustment {
+        lower: 1;
+        upper: 120;
+        value: 10;
+        step-increment: 1;
+        page-increment: 5;
+      };
+    }
+  }
+}
+
+$SettingsDialog clipboard_dialog {
+  title: _("Clipboard");
+  content-width: 480;
+
+  Adw.PreferencesGroup {
+    Adw.SwitchRow clipboard {
+      title: _("Clipboard History");
+      active: true;
+    }
+  }
+
+  Adw.PreferencesGroup clipboard_options {
+    Adw.SpinRow entries {
+      title: _("Entries");
+
+      adjustment: Gtk.Adjustment {
+        lower: 10;
+        upper: 1000;
+        value: 100;
+        step-increment: 10;
+        page-increment: 50;
+      };
+    }
+
+    Adw.SwitchRow images {
+      title: _("Keep Images");
+      active: true;
+    }
+  }
+
+  Adw.PreferencesGroup {
+    Adw.ButtonRow clear_clipboard {
+      title: _("Clear History");
+
+      styles [
+        "destructive-action",
+      ]
+    }
+  }
+}
+
+$SettingsDialog media_dialog {
+  title: _("Media");
+  content-width: 480;
+
+  Adw.PreferencesGroup {
+    Adw.SwitchRow album_art {
+      title: _("Download Album Art");
+      active: true;
+    }
+
+    Adw.EntryRow ignored {
+      title: _("Ignored Players, Separated by Commas");
+      show-apply-button: true;
+    }
+  }
+}
+
+$SettingsDialog screenshots_dialog {
+  title: _("Screenshots");
+  content-width: 480;
+
+  Adw.PreferencesGroup {
+    title: _("File");
+
+    Adw.ActionRow screenshot_folder {
+      title: _("Save To");
+      activatable: true;
+
+      Gtk.Image {
+        icon-name: "folder-open-symbolic";
+        accessible-role: presentation;
+      }
+    }
+
+    Adw.EntryRow file_name {
+      title: _("File Name");
+      show-apply-button: true;
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("Capture");
+
+    Adw.ComboRow editor {
+      title: _("Edit In");
+
+      model: Gtk.StringList {
+        strings [
+          _("Overlay"),
+          _("Window"),
+        ]
+      };
+    }
+
+    Adw.SpinRow delay {
+      title: _("Delay");
+      subtitle: _("Seconds");
+
+      adjustment: Gtk.Adjustment {
+        lower: 0;
+        upper: 60;
+        value: 0;
+        step-increment: 1;
+        page-increment: 5;
+      };
+    }
+
+    Adw.SwitchRow cursor {
+      title: _("Show Pointer");
+    }
+
+    Adw.SwitchRow flash {
+      title: _("Flash");
+      active: true;
+    }
+
+    Adw.SwitchRow notify {
+      title: _("Notify When Saved");
+      active: true;
+    }
+  }
+}

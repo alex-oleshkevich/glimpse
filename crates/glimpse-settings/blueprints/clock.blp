@@ -1,0 +1,44 @@
+using Gtk 4.0;
+using Adw 1;
+
+$SettingsDialog root {
+  title: _("Set Date & Time");
+  accept-label: _("Set");
+  content-width: 420;
+
+  Adw.PreferencesGroup {
+    Gtk.Calendar date {
+      accessibility {
+        label: _("Date");
+      }
+
+      styles [
+        "card",
+      ]
+    }
+  }
+
+  Adw.PreferencesGroup {
+    Adw.SpinRow hour {
+      title: _("Hour");
+
+      adjustment: Gtk.Adjustment {
+        lower: 0;
+        upper: 23;
+        step-increment: 1;
+        page-increment: 5;
+      };
+    }
+
+    Adw.SpinRow minute {
+      title: _("Minute");
+
+      adjustment: Gtk.Adjustment {
+        lower: 0;
+        upper: 59;
+        step-increment: 1;
+        page-increment: 5;
+      };
+    }
+  }
+}

@@ -66,11 +66,13 @@ document rather than reaching the night light as an indistinguishable "not set".
 
 ## Writing
 
-`write_table` edits only the named TOML table — setting the given values and removing the given
-keys — while preserving comments, ordering, quoting, CRLF and the path's symlink. It refuses an
-invalid document, a dangling symlink, a read-only file or a table value. Before replacing the
-target, it compares mtime, size and inode and retries a concurrent edit against a fresh read, up to
-three times. Callers pass it a `writable_file`.
+`edit_document` is the one write path; `write_table` sits on it. It preserves
+comments, ordering, quoting, CRLF and the path's symlink. It refuses an invalid document, a dangling
+symlink, a read-only file, and **any edit whose result glimpse would reject**, because one bad value
+puts every process that starts next on defaults. Before replacing the target, it compares mtime, size
+and inode and retries a concurrent edit against a fresh read, up to three times. Callers pass it a
+`writable_file`. `set_item` changes one nested key inside an edit, in the form the file uses, and drops
+a table it empties. Removing a key removes its line only: **a comment line is never deleted**.
 
 ## Themes
 

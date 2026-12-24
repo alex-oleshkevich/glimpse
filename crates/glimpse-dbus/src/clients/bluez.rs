@@ -8,16 +8,16 @@ pub const BATTERY1: &str = "org.bluez.Battery1";
 pub const MEDIA_TRANSPORT1: &str = "org.bluez.MediaTransport1";
 
 pub const ROOT: &str = "/";
-pub const ADAPTERS: &str = "/org/bluez";
 pub const SERVICE: &str = "org.bluez";
 
 #[zbus::proxy(interface = "org.bluez.Adapter1", default_service = "org.bluez")]
 pub trait Adapter1 {
     fn start_discovery(&self) -> zbus::Result<()>;
-    fn stop_discovery(&self) -> zbus::Result<()>;
     fn remove_device(&self, device: zbus::zvariant::ObjectPath<'_>) -> zbus::Result<()>;
     fn set_discovery_filter(&self, filter: HashMap<&str, Value<'_>>) -> zbus::Result<()>;
 
+    #[zbus(property)]
+    fn set_alias(&self, value: &str) -> zbus::Result<()>;
     #[zbus(property)]
     fn set_powered(&self, value: bool) -> zbus::Result<()>;
     #[zbus(property)]
@@ -33,6 +33,8 @@ pub trait Device1 {
 
     #[zbus(property)]
     fn alias(&self) -> zbus::Result<String>;
+    #[zbus(property)]
+    fn set_alias(&self, value: &str) -> zbus::Result<()>;
     #[zbus(property)]
     fn paired(&self) -> zbus::Result<bool>;
     #[zbus(property)]
@@ -109,6 +111,25 @@ pub enum DeviceIcon {
     Unknown,
 }
 
+impl DeviceIcon {
+    pub fn icon_name(self) -> &'static str {
+        match self {
+            Self::Headset => "audio-headset-symbolic",
+            Self::Headphones => "audio-headphones-symbolic",
+            Self::Speakers => "audio-speakers-symbolic",
+            Self::Keyboard => "input-keyboard-symbolic",
+            Self::Mouse => "input-mouse-symbolic",
+            Self::Gamepad => "input-gaming-symbolic",
+            Self::Tablet => "input-tablet-symbolic",
+            Self::Phone => "phone-symbolic",
+            Self::Computer => "computer-symbolic",
+            Self::Display => "video-display-symbolic",
+            Self::Printer => "printer-symbolic",
+            Self::Unknown => "bluetooth-symbolic",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Profile {
     Audio,
@@ -166,6 +187,7 @@ pub struct AdapterProperties {
     pub powered: Option<bool>,
     pub power_state: Option<Power>,
     pub discoverable: Option<bool>,
+    pub discoverable_timeout: Option<u32>,
     pub discovering: Option<bool>,
 }
 
@@ -220,6 +242,9 @@ pub fn decode_adapter(properties: &Properties) -> AdapterProperties {
             .and_then(|value| <&str>::try_from(value).ok())
             .and_then(Power::parse),
         discoverable: flag(properties, "Discoverable"),
+        discoverable_timeout: properties
+            .get("DiscoverableTimeout")
+            .and_then(|value| u32::try_from(value).ok()),
         discovering: flag(properties, "Discovering"),
     }
 }

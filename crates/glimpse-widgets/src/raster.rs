@@ -489,7 +489,7 @@ fn feed(loader: &PixbufLoader, file: &mut File) -> Result<()> {
 
 pub fn blur_sigma(radius: u32, texture_width: i32, output_width: i32) -> Option<f32> {
     (radius > 0 && output_width > 0)
-        .then(|| radius as f32 * texture_width as f32 / output_width as f32)
+        .then_some(radius as f32 * texture_width as f32 / output_width as f32)
 }
 
 pub fn blurred(

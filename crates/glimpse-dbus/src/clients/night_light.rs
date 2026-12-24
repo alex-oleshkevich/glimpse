@@ -196,6 +196,10 @@ impl NightLightProviderHandle {
     pub async fn set_temperature(&self, kelvin: u32) -> Result<(), NightLightProviderError> {
         call(self.proxy().await?.set_temperature(kelvin)).await
     }
+
+    pub async fn clear_temperature_override(&self) -> Result<(), NightLightProviderError> {
+        call(self.proxy().await?.clear_temperature_override()).await
+    }
 }
 
 #[cfg(test)]

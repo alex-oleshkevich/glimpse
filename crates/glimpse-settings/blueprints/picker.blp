@@ -1,0 +1,13 @@
+using Gtk 4.0;
+using Adw 1;
+
+$SettingsDialog root {
+  content-width: 460;
+  content-height: 560;
+
+  Adw.PreferencesGroup {
+    Gtk.SearchEntry search {}
+  }
+
+  Adw.PreferencesGroup results {}
+}

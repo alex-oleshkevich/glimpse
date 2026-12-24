@@ -1,0 +1,138 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup layouts {
+      title: _("Layouts");
+      description: _("The first layout is used at login");
+
+      [header-suffix]
+      $FlatButton add {
+        icon-name: "list-add-symbolic";
+        tooltip-text: _("Add Layout");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Switching");
+
+      Adw.ComboRow switching {
+        title: _("Switch Layouts With");
+
+        model: Gtk.StringList {
+          strings [
+            _("Not Set"),
+            _("Super+Space"),
+            _("Alt+Shift"),
+            _("Caps Lock"),
+            _("Both Shift Keys"),
+          ]
+        };
+      }
+
+      Adw.ComboRow remember {
+        title: _("Remember Layout Per");
+
+        model: Gtk.StringList {
+          strings [
+            _("Window"),
+            _("App"),
+            _("Nothing"),
+          ]
+        };
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Key Repeat");
+
+      Adw.ActionRow delay {
+        title: _("Delay");
+
+        $Slider delay_scale {
+          adjustment: Gtk.Adjustment {
+            lower: 150;
+            upper: 1500;
+            value: 600;
+            step-increment: 50;
+            page-increment: 500;
+          };
+        }
+      }
+
+      Adw.ActionRow rate {
+        title: _("Speed");
+
+        $Slider rate_scale {
+          adjustment: Gtk.Adjustment {
+            lower: 5;
+            upper: 60;
+            value: 25;
+            step-increment: 1;
+            page-increment: 10;
+          };
+        }
+      }
+
+      Adw.EntryRow {
+        title: _("Test Here");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Special Keys");
+
+      Adw.SwitchRow num_lock {
+        title: _("Num Lock at Login");
+      }
+
+      Adw.ComboRow caps {
+        title: _("Caps Lock Key");
+
+        model: Gtk.StringList {
+          strings [
+            _("Caps Lock"),
+            _("Escape"),
+            _("Control"),
+            _("Compose"),
+          ]
+        };
+      }
+
+      Adw.ComboRow compose {
+        title: _("Compose Key");
+
+        model: Gtk.StringList {
+          strings [
+            _("None"),
+            _("Right Alt"),
+            _("Menu"),
+            _("Right Super"),
+          ]
+        };
+      }
+    }
+  };
+}
+
+$SettingsDialog layout_dialog {
+  title: _("Layout");
+  content-width: 480;
+
+  styles [
+    "item",
+  ]
+
+  Adw.PreferencesGroup {
+    description: _("Up to four characters");
+
+    Adw.EntryRow badge {
+      title: _("Label in the Panel");
+      show-apply-button: true;
+    }
+  }
+}

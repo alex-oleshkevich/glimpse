@@ -1,5 +1,5 @@
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use futures_util::stream;
@@ -10,12 +10,22 @@ use zbus::fdo::{PropertiesChangedStream, PropertiesProxy};
 use zbus::proxy::CacheProperties;
 
 use super::*;
+use crate::backend::Undo;
 use crate::client::{Compositor1Proxy, CompositorProvider, Handle};
 use crate::contract::Capability;
-use crate::model::{Focus, KeyboardLayouts, Logical, Mode, Rect};
+use crate::model::{
+    Focus, KeyboardLayouts, Logical, Mode, OutputLayout, Rect, Run, Setting, SettingChanges,
+    Shortcut,
+};
 
 #[derive(Default)]
 struct Shared {
+    dir: OnceLock<tempfile::TempDir>,
+    outputs_before: Mutex<Vec<Output>>,
+    outputs_stay: AtomicBool,
+    restores_late: AtomicBool,
+    apply_fails: AtomicBool,
+    save_fails: AtomicBool,
     snapshot: Mutex<Snapshot>,
     session_lock_restore: Mutex<Option<bool>>,
     calls: Mutex<Vec<String>>,
@@ -33,6 +43,34 @@ struct Shared {
 }
 
 impl Shared {
+    fn revert_file(&self) -> PathBuf {
+        let dir = self
+            .dir
+            .get_or_init(|| tempfile::tempdir().expect("a temporary directory"));
+        dir.path().join("glimpse/outputs-revert.json")
+    }
+
+    fn outputs(&self) -> Vec<Output> {
+        self.snapshot.lock().expect("snapshot").outputs.clone()
+    }
+
+    fn arrange(&self, layout: &OutputLayout) {
+        if self.outputs_stay.load(Ordering::SeqCst) {
+            return;
+        }
+        let mut snapshot = self.snapshot.lock().expect("snapshot");
+        let output = snapshot
+            .outputs
+            .iter_mut()
+            .find(|output| output.connector == layout.connector)
+            .expect("an output");
+        output.enabled = layout.on.unwrap_or(output.enabled);
+        output.mode = output.enabled.then_some(MODE);
+        if let (Some(logical), Some(position)) = (&mut output.logical, layout.position) {
+            (logical.x, logical.y) = position;
+        }
+    }
+
     fn calls(&self) -> Vec<String> {
         self.calls.lock().expect("calls").clone()
     }
@@ -59,7 +97,8 @@ fn failing(flag: &AtomicBool) -> Result<(), Error> {
 
 impl Backend for Fake {
     const NAME: &'static str = "fake";
-    const CAPABILITIES: &'static [Capability] = &[Capability::RenameWorkspace];
+    const CAPABILITIES: &'static [Capability] =
+        &[Capability::RenameWorkspace, Capability::OutputLayout];
 
     async fn snapshot(&self) -> Result<Snapshot, Error> {
         self.shared.snapshots.fetch_add(1, Ordering::SeqCst);
@@ -177,7 +216,64 @@ impl Backend for Fake {
     }
 
     async fn set_output_enabled(&self, connector: String, enabled: bool) -> Result<(), Error> {
-        self.record(format!("set_output_enabled {connector} {enabled}"))
+        self.record(format!("set_output_enabled {connector} {enabled}"))?;
+        self.shared.arrange(&OutputLayout {
+            connector,
+            on: Some(enabled),
+            ..OutputLayout::default()
+        });
+        Ok(())
+    }
+
+    async fn outputs_undo(&self, _layout: Vec<OutputLayout>) -> Result<Undo, Error> {
+        *self.shared.outputs_before.lock().expect("outputs") = self.shared.outputs();
+        Ok(Undo("before".to_owned()))
+    }
+
+    async fn apply_outputs(&self, layout: Vec<OutputLayout>) -> Result<(), Error> {
+        for entry in &layout {
+            self.shared.arrange(entry);
+        }
+        failing(&self.shared.apply_fails)
+    }
+
+    async fn restore_outputs(&self, undo: Undo) -> Result<(), Error> {
+        self.record(format!("restore_outputs {}", undo.0))?;
+        let shared = self.shared.clone();
+        let late = shared.restores_late.load(Ordering::SeqCst);
+        let restored = tokio::spawn(async move {
+            if late {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+            }
+            let before = shared.outputs_before.lock().expect("outputs").clone();
+            let mut snapshot = shared.snapshot.lock().expect("snapshot");
+            for output in &mut snapshot.outputs {
+                if let Some(before) = before.iter().find(|it| it.connector == output.connector) {
+                    *output = before.clone();
+                }
+            }
+        });
+        if !late {
+            restored.await.expect("a restore");
+        }
+        Ok(())
+    }
+
+    async fn save_outputs(&self, layout: Vec<OutputLayout>) -> Result<(), Error> {
+        self.record(format!("save_outputs {}", layout.len()))?;
+        failing(&self.shared.save_fails)
+    }
+
+    async fn outputs_included(&self) -> Result<bool, Error> {
+        Ok(true)
+    }
+
+    async fn set_settings(&self, changes: SettingChanges) -> Result<(), Error> {
+        self.record(format!("set_settings {changes:?}"))
+    }
+
+    async fn set_shortcuts(&self, shortcuts: Vec<Shortcut>) -> Result<(), Error> {
+        self.record(format!("set_shortcuts {}", shortcuts.len()))
     }
 
     async fn power_off_monitors(&self) -> Result<(), Error> {
@@ -200,6 +296,12 @@ impl Backend for Fake {
         true
     }
 }
+
+const MODE: Mode = Mode {
+    width: 2880,
+    height: 1800,
+    refresh_mhz: 120_000,
+};
 
 fn window(id: u64, title: &str) -> Window {
     Window {
@@ -232,11 +334,14 @@ fn snapshot() -> Snapshot {
             description: Some("Built-in".to_owned()),
             make: Some("BOE".to_owned()),
             model: Some("0x0BCA".to_owned()),
-            mode: Some(Mode {
-                width: 2880,
-                height: 1800,
-                refresh_mhz: 120_000,
-            }),
+            mode: Some(MODE),
+            modes: vec![OutputMode {
+                mode: MODE,
+                preferred: true,
+            }],
+            transform: Some(Transform::Rotated180),
+            vrr: Some(true),
+            serial: Some("7".to_owned()),
             logical: Some(Logical {
                 x: -10,
                 y: 20,
@@ -244,6 +349,7 @@ fn snapshot() -> Snapshot {
                 height: 900,
                 scale: 2.0,
             }),
+            custom_mode: false,
         }],
         workspaces: vec![workspace(1)],
         windows: vec![window(1, "one"), window(2, "two")],
@@ -284,7 +390,8 @@ async fn served(
     bus: &PrivateBus,
     fake: Fake,
 ) -> (Compositor1Proxy<'static>, JoinHandle<ServeError>) {
-    let task = tokio::spawn(serve(bus.connection().await, fake));
+    let file = fake.shared.revert_file();
+    let task = tokio::spawn(serve(bus.connection().await, fake, file));
     let connection = bus.connection().await;
     let dbus = zbus::fdo::DBusProxy::new(&connection).await.expect("dbus");
     let name = zbus::names::BusName::try_from(BUS_NAME).expect("a bus name");
@@ -344,13 +451,60 @@ async fn invalid_input_is_refused_before_the_backend_sees_it() {
 }
 
 #[tokio::test]
+async fn settings_and_shortcuts_are_checked_before_the_backend_sees_them() {
+    let bus = PrivateBus::start();
+    let (fake, _events, shared) = fake(None);
+    let (proxy, _task) = served(&bus, fake).await;
+    let one = |name: &str, value: Setting| settings::encode([(name.to_owned(), value)]);
+    let speed = |speed: f64| one("mouse.speed", Setting::Number(speed));
+    let shortcut = |keys: &str, run: Run| {
+        shortcuts::encode(&Shortcut {
+            keys: keys.to_owned(),
+            title: None,
+            run,
+            saved: false,
+        })
+    };
+    let shell = || Run::Shell("true".to_owned());
+
+    let unknown = one("mouse.colour", Setting::Flag(true));
+    assert!(refused(proxy.set_settings(unknown, Vec::new()).await));
+    assert!(refused(proxy.set_settings(speed(2.0), Vec::new()).await));
+    let reset = vec!["mouse.colour".to_owned()];
+    assert!(refused(proxy.set_settings(Item::new(), reset).await));
+    let quit = shortcut("Super+Q", Run::Compositor("quit".to_owned()));
+    assert!(refused(proxy.set_shortcuts(vec![quit]).await));
+    let twice = vec![shortcut("Super+Q", shell()), shortcut("Super+q", shell())];
+    assert!(refused(proxy.set_shortcuts(twice).await));
+    assert!(refused(proxy.set_shortcuts(vec![Item::new()]).await));
+    assert!(shared.calls().is_empty());
+
+    let reset = vec!["pointer.size".to_owned()];
+    proxy
+        .set_settings(speed(0.5), reset)
+        .await
+        .expect("valid settings");
+    proxy
+        .set_shortcuts(vec![shortcut("Super+Q", shell())])
+        .await
+        .expect("a valid shortcut");
+    assert_eq!(
+        shared.calls(),
+        [
+            "set_settings {\"mouse.speed\": Some(Number(0.5)), \"pointer.size\": None}",
+            "set_shortcuts 1"
+        ]
+    );
+}
+
+#[tokio::test]
 async fn a_second_provider_finds_the_name_taken() {
     let bus = PrivateBus::start();
     let (first, _first_events, _) = fake(None);
     let (_proxy, _task) = served(&bus, first).await;
     let (second, _second_events, _) = fake(None);
 
-    let error = serve(bus.connection().await, second).await;
+    let error = serve(bus.connection().await, second, PathBuf::new()).await;
 
     assert!(matches!(error, ServeError::NameTaken), "{error}");
     assert_eq!(error.exit_code(), 4);
@@ -879,9 +1033,12 @@ async fn a_failed_first_snapshot_ends_serve_with_a_backend_error() {
     let (fake, _events, shared) = fake(None);
     shared.snapshot_fails.store(true, Ordering::SeqCst);
 
-    let error = tokio::time::timeout(Duration::from_secs(10), serve(bus.connection().await, fake))
-        .await
-        .expect("serve to return");
+    let error = tokio::time::timeout(
+        Duration::from_secs(10),
+        serve(bus.connection().await, fake, PathBuf::new()),
+    )
+    .await
+    .expect("serve to return");
 
     assert!(matches!(error, ServeError::Backend(_)), "{error}");
     let dbus = zbus::fdo::DBusProxy::new(&bus.connection().await)
@@ -910,7 +1067,10 @@ async fn the_client_decodes_every_section_the_provider_serves() {
 
     let mut expected = snapshot();
     assert_eq!(first.name, "fake");
-    assert_eq!(first.capabilities, [Capability::RenameWorkspace]);
+    assert_eq!(
+        first.capabilities,
+        [Capability::RenameWorkspace, Capability::OutputLayout]
+    );
     assert_eq!(first.outputs, expected.outputs);
     assert_eq!(first.workspaces, expected.workspaces);
     assert_eq!(first.windows, expected.windows);
@@ -923,7 +1083,7 @@ async fn the_client_decodes_every_section_the_provider_serves() {
     type Change = fn(&mut Snapshot, &mut Option<bool>);
     let changes: [(Resync, Change); 7] = [
         (Resync::Structure, |snapshot, _| {
-            snapshot.outputs[0].enabled = false;
+            snapshot.outputs[0].custom_mode = true;
             snapshot.outputs[0].description = Some("Dock".to_owned());
         }),
         (Resync::Structure, |snapshot, _| {
@@ -1017,4 +1177,214 @@ async fn serve_returns_a_clean_exit_when_the_session_bus_dies() {
 
     assert!(matches!(error, ServeError::BusClosed), "{error}");
     assert_eq!(error.exit_code(), 0);
+}
+
+fn second_output(on: bool) -> Output {
+    Output {
+        connector: "DP-1".to_owned(),
+        enabled: on,
+        mode: on.then_some(MODE),
+        logical: Some(Logical {
+            x: 1430,
+            y: 20,
+            width: 2880,
+            height: 1800,
+            scale: 1.0,
+        }),
+        ..Output::default()
+    }
+}
+
+fn moved() -> Vec<Item> {
+    vec![outputs::encode(&OutputLayout {
+        connector: "eDP-1".to_owned(),
+        position: Some((0, 0)),
+        ..OutputLayout::default()
+    })]
+}
+
+async fn eventually(what: &str, reached: impl Fn() -> bool) {
+    for _ in 0..300 {
+        if reached() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("never reached: {what}");
+}
+
+fn position(shared: &Shared) -> (i32, i32) {
+    let logical = shared.outputs()[0].logical.expect("a logical output");
+    (logical.x, logical.y)
+}
+
+#[tokio::test]
+async fn an_unanswered_layout_is_undone_and_other_changes_wait() {
+    let bus = PrivateBus::start();
+    let (fake, _events, shared) = fake(None);
+    let (proxy, _task) = served(&bus, fake).await;
+
+    proxy.apply_outputs(moved()).await.expect("a layout");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("a clock")
+        .as_millis() as u64;
+    assert!(proxy.outputs_pending_until().await.expect("a time") > now);
+    assert_eq!(position(&shared), (0, 0));
+    assert!(shared.revert_file().exists());
+    assert!(refused(proxy.apply_outputs(moved()).await));
+    assert!(refused(proxy.set_output_enabled("eDP-1", false).await));
+
+    eventually("the old position", || position(&shared) == (-10, 20)).await;
+    eventually("no revert file", || !shared.revert_file().exists()).await;
+    proxy.revert_outputs().await.expect("nothing to revert");
+    assert_eq!(proxy.outputs_pending_until().await.expect("a time"), 0);
+    assert!(refused(proxy.confirm_outputs().await));
+    assert_eq!(shared.calls(), ["restore_outputs before"]);
+}
+
+#[tokio::test]
+async fn a_confirmed_layout_is_saved_and_stays() {
+    for save_fails in [false, true] {
+        let bus = PrivateBus::start();
+        let (fake, _events, shared) = fake(None);
+        shared.save_fails.store(save_fails, Ordering::SeqCst);
+        let (proxy, _task) = served(&bus, fake).await;
+
+        proxy.apply_outputs(moved()).await.expect("a layout");
+        assert_eq!(proxy.confirm_outputs().await.is_err(), save_fails);
+
+        assert!(!shared.revert_file().exists());
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(position(&shared), (0, 0));
+        assert_eq!(shared.calls(), ["save_outputs 1"]);
+    }
+}
+
+#[tokio::test]
+async fn a_restarted_provider_undoes_what_nobody_confirmed() {
+    let bus = PrivateBus::start();
+    let (fake, events, shared) = fake(None);
+    let (proxy, task) = served(&bus, fake).await;
+    proxy.apply_outputs(moved()).await.expect("a layout");
+    task.abort();
+    let _ = task.await;
+
+    let second = Fake {
+        shared: shared.clone(),
+        events: events.downgrade(),
+    };
+    let (_proxy, _task) = served(&bus, second).await;
+    eventually("the old position", || position(&shared) == (-10, 20)).await;
+    eventually("no revert file", || !shared.revert_file().exists()).await;
+}
+
+#[tokio::test]
+async fn a_layout_that_does_not_take_is_undone_at_once() {
+    for refuses in [true, false] {
+        let bus = PrivateBus::start();
+        let (fake, _events, shared) = fake(None);
+        match refuses {
+            true => shared.outputs_stay.store(true, Ordering::SeqCst),
+            false => shared.apply_fails.store(true, Ordering::SeqCst),
+        }
+        let (proxy, _task) = served(&bus, fake).await;
+
+        assert!(proxy.apply_outputs(moved()).await.is_err());
+        assert_eq!(position(&shared), (-10, 20));
+        assert_eq!(shared.calls(), ["restore_outputs before"]);
+        assert!(!shared.revert_file().exists());
+        assert_eq!(proxy.outputs_pending_until().await.expect("a time"), 0);
+    }
+}
+
+#[tokio::test]
+async fn an_output_that_leaves_during_the_countdown_undoes_the_layout() {
+    let bus = PrivateBus::start();
+    let (fake, events, shared) = fake(None);
+    let outputs = |change: &dyn Fn(&mut Vec<Output>)| {
+        change(&mut shared.snapshot.lock().expect("snapshot").outputs);
+    };
+    outputs(&|it| it.push(second_output(true)));
+    let (proxy, _task) = served(&bus, fake).await;
+    let layout = OutputLayout {
+        connector: "DP-1".to_owned(),
+        position: Some((1430, 900)),
+        ..OutputLayout::default()
+    };
+    proxy
+        .apply_outputs(vec![outputs::encode(&layout)])
+        .await
+        .expect("a layout");
+
+    outputs(&|it| it.truncate(1));
+    events
+        .send(Event::Resync(Resync::Outputs))
+        .expect("an event");
+    let gone = Instant::now();
+    eventually("no revert file", || !shared.revert_file().exists()).await;
+    assert!(gone.elapsed() < Duration::from_millis(500));
+    assert_eq!(shared.calls(), ["restore_outputs before"]);
+}
+
+#[tokio::test]
+async fn a_slow_restore_is_not_mistaken_for_a_dark_session() {
+    let bus = PrivateBus::start();
+    let (fake, events, shared) = fake(None);
+    shared.restores_late.store(true, Ordering::SeqCst);
+    let outputs = |change: &dyn Fn(&mut Vec<Output>)| {
+        change(&mut shared.snapshot.lock().expect("snapshot").outputs);
+        let _ = events.send(Event::Resync(Resync::Outputs));
+    };
+    outputs(&|it| it.push(second_output(true)));
+    let (proxy, _task) = served(&bus, fake).await;
+    let layout = OutputLayout {
+        connector: "eDP-1".to_owned(),
+        on: Some(false),
+        ..OutputLayout::default()
+    };
+    proxy
+        .apply_outputs(vec![outputs::encode(&layout)])
+        .await
+        .expect("a layout");
+
+    outputs(&|it| it.truncate(1));
+    eventually("no revert file", || !shared.revert_file().exists()).await;
+    assert!(shared.outputs()[0].enabled);
+    outputs(&|it| it.push(second_output(true)));
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(shared.outputs()[0].enabled);
+    assert_eq!(shared.calls(), ["restore_outputs before"]);
+}
+
+#[tokio::test]
+async fn a_session_is_never_left_with_every_output_off() {
+    let bus = PrivateBus::start();
+    let (fake, events, shared) = fake(None);
+    shared.arrange(&OutputLayout {
+        connector: "eDP-1".to_owned(),
+        on: Some(false),
+        ..OutputLayout::default()
+    });
+    let (proxy, _task) = served(&bus, fake).await;
+    eventually("a lit output", || shared.outputs()[0].enabled).await;
+    assert!(refused(proxy.confirm_outputs().await));
+
+    let outputs = |change: &dyn Fn(&mut Vec<Output>)| {
+        change(&mut shared.snapshot.lock().expect("snapshot").outputs);
+        events
+            .send(Event::Resync(Resync::Outputs))
+            .expect("an event");
+    };
+    outputs(&|it| it.push(second_output(true)));
+    eventually("a dark built-in output", || !shared.outputs()[0].enabled).await;
+    outputs(&|it| it.truncate(1));
+    eventually("a lit output again", || shared.outputs()[0].enabled).await;
+
+    proxy
+        .set_output_enabled("eDP-1", false)
+        .await
+        .expect("an answer");
+    outputs(&|_| {});
+    eventually("a lit output after all", || shared.outputs()[0].enabled).await;
 }

@@ -1,0 +1,20 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $DialogRow: Adw.ActionRow {
+  activatable: true;
+
+  Gtk.Label value {
+    ellipsize: end;
+    visible: false;
+
+    styles [
+      "dimmed",
+    ]
+  }
+
+  Gtk.Image {
+    icon-name: "go-next-symbolic";
+    accessible-role: presentation;
+  }
+}

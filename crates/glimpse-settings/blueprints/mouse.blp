@@ -1,0 +1,212 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup tabs {
+      Adw.ToggleGroup {
+        halign: center;
+        active-name: bind stack.visible-child-name bidirectional;
+
+        Adw.Toggle {
+          label: _("Mouse");
+          icon-name: "input-mouse-symbolic";
+          name: "mouse";
+        }
+
+        Adw.Toggle {
+          label: _("Touchpad");
+          icon-name: "input-touchpad-symbolic";
+          name: "touchpad";
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Gtk.Stack stack {
+        vhomogeneous: false;
+
+        Gtk.StackPage {
+          name: "mouse";
+
+          child: Adw.PreferencesGroup {
+            Adw.ComboRow button {
+              title: _("Primary Button");
+
+              model: Gtk.StringList {
+                strings [
+                  _("Left"),
+                  _("Right"),
+                ]
+              };
+            }
+
+            Adw.ActionRow mouse_speed {
+              title: _("Pointer Speed");
+
+              $Slider mouse_speed_scale {
+                digits: 1;
+                has-origin: false;
+
+                adjustment: Gtk.Adjustment {
+                  lower: -1;
+                  upper: 1;
+                  value: 0;
+                  step-increment: 0.1;
+                  page-increment: 1.0;
+                };
+
+                marks [
+                  mark (0, bottom),
+                ]
+              }
+            }
+
+            Adw.SwitchRow acceleration {
+              title: _("Pointer Acceleration");
+            }
+
+            Adw.SwitchRow mouse_natural {
+              title: _("Natural Scrolling");
+            }
+
+            Adw.ActionRow scroll_speed {
+              title: _("Scroll Speed");
+
+              $Slider scroll_speed_scale {
+                digits: 1;
+
+                adjustment: Gtk.Adjustment {
+                  lower: 0.2;
+                  upper: 3;
+                  value: 1;
+                  step-increment: 0.1;
+                  page-increment: 1.0;
+                };
+
+                marks [
+                  mark (1, bottom),
+                ]
+              }
+            }
+          };
+        }
+
+        Gtk.StackPage {
+          name: "touchpad";
+
+          child: Gtk.Box touchpad {
+            orientation: vertical;
+            spacing: 24;
+
+            Adw.PreferencesGroup {
+              Adw.SwitchRow touchpad_enabled {
+                title: _("Touchpad");
+              }
+
+              Adw.SwitchRow typing {
+                title: _("Turn Off While Typing");
+              }
+
+              Adw.SwitchRow external {
+                title: _("Turn Off When a Mouse Is Connected");
+              }
+
+              Adw.ActionRow touchpad_speed {
+                title: _("Pointer Speed");
+
+                $Slider touchpad_speed_scale {
+                  digits: 1;
+                  has-origin: false;
+
+                  adjustment: Gtk.Adjustment {
+                    lower: -1;
+                    upper: 1;
+                    value: 0;
+                    step-increment: 0.1;
+                    page-increment: 1.0;
+                  };
+
+                  marks [
+                    mark (0, bottom),
+                  ]
+                }
+              }
+            }
+
+            Adw.PreferencesGroup touchpad_taps {
+              Adw.SwitchRow tap {
+                title: _("Tap to Click");
+              }
+
+              Adw.SwitchRow tap_drag {
+                title: _("Tap and Drag");
+              }
+
+              Adw.ComboRow click {
+                title: _("Secondary Click");
+
+                model: Gtk.StringList {
+                  strings [
+                    _("Automatic"),
+                    _("Two Fingers"),
+                    _("Corner Push"),
+                  ]
+                };
+              }
+
+              Adw.ComboRow scroll {
+                title: _("Scroll Method");
+
+                model: Gtk.StringList {
+                  strings [
+                    _("Automatic"),
+                    _("Two Fingers"),
+                    _("Edge"),
+                    _("Off"),
+                  ]
+                };
+              }
+
+              Adw.SwitchRow touchpad_natural {
+                title: _("Natural Scrolling");
+              }
+            }
+          };
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Pointer");
+
+      Adw.SwitchRow focus_follows {
+        title: _("Focus Follows Mouse");
+      }
+
+      Adw.SwitchRow follows_focus {
+        title: _("Move Pointer to the Focused Window");
+      }
+
+      Adw.SpinRow hide_after {
+        title: _("Hide Pointer After");
+        subtitle: _("Seconds without movement; 0 never hides it");
+
+        adjustment: Gtk.Adjustment {
+          lower: 0;
+          upper: 60;
+          value: 0;
+          step-increment: 1;
+          page-increment: 5;
+        };
+      }
+
+      Adw.SwitchRow hide_typing {
+        title: _("Hide Pointer While Typing");
+      }
+    }
+  };
+}

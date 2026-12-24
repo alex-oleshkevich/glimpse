@@ -15,6 +15,7 @@ ddc.workspace = true
 ddc-i2c.workspace = true
 dirs.workspace = true
 futures-util.workspace = true
+gettext-rs.workspace = true
 gio.workspace = true
 gio-unix = { workspace = true, features = ["v2_60"] }
 glimpse-compositors.workspace = true

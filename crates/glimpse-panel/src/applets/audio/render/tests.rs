@@ -25,6 +25,8 @@ fn device(id: &str, volume: u32, muted: bool, default: bool) -> AudioDevice {
         volume,
         muted,
         default,
+        card: None,
+        balance: None,
     }
 }
 
@@ -39,6 +41,8 @@ fn output_device(form_factor: Option<&str>, icon_name: Option<&str>) -> AudioDev
         volume: 100,
         muted: false,
         default: true,
+        card: None,
+        balance: None,
     }
 }
 

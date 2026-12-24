@@ -1,0 +1,260 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      title: _("Style");
+
+      Gtk.Box {
+        spacing: 12;
+        homogeneous: true;
+
+        Gtk.ToggleButton light {
+          styles [
+            "style-card",
+          ]
+
+          child: Gtk.Box {
+            orientation: vertical;
+            spacing: 9;
+
+            Adw.Bin {
+              hexpand: true;
+              height-request: 96;
+
+              styles [
+                "style-preview",
+                "light",
+              ]
+
+              accessible-role: presentation;
+
+              Gtk.Box {
+                hexpand: true;
+                margin-top: 20;
+                margin-start: 24;
+                margin-end: 40;
+
+                styles [
+                  "style-window",
+                ]
+              }
+            }
+
+            Gtk.Label {
+              label: _("Light");
+            }
+          };
+        }
+
+        Gtk.ToggleButton dark {
+          group: light;
+
+          styles [
+            "style-card",
+          ]
+
+          child: Gtk.Box {
+            orientation: vertical;
+            spacing: 9;
+
+            Adw.Bin {
+              hexpand: true;
+              height-request: 96;
+
+              styles [
+                "style-preview",
+                "dark",
+              ]
+
+              accessible-role: presentation;
+
+              Gtk.Box {
+                hexpand: true;
+                margin-top: 20;
+                margin-start: 24;
+                margin-end: 40;
+
+                styles [
+                  "style-window",
+                ]
+              }
+            }
+
+            Gtk.Label {
+              label: _("Dark");
+            }
+          };
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.ComboRow schedule {
+        title: _("Change Automatically");
+
+        model: Gtk.StringList {
+          strings [
+            _("Never"),
+            _("Sunset to Sunrise"),
+            _("Another App Decides"),
+          ]
+        };
+
+        selected: 1;
+      }
+    }
+
+    Adw.PreferencesGroup {
+      $DialogRow theme_value {
+        title: _("Theme");
+        dialog: "theme_dialog";
+      }
+
+      $DialogRow fonts_value {
+        title: _("Fonts");
+        dialog: "fonts_dialog";
+      }
+
+      $DialogRow icons_value {
+        title: _("Icons and Pointer");
+        dialog: "icons_dialog";
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Effects");
+
+      Adw.SwitchRow blur {
+        title: _("Blur Behind Panels");
+      }
+
+      Adw.SwitchRow animations {
+        title: _("Animations");
+        active: true;
+      }
+
+      Adw.ActionRow speed_row {
+        title: _("Animation Speed");
+
+        $Slider speed {
+          digits: 2;
+
+          adjustment: Gtk.Adjustment {
+            lower: -1;
+            upper: 1;
+            value: 0;
+            step-increment: 0.05;
+            page-increment: 0.25;
+          };
+
+          marks [
+            mark (0, bottom, _("Normal")),
+          ]
+        }
+      }
+    }
+  };
+}
+
+$SettingsDialog theme_dialog {
+  title: _("Theme");
+  content-width: 480;
+
+  Adw.PreferencesGroup {
+    description: _("Themes style the panel, lock screen and wallpaper, not this window");
+
+    Adw.ComboRow theme {
+      title: _("Theme");
+
+      model: Gtk.StringList {
+        strings []
+      };
+    }
+
+    Adw.EntryRow variant {
+      title: _("Variant");
+    }
+
+    Adw.ComboRow glimpse_scheme {
+      title: _("Style");
+
+      model: Gtk.StringList {
+        strings [
+          _("Dark"),
+          _("Light"),
+          _("Same as Desktop"),
+        ]
+      };
+    }
+  }
+}
+
+$SettingsDialog fonts_dialog {
+  title: _("Fonts");
+  content-width: 480;
+
+  Adw.PreferencesGroup fonts {
+    Adw.ActionRow interface_row {
+      title: _("Interface Font");
+      activatable-widget: interface;
+
+      Gtk.FontDialogButton interface {
+        valign: center;
+
+        dialog: Gtk.FontDialog {};
+      }
+    }
+
+    Adw.ActionRow document_row {
+      title: _("Document Font");
+      activatable-widget: document;
+
+      Gtk.FontDialogButton document {
+        valign: center;
+
+        dialog: Gtk.FontDialog {};
+      }
+    }
+
+    Adw.ActionRow monospace_row {
+      title: _("Monospace Font");
+      activatable-widget: monospace;
+
+      Gtk.FontDialogButton monospace {
+        valign: center;
+
+        dialog: Gtk.FontDialog {};
+      }
+    }
+
+    Adw.ComboRow text_size {
+      title: _("Text Size");
+    }
+  }
+}
+
+$SettingsDialog icons_dialog {
+  title: _("Icons and Pointer");
+  content-width: 480;
+
+  Adw.PreferencesGroup icons {
+    Adw.ComboRow icon_theme {
+      title: _("Icon Theme");
+      use-markup: false;
+    }
+
+    Adw.ComboRow pointer_theme {
+      title: _("Pointer Theme");
+      use-markup: false;
+    }
+
+    Adw.ComboRow pointer_size {
+      title: _("Pointer Size");
+    }
+  }
+}

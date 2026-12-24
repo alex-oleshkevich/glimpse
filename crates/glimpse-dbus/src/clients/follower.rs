@@ -1,5 +1,6 @@
 use std::future::Future;
 use std::sync::Arc;
+use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use futures_util::stream::BoxStream;
@@ -31,7 +32,14 @@ pub trait ProviderError: Sized {
 pub async fn call<T, E: ProviderError>(
     request: impl Future<Output = zbus::Result<T>>,
 ) -> Result<T, E> {
-    match tokio::time::timeout(DEADLINE, request).await {
+    call_within(DEADLINE, request).await
+}
+
+pub async fn call_within<T, E: ProviderError>(
+    deadline: Duration,
+    request: impl Future<Output = zbus::Result<T>>,
+) -> Result<T, E> {
+    match tokio::time::timeout(deadline, request).await {
         Ok(Ok(answer)) => Ok(answer),
         Ok(Err(error)) => Err(classify(&error)),
         Err(_) => Err(E::timed_out()),

@@ -8,6 +8,8 @@ use super::*;
 
 const ADAPTER: &str = "/org/bluez/hci0";
 
+const SECOND: &str = "/org/bluez/hci1";
+
 const HEADSET: &str = "/org/bluez/hci0/dev_F8_4E_17_BC_EE_D5";
 
 const NEARBY: &str = "/org/bluez/hci0/dev_45_16_94_89_4F_38";
@@ -157,10 +159,13 @@ fn device(name: &str, connected: bool) -> Device {
 
 fn state(power: Power, scanning: bool, devices: Vec<Device>) -> BluetoothState {
     BluetoothState {
+        adapters: Vec::new(),
         adapter: Some(Adapter {
+            id: AdapterId::new(ADAPTER),
             alias: "glimpse".to_owned(),
             power,
             discoverable: false,
+            visible_for: None,
         }),
         devices,
         scan: scanning.then_some(Hold::Held),
@@ -173,6 +178,7 @@ mod confirmation;
 mod connect;
 mod devices;
 mod failures;
+mod following;
 mod icon;
 mod mirror;
 mod pairing;

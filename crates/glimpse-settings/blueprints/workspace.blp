@@ -1,0 +1,14 @@
+using Gtk 4.0;
+using Adw 1;
+
+$SettingsDialog root {
+  title: _("Add Workspace");
+  accept-label: _("Save");
+  content-width: 400;
+
+  Adw.PreferencesGroup {
+    Adw.EntryRow name {
+      title: _("Name");
+    }
+  }
+}

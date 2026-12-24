@@ -1,3 +1,4 @@
+use gettextrs::gettext;
 use glimpse_dbus::bluez::DisconnectReason;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -7,6 +8,7 @@ pub enum Action {
     Pair,
     Forget,
     Trust,
+    Rename,
     Scan,
     Power,
     Discoverable,
@@ -29,7 +31,29 @@ pub enum Failure {
     Unknown,
 }
 
-const NO_DISCOVERY: &str = "No discovery started";
+impl Failure {
+    pub fn text(self) -> String {
+        match self {
+            Self::Unreachable => gettext("The device is switched off or out of range."),
+            Self::Refused => gettext("The device refused the connection."),
+            Self::NoService => gettext("The device offers nothing this computer can connect to."),
+            Self::WrongKey => gettext("The PIN or passkey did not match."),
+            Self::PairingRejected => {
+                gettext("The device rejected the pairing. Put it in pairing mode and try again.")
+            }
+            Self::PairingTimeout => gettext("The pairing timed out."),
+            Self::PairingCanceled => gettext("The pairing was cancelled."),
+            Self::Busy => gettext("The device is busy, possibly connected to another device."),
+            Self::NotReady => gettext("Bluetooth is switched off."),
+            Self::Dropped => gettext("The device disconnected."),
+            Self::BondBroken => gettext("The pairing with this device is no longer valid."),
+            Self::LocalSetup => gettext(
+                "This computer could not open a connection to the device. Try again, or switch Bluetooth off and on.",
+            ),
+            Self::Unknown => gettext("Bluetooth could not complete that."),
+        }
+    }
+}
 
 pub fn classify(action: Action, error: &zbus::Error) -> Result<(), Failure> {
     let zbus::Error::MethodError(name, detail, _) = error else {
@@ -40,18 +64,9 @@ pub fn classify(action: Action, error: &zbus::Error) -> Result<(), Failure> {
     let token = detail.as_deref().unwrap_or_default();
 
     match (action, name) {
-        (Action::Scan, "InProgress") => {
-            tracing::warn!(
-                detail = token,
-                "bluez says a discovery is already starting; if the adapter is not discovering, \
-                 bluetoothd is stuck and nothing will be found until it is restarted"
-            );
-            return Ok(());
-        }
         (Action::Connect, "AlreadyConnected")
         | (Action::Pair, "AlreadyExists")
         | (Action::Forget, "DoesNotExist") => return Ok(()),
-        (Action::Scan, "Failed") if token == NO_DISCOVERY => return Ok(()),
         _ => {}
     }
 
@@ -80,12 +95,12 @@ fn from_token(token: &str) -> Failure {
     };
 
     match reason {
-        "page-timeout" | "timeout" | "sync-timeout" => Failure::Unreachable,
+        "page-timeout" | "timeout" | "sync-timeout" | "abort-by-local" => Failure::Unreachable,
         "profile-unavailable" | "not-supported" | "not-suported" => Failure::NoService,
         "refused" => Failure::Refused,
         "key-missing" => Failure::BondBroken,
         "busy" | "too-many-connections" | "create-socket" => Failure::Busy,
-        "canceled" | "aborted-by-remote" => Failure::Dropped,
+        "canceled" | "aborted-by-remote" | "abort-by-remote" => Failure::Dropped,
         "adapter-not-powered" => Failure::NotReady,
         "bad-socket" | "memory-allocation" | "invalid-source" | "invalid-argument"
         | "invalid-arguments" => Failure::LocalSetup,

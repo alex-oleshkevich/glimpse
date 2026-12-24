@@ -1,0 +1,45 @@
+using Gtk 4.0;
+using Adw 1;
+
+$SettingsDialog root {
+  title: _("Shortcut");
+  accept-label: _("Save");
+  content-width: 460;
+
+  Adw.PreferencesGroup fields {
+    Adw.EntryRow name {
+      title: _("Name");
+    }
+
+    Adw.EntryRow command {
+      title: _("Command");
+    }
+  }
+
+  Adw.PreferencesGroup origin {
+    Adw.ActionRow capture {
+      title: _("Shortcut");
+      subtitle: _("Select, then press the keys");
+      activatable: true;
+
+      Adw.ShortcutLabel keys {
+        valign: center;
+        disabled-text: _("Not Set");
+      }
+    }
+  }
+
+  Adw.PreferencesGroup warning {
+    visible: false;
+
+    Adw.ActionRow conflict {
+      title: _("Conflict");
+
+      [prefix]
+      Gtk.Image {
+        icon-name: "dialog-warning-symbolic";
+        accessible-role: presentation;
+      }
+    }
+  }
+}

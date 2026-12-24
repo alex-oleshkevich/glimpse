@@ -76,32 +76,6 @@ async fn a_lost_bus_degrades_and_keeps_the_last_state() {
 }
 
 #[tokio::test]
-async fn one_properties_subscription_serves_every_device() {
-    let (mut service, ctx, _state, _health) = bluetooth().await;
-    let mut objects = session();
-    for index in 0..17u8 {
-        objects.insert(
-            format!("/org/bluez/hci0/dev_00_00_00_00_00_{index:02X}"),
-            nearby(),
-        );
-    }
-
-    enumerated(&mut service, &ctx, objects).await;
-
-    let declared = service.subscriptions();
-    let keys: Vec<&Watch> = declared.iter().map(Sub::key).collect();
-    assert_eq!(
-        keys,
-        vec![
-            &Watch::NameOwner,
-            &Watch::Objects(0),
-            &Watch::Properties(0),
-            &Watch::Disconnects(0)
-        ]
-    );
-}
-
-#[tokio::test]
 async fn regaining_the_name_restarts_the_object_sources_but_not_the_name_watch() {
     let (mut service, ctx, _state, _health) = bluetooth().await;
 
@@ -114,15 +88,7 @@ async fn regaining_the_name_restarts_the_object_sources_but_not_the_name_watch()
 
     let declared = service.subscriptions();
     let keys: Vec<&Watch> = declared.iter().map(Sub::key).collect();
-    assert_eq!(
-        keys,
-        vec![
-            &Watch::NameOwner,
-            &Watch::Objects(1),
-            &Watch::Properties(1),
-            &Watch::Disconnects(1)
-        ]
-    );
+    assert_eq!(keys, vec![&Watch::NameOwner, &Watch::Objects(1),]);
 }
 
 #[tokio::test]
@@ -233,4 +199,92 @@ async fn an_adapter_without_power_state_still_reports_its_power() {
         state.borrow().adapter.as_ref().map(|adapter| adapter.power),
         Some(Power::Off)
     );
+}
+
+#[tokio::test]
+async fn only_bluez_signals_arrive_in_order_and_a_gap_is_read_again() {
+    use futures_util::StreamExt;
+
+    let bus = glimpse_dbus::testing::PrivateBus::start();
+    let bluez = bus.connection().await;
+    glimpse_dbus::own_name(&bluez, bluez::SERVICE)
+        .await
+        .expect("the name");
+    let stranger = bus.connection().await;
+    let ours = bus.connection().await;
+    let everything = zbus::MatchRule::builder().msg_type(zbus::message::Type::Signal);
+    let everything = zbus::MessageStream::for_match_rule(everything.build(), &ours, None).await;
+    let _shared = glimpse_dbus::events(everything.expect("a stream").map(|_| ()));
+    let mut events = source::signals(&ours).await.expect("a subscription");
+
+    let changed = HashMap::from([("Powered", zbus::zvariant::Value::from(false))]);
+    let changed = (bluez::ADAPTER1, changed, Vec::<String>::new());
+    let path = zbus::zvariant::ObjectPath::try_from("/org/bluez/hci0").expect("a path");
+    let removed = (path.clone(), vec![bluez::ADAPTER1]);
+    let (sent, properties) = (20, "org.freedesktop.DBus.Properties");
+    for _ in 0..sent {
+        let manager = "org.freedesktop.DBus.ObjectManager";
+        stranger
+            .emit_signal(
+                None::<&str>,
+                &path,
+                properties,
+                "PropertiesChanged",
+                &changed,
+            )
+            .await
+            .expect("sent");
+        bluez
+            .emit_signal(
+                None::<&str>,
+                &path,
+                properties,
+                "PropertiesChanged",
+                &changed,
+            )
+            .await
+            .expect("sent");
+        bluez
+            .emit_signal(None::<&str>, "/", manager, "InterfacesRemoved", &removed)
+            .await
+            .expect("sent");
+    }
+
+    for _ in 0..sent {
+        let change = events.next().await;
+        assert!(matches!(change, Some(Event::PropertiesChanged { .. })));
+        let removal = events.next().await;
+        assert!(matches!(removal, Some(Event::InterfacesRemoved { .. })));
+    }
+
+    for _ in 0..200 {
+        bluez
+            .emit_signal(
+                None::<&str>,
+                &path,
+                properties,
+                "PropertiesChanged",
+                &changed,
+            )
+            .await
+            .expect("sent");
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(matches!(events.next().await, Some(Event::OwnerMissed)));
+}
+
+#[tokio::test]
+async fn a_late_change_brings_nothing_back_after_bluez_left() {
+    let (mut service, ctx, state, _health) = bluetooth().await;
+    enumerated(&mut service, &ctx, session()).await;
+    let left = Input::Event(Event::NameOwner(None));
+    service.handle(&ctx, left).await;
+    let late = Input::Event(Event::PropertiesChanged {
+        path: "/org/bluez/hci0".to_owned(),
+        interface: bluez::ADAPTER1.to_owned(),
+        changed: Properties::new(),
+        invalidated: Vec::new(),
+    });
+    service.handle(&ctx, late).await;
+    assert!(state.borrow().adapters.is_empty());
 }
