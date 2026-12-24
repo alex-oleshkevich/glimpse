@@ -6,6 +6,7 @@ use relm4::prelude::*;
 use super::{Output, attempt};
 use crate::bind::fill;
 use crate::cli::{Compositor, Sample};
+use crate::live::{self, on_first_map};
 use crate::ui::ui;
 
 ui!(View: adw::ToolbarView = "about" {
@@ -39,7 +40,7 @@ pub enum Input {
 }
 
 async fn host() -> zbus::Result<Host> {
-    let bus = zbus::Connection::system().await?;
+    let bus = live::system().await?;
     let proxy = Hostname1Proxy::new(&bus).await?;
     let text = |value: zbus::Result<String>| glimpse_utils::clean(&value.unwrap_or_default(), 120);
     let mut name = text(proxy.pretty_hostname().await);
@@ -133,7 +134,10 @@ impl SimpleComponent for About {
         };
         let widgets = view_output!();
         match model.live {
-            true => refresh(sender.input_sender().clone()),
+            true => {
+                let input = sender.input_sender().clone();
+                on_first_map(&*root, || refresh(input));
+            }
             false => sender.input(Input::Host(Host {
                 name: "glimpse".into(),
                 model: gettext("Example Computer"),
@@ -164,7 +168,7 @@ impl SimpleComponent for About {
                 let failed = gettext("The device name was not changed");
                 if self.live {
                     attempt(sender.output_sender(), done, failed, async move {
-                        let bus = zbus::Connection::system().await?;
+                        let bus = live::system().await?;
                         let proxy = Hostname1Proxy::new(&bus).await?;
                         let answer = proxy.set_pretty_hostname(&name, true).await;
                         refresh(input);

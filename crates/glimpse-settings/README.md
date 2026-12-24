@@ -33,14 +33,15 @@ and show only with `--sample`, which saves nothing.
   compositor setting, a font, the shortcuts).
 - **A choice of one is hidden.** `pick_from` fills a device picker and shows it only with two or more.
 - **A row that belongs to a list is an `Item`** shown through `List`. Fixed rows stay in the blueprint.
-- **Building a page touches nothing.** Search and Changed Settings build every page, so services, buses and the
-  microphone start when a page is first mapped. Only `Compositor` starts with the window, for Changed Settings. The input level runs only while Sound is mapped.
+- **Building a page touches nothing.** Search and Changed Settings build every page, so a page starts its
+  sources in `on_first_map`, on the two bus connections that `live` shares. Only `Compositor` starts with the window,
+  for Changed Settings. The input level runs only while Sound is mapped.
 - **A slider sends through `Latest`**: one command in flight, then the newest value. The service replies before it
   publishes, so the sent value stays on screen until the new state arrives.
 - **A value set from code never sends**: the row blocks the signal, or `quiet` is on.
 - **An idle step is found by its value, not its position**, and an emptied list is written as `listeners = []`; without
   it the default steps come back.
-- **Displays shows what the compositor provider reports.** Any change it reports drops the unsaved edits, and the
+- **Displays shows what the compositor provider reports**, through `Compositor::link`. Any change it reports drops the unsaved edits, and the
   countdown only displays the provider's deadline. Brightness starts after the provider's first answer, because
   looking for monitors talks to every I2C bus.
 - **At login only `Hidden` counts**; systemd ignores `X-GNOME-Autostart-enabled`.

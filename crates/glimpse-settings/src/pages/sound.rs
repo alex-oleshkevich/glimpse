@@ -14,7 +14,7 @@ use relm4::prelude::*;
 use super::{Output, attempt, later, offer};
 use crate::bind::Bindings;
 use crate::item::{Event, Item, List, NORMAL, Port, speaker};
-use crate::live::{Latest, SETTLE, follow};
+use crate::live::{Latest, SETTLE, follow, on_first_map};
 use crate::ui::ui;
 
 const BOOSTED: f64 = 150.0;
@@ -58,7 +58,6 @@ pub struct Sound {
     view: View,
     live: bool,
     shown: bool,
-    started: bool,
     handle: Option<AudioHandle>,
     health: ServiceState,
     state: AudioState,
@@ -198,7 +197,6 @@ impl SimpleComponent for Sound {
             view: root.clone(),
             live,
             shown: false,
-            started: false,
             handle: None,
             health: match live {
                 true => ServiceState::Starting,
@@ -218,6 +216,18 @@ impl SimpleComponent for Sound {
         };
         let widgets = view_output!();
         model.connect(&sender);
+        if live {
+            let input = sender.input_sender().clone();
+            on_first_map(&*root, || {
+                follow::<Audio>(
+                    glimpse_config::Config::default(),
+                    |_| (),
+                    move |handle, state, health| {
+                        input.send(Input::State(handle, state, health)).is_ok()
+                    },
+                );
+            });
+        }
         model.render();
         ComponentParts { model, widgets }
     }
@@ -234,17 +244,6 @@ impl SimpleComponent for Sound {
             }
             Input::Shown(shown) => {
                 self.shown = shown;
-                if shown && self.live && !self.started {
-                    self.started = true;
-                    let input = sender.input_sender().clone();
-                    follow::<Audio>(
-                        glimpse_config::Config::default(),
-                        |_| (),
-                        move |handle, state, health| {
-                            input.send(Input::State(handle, state, health)).is_ok()
-                        },
-                    );
-                }
             }
             Input::State(handle, state, health) => {
                 self.handle = Some(handle);

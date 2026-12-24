@@ -4,6 +4,8 @@ use futures_util::StreamExt;
 use glimpse_dbus::systemd1::Systemd1ManagerProxy;
 use zbus::{MatchRule, MessageStream, message::Type};
 
+use crate::live;
+
 const PATTERN: &str = "glimpse-*.service";
 const SETTLE: Duration = Duration::from_millis(200);
 const DEADLINE: Duration = Duration::from_secs(30);
@@ -72,7 +74,7 @@ pub async fn follow(
 }
 
 pub async fn restart(name: &str, changed: impl Fn(Vec<Unit>) -> bool) -> anyhow::Result<()> {
-    let connection = zbus::Connection::session().await?;
+    let connection = live::session().await?;
     let manager = Systemd1ManagerProxy::new(&connection).await?;
     let _ = manager.reset_failed_unit(name).await;
     let restarted = tokio::time::timeout(DEADLINE, manager.restart_unit(name, "replace")).await;

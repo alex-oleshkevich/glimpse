@@ -19,7 +19,7 @@ use toml_edit::{DocumentMut, InlineTable, Item as Value, Table, TableLike, value
 use super::{Output, attempt, prompt, reveal, undo};
 use crate::bind::Bindings;
 use crate::item::{Act, Event, Item, List};
-use crate::live::follow;
+use crate::live::{self, follow, on_first_map};
 use crate::store::{Key, Store, seed};
 use crate::ui::ui;
 
@@ -291,8 +291,6 @@ fn sample() -> BatteryState {
 pub struct Power {
     view: View,
     store: Rc<Store>,
-    live: bool,
-    started: bool,
     handle: Option<BatteryHandle>,
     health: ServiceState,
     battery: BatteryState,
@@ -306,7 +304,6 @@ pub struct Power {
 
 #[derive(Clone)]
 pub enum Input {
-    Shown,
     Battery(BatteryHandle, BatteryState, ServiceState),
     Provider(Arc<IdleProvider>),
     Awake(Vec<IdleInhibitorRecord>),
@@ -329,17 +326,17 @@ impl std::fmt::Debug for Input {
 }
 
 async fn inhibitors(input: relm4::Sender<Input>) -> anyhow::Result<()> {
-    let provider = IdleProvider::start(zbus::Connection::session().await?);
-    let mut states = provider.handle().subscribe();
+    let provider = IdleProvider::start(live::session().await?);
+    let states = provider.handle().subscribe();
     if input.send(Input::Provider(Arc::new(provider))).is_err() {
         return Ok(());
     }
-    loop {
-        let records = states.borrow_and_update().inhibitors.clone();
-        if input.send(Input::Awake(records)).is_err() || states.changed().await.is_err() {
-            return Ok(());
-        }
-    }
+    live::each(states, |state| {
+        let records = state.inhibitors.clone();
+        input.send(Input::Awake(records)).is_ok()
+    })
+    .await;
+    Ok(())
 }
 
 #[relm4::component(pub)]
@@ -352,7 +349,6 @@ impl SimpleComponent for Power {
         #[root]
         #[template]
         View {
-            connect_map => Input::Shown,
             #[template_child]
             idle_value {
                 #[watch]
@@ -394,8 +390,6 @@ impl SimpleComponent for Power {
         let mut model = Power {
             view: root.clone(),
             store: Rc::clone(bindings.store()),
-            live,
-            started: false,
             handle: None,
             health: match live {
                 true => ServiceState::Starting,
@@ -438,13 +432,28 @@ impl SimpleComponent for Power {
         bindings.store().connect_changed(move |_| {
             let _ = input.send(Input::Refresh);
         });
+        if live {
+            let input = sender.input_sender().clone();
+            on_first_map(&*root, move || {
+                live::spawn("the idle service", inhibitors(input.clone()));
+                follow::<Battery>(
+                    glimpse_config::Config::default(),
+                    |_| BatteryDependencies::default(),
+                    move |handle, state, health| {
+                        if let ServiceState::Degraded { reason } = &health {
+                            tracing::warn!(reason, "the battery service is degraded");
+                        }
+                        input.send(Input::Battery(handle, state, health)).is_ok()
+                    },
+                );
+            });
+        }
         model.render();
         ComponentParts { model, widgets }
     }
 
     fn update(&mut self, message: Input, sender: ComponentSender<Self>) {
         match message {
-            Input::Shown => self.start(&sender),
             Input::Battery(handle, battery, health) => {
                 self.handle = Some(handle);
                 self.battery = battery;
@@ -515,29 +524,6 @@ impl Power {
             (&view.row_saver, &view.mode_saver),
         ]
         .map(|(row, button)| (row.clone(), button.clone()))
-    }
-
-    fn start(&mut self, sender: &ComponentSender<Self>) {
-        if !self.live || std::mem::replace(&mut self.started, true) {
-            return;
-        }
-        let input = sender.input_sender().clone();
-        follow::<Battery>(
-            glimpse_config::Config::default(),
-            |_| BatteryDependencies::default(),
-            move |handle, state, health| {
-                if let ServiceState::Degraded { reason } = &health {
-                    tracing::warn!(reason, "the battery service is degraded");
-                }
-                input.send(Input::Battery(handle, state, health)).is_ok()
-            },
-        );
-        let input = sender.input_sender().clone();
-        relm4::spawn(async move {
-            if let Err(error) = inhibitors(input).await {
-                tracing::warn!("cannot follow the idle service: {error:#}");
-            }
-        });
     }
 
     fn ask(

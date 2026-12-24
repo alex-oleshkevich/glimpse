@@ -11,6 +11,7 @@ use toml_edit::value;
 use super::wallpaper::Preview;
 use super::{Output, attempt};
 use crate::bind::Bindings;
+use crate::live;
 use crate::ui::ui;
 
 const DATES: [&str; 3] = ["%A, %-d %B", "%a %-d %b", "%Y-%m-%d"];
@@ -47,7 +48,7 @@ fn now(format: &str) -> String {
 }
 
 async fn lock() -> anyhow::Result<()> {
-    let bus = zbus::Connection::system().await?;
+    let bus = live::system().await?;
     let path = session_path(&bus).await.map_err(anyhow::Error::msg)?;
     let session = Login1SessionProxy::builder(&bus)
         .path(path)?

@@ -13,6 +13,7 @@ use toml_edit::{Array, Item as Toml, Table, value};
 use super::{Output, attempt, later, prompt};
 use crate::bind::{Bindings, name, path};
 use crate::item::{Event, Item, List};
+use crate::live::{self, on_first_map};
 use crate::store::{Key, Store};
 use crate::ui::ui;
 use crate::units::{self, Unit, UnitState};
@@ -112,22 +113,19 @@ fn sample() -> Vec<Unit> {
 }
 
 async fn locate(input: relm4::Sender<Input>) -> zbus::Result<()> {
-    let connection = zbus::Connection::session().await?;
+    let connection = live::session().await?;
     let provider = SettingsProvider::start(connection);
-    let mut places = provider.subscribe_location();
-    loop {
-        let place = places
-            .borrow_and_update()
-            .as_ref()
-            .map(|place| (place.latitude, place.longitude));
-        if input.send(Input::Located(place)).is_err() || places.changed().await.is_err() {
-            return Ok(());
-        }
-    }
+    live::each(provider.subscribe_location(), |place| {
+        let place = place.as_ref();
+        let place = place.map(|place| (place.latitude, place.longitude));
+        input.send(Input::Located(place)).is_ok()
+    })
+    .await;
+    Ok(())
 }
 
 async fn clear_clipboard() -> anyhow::Result<()> {
-    let connection = zbus::Connection::session().await?;
+    let connection = live::session().await?;
     Ok(Clipboard1Proxy::new(&connection).await?.clear().await?)
 }
 
@@ -198,23 +196,12 @@ impl SimpleComponent for Services {
 
         if live {
             let input = sender.input_sender().clone();
-            relm4::spawn(async move {
-                let followed = async {
-                    let connection = zbus::Connection::session().await?;
-                    units::follow(connection, move |units| {
-                        input.send(Input::Units(units)).is_ok()
-                    })
-                    .await
-                };
-                if let Err(error) = followed.await {
-                    tracing::warn!(%error, "cannot follow the services");
-                }
-            });
-            let input = sender.input_sender().clone();
-            relm4::spawn(async move {
-                if let Err(error) = locate(input).await {
-                    tracing::warn!(%error, "cannot follow the location");
-                }
+            on_first_map(&*root, move || {
+                live::spawn("the location", locate(input.clone()));
+                live::spawn("the services", async move {
+                    let connection = live::session().await?;
+                    units::follow(connection, |units| input.send(Input::Units(units)).is_ok()).await
+                });
             });
         }
         model.render();

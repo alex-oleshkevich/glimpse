@@ -9,6 +9,7 @@ use relm4::prelude::*;
 
 use super::{Output, attempt};
 use crate::bind::{Bindings, name};
+use crate::live::{self, on_first_map};
 use crate::store::Key;
 use crate::ui::ui;
 
@@ -62,21 +63,20 @@ impl std::fmt::Debug for Input {
 }
 
 async fn follow(input: relm4::Sender<Input>) -> anyhow::Result<()> {
-    let connection = zbus::Connection::session().await?;
+    let connection = live::session().await?;
     let provider = NotificationsProvider::start(connection);
-    let mut states = provider.handle().subscribe();
+    let states = provider.handle().subscribe();
     if input.send(Input::Provider(provider)).is_err() {
         return Ok(());
     }
-    loop {
-        let (serving, dnd) = match &states.borrow_and_update().view {
-            Some(view) => (view.serving, view.do_not_disturb.enabled),
-            None => (false, false),
-        };
-        if input.send(Input::State(serving, dnd)).is_err() || states.changed().await.is_err() {
-            return Ok(());
-        }
-    }
+    live::each(states, |state| {
+        let view = state.view.as_ref();
+        let serving = view.is_some_and(|view| view.serving);
+        let dnd = view.is_some_and(|view| view.do_not_disturb.enabled);
+        input.send(Input::State(serving, dnd)).is_ok()
+    })
+    .await;
+    Ok(())
 }
 
 #[relm4::component(pub)]
@@ -172,11 +172,7 @@ impl SimpleComponent for Notifications {
 
         if bindings.live() {
             let input = sender.input_sender().clone();
-            relm4::spawn(async move {
-                if let Err(error) = follow(input).await {
-                    tracing::warn!("cannot follow notifications: {error:#}");
-                }
-            });
+            on_first_map(&*root, || live::spawn("notifications", follow(input)));
         }
         ComponentParts { model, widgets }
     }

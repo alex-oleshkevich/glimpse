@@ -14,6 +14,7 @@ use zbus::{MatchRule, MessageStream, message::Type};
 use super::{Output, SHOWN, later, prompt};
 use crate::bind::Bindings;
 use crate::item::{Event, Item, List};
+use crate::live::{self, on_first_map};
 use crate::ui::ui;
 
 const PATH: &str = "/org/freedesktop/timedate1";
@@ -98,7 +99,7 @@ async fn read(proxy: &Timedate1Proxy<'_>) -> zbus::Result<Clock> {
 }
 
 async fn proxy() -> zbus::Result<Timedate1Proxy<'static>> {
-    let bus = zbus::Connection::system().await?;
+    let bus = live::system().await?;
     Timedate1Proxy::builder(&bus)
         .cache_properties(zbus::proxy::CacheProperties::No)
         .build()
@@ -150,7 +151,6 @@ impl Change {
 pub struct Datetime {
     view: View,
     live: bool,
-    started: bool,
     failed: bool,
     clock: Option<Clock>,
     found: Vec<Tz>,
@@ -241,7 +241,6 @@ impl SimpleComponent for Datetime {
         let live = bindings.live();
         let mut model = Datetime {
             live,
-            started: false,
             failed: false,
             clock: (!live).then_some(Clock {
                 zone: Tz::Europe__London,
@@ -261,6 +260,18 @@ impl SimpleComponent for Datetime {
                 let _ = input.send(Input::Automatic(row.is_active()));
             }
         });
+        if live {
+            let input = sender.input_sender().clone();
+            on_first_map(&*root, || {
+                live::spawn("the system clock settings", async move {
+                    let followed = follow(input.clone()).await;
+                    if followed.is_err() {
+                        let _ = input.send(Input::State(None));
+                    }
+                    followed
+                });
+            });
+        }
         model.render();
         ComponentParts { model, widgets }
     }
@@ -268,7 +279,6 @@ impl SimpleComponent for Datetime {
     fn update(&mut self, message: Input, sender: ComponentSender<Self>) {
         match message {
             Input::Shown => {
-                self.start(&sender);
                 if !std::mem::replace(&mut self.ticking, true) {
                     later(1000, sender.input_sender(), Input::Tick);
                 }
@@ -308,19 +318,6 @@ impl SimpleComponent for Datetime {
 }
 
 impl Datetime {
-    fn start(&mut self, sender: &ComponentSender<Self>) {
-        if !self.live || std::mem::replace(&mut self.started, true) {
-            return;
-        }
-        let input = sender.input_sender().clone();
-        relm4::spawn(async move {
-            if let Err(error) = follow(input.clone()).await {
-                tracing::warn!(%error, "cannot follow the system clock settings");
-                let _ = input.send(Input::State(None));
-            }
-        });
-    }
-
     fn change(&mut self, change: Change, sender: &ComponentSender<Self>) {
         let Some(clock) = &mut self.clock else {
             return;
