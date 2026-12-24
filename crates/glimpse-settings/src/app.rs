@@ -389,8 +389,8 @@ impl App {
                 let row = adw::ActionRow::builder()
                     .use_markup(false)
                     .title(&title)
-                    .subtitle(&name)
                     .build();
+                row.set_subtitle(&name);
                 let button = gtk::Button::builder()
                     .label(gettext("Reset"))
                     .valign(gtk::Align::Center)
