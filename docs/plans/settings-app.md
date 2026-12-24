@@ -88,7 +88,7 @@ something. "New" means nothing in the tree does it.
 | **Power** | Battery, health, charge limit; power mode; screen off, lock and suspend for mains and battery; what is keeping the screen awake | Have. Charge limit support is real on this laptop (70 to 80 %, measured) |
 | **Date & Time** | Automatic time, time zone with search, manual clock | New D-Bus client: `timedate1` |
 | **Region & Formats** | Language and formats, with a live example of date, time, number and units | New D-Bus client: `locale1` |
-| **glimpse** | Split into **Panel** (bars, zones, applets), **Notifications** (with the on-screen display) and **Desktop Services** (weather and location, calendar, clipboard, media, screenshots, service health) | Have (config tables) |
+| **glimpse** | Split into **Panel** (bars, zones, applets), **Notifications** (with the on-screen display) and **Desktop Services** (weather and location, calendar, clipboard, media, screenshots); service health is a dialog in **About** | Have (config tables) |
 
 ### Missing from the request
 

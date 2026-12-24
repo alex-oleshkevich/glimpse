@@ -82,5 +82,41 @@ Adw.ToolbarView root {
         start-icon-name: "edit-copy-symbolic";
       }
     }
+
+    Adw.PreferencesGroup {
+      Adw.ActionRow {
+        title: _("Services");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'services_dialog'";
+
+        Gtk.Label services_value {
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+  };
+}
+
+Adw.Dialog services_dialog {
+  title: _("Services");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup services {}
+    };
   };
 }

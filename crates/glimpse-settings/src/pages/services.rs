@@ -10,21 +10,17 @@ use gtk4::gio;
 use relm4::prelude::*;
 use toml_edit::{Array, Item as Toml, Table, value};
 
-use super::{Output, attempt, later, prompt};
+use super::{Output, attempt, prompt};
 use crate::bind::{Bindings, name, path};
-use crate::item::{Event, Item, List};
+use crate::item::{Item, List};
 use crate::live::{self, on_first_map};
 use crate::store::{Key, Store};
 use crate::ui::ui;
-use crate::units::{self, Unit, UnitState};
 
-const RESTART_MS: u64 = 1500;
 const LOCATION: Key = &["geolocation"];
 const DIRECTORY: Key = &["screenshot", "directory"];
-const LOCK: &str = "glimpse-lock.service";
 
 ui!(View: adw::ToolbarView = "services" {
-    health: adw::PreferencesGroup,
     auto_location: adw::SwitchRow,
     coordinates: adw::ActionRow,
     provider: adw::ComboRow,
@@ -60,18 +56,13 @@ ui!(LocationDialog: adw::Dialog = "location" {
 pub struct Services {
     view: View,
     store: Rc<Store>,
-    units: Vec<Unit>,
     located: Option<(f64, f64)>,
-    health: List,
     calendars: List,
 }
 
 #[derive(Debug, Clone)]
 pub enum Input {
     Show,
-    Units(Vec<Unit>),
-    Health(Event),
-    Restarted(usize),
     Located(Option<(f64, f64)>),
     Automatic(bool),
     Coordinates,
@@ -79,37 +70,6 @@ pub enum Input {
     ClearClipboard,
     Folder,
     FolderPicked(PathBuf),
-}
-
-fn title(unit: &str) -> Option<String> {
-    Some(match unit {
-        "glimpse-panel.service" => gettext("Panel"),
-        "glimpse-notifications.service" => gettext("Notifications"),
-        "glimpse-wallpaper.service" => gettext("Wallpaper"),
-        "glimpse-weather.service" => gettext("Weather"),
-        "glimpse-calendar.service" => gettext("Calendar"),
-        "glimpse-sunset.service" => gettext("Night Light"),
-        "glimpse-idle.service" => gettext("Idle"),
-        "glimpse-settings-daemon.service" => gettext("Location and Style"),
-        LOCK => gettext("Lock Screen"),
-        _ => return None,
-    })
-}
-
-fn sample() -> Vec<Unit> {
-    [
-        ("glimpse-panel.service", UnitState::Running),
-        ("glimpse-notifications.service", UnitState::Running),
-        ("glimpse-wallpaper.service", UnitState::Running),
-        ("glimpse-weather.service", UnitState::Failed),
-        ("glimpse-calendar.service", UnitState::Running),
-        ("glimpse-sunset.service", UnitState::Running),
-    ]
-    .map(|(name, state)| Unit {
-        name: name.into(),
-        state,
-    })
-    .into()
 }
 
 async fn locate(input: relm4::Sender<Input>) -> zbus::Result<()> {
@@ -171,9 +131,7 @@ impl SimpleComponent for Services {
         let mut model = Services {
             view: root.clone(),
             store: Rc::clone(&store),
-            units: if live { Vec::new() } else { sample() },
             located: None,
-            health: List::new(&root.health, sender.input_sender(), Input::Health),
             calendars: List::new(&root.calendars, sender.input_sender(), |_| Input::Show),
         };
         let widgets = view_output!();
@@ -197,11 +155,7 @@ impl SimpleComponent for Services {
         if live {
             let input = sender.input_sender().clone();
             on_first_map(&*root, move || {
-                live::spawn("the location", locate(input.clone()));
-                live::spawn("the services", async move {
-                    let connection = live::session().await?;
-                    units::follow(connection, |units| input.send(Input::Units(units)).is_ok()).await
-                });
+                live::spawn("the location", locate(input));
             });
         }
         model.render();
@@ -211,36 +165,6 @@ impl SimpleComponent for Services {
     fn update(&mut self, message: Input, sender: ComponentSender<Self>) {
         match message {
             Input::Show => {}
-            Input::Units(units) => {
-                self.units = units
-                    .into_iter()
-                    .filter(|unit| title(&unit.name).is_some())
-                    .collect();
-            }
-            Input::Health(event) => {
-                if let Event::Button(at) = event
-                    && let Some(unit) = self.units.get_mut(at)
-                {
-                    unit.state = UnitState::Restarting;
-                    let name = unit.name.clone();
-                    match self.store.file() {
-                        Some(_) => {
-                            let failed = gettext("The service could not be restarted");
-                            let input = sender.input_sender().clone();
-                            attempt(sender.output_sender(), None, failed, async move {
-                                let changed = |units| input.send(Input::Units(units)).is_ok();
-                                units::restart(&name, changed).await
-                            });
-                        }
-                        None => later(RESTART_MS, sender.input_sender(), Input::Restarted(at)),
-                    }
-                }
-            }
-            Input::Restarted(at) => {
-                if let Some(unit) = self.units.get_mut(at) {
-                    unit.state = UnitState::Running;
-                }
-            }
             Input::Located(place) => self.located = place,
             Input::Automatic(true) => {
                 let mut table = Table::new();
@@ -465,36 +389,6 @@ impl Services {
                 Some(folder) => glimpse_utils::clean(&folder.to_string_lossy(), 200),
                 None => gettext("Your screenshots folder"),
             });
-
-        let mut health: Vec<Item> = self
-            .units
-            .iter()
-            .filter_map(|unit| Some((title(&unit.name)?, unit)))
-            .map(|(title, unit)| Item {
-                subtitle: match unit.state {
-                    UnitState::Failed => gettext("Stopped unexpectedly"),
-                    _ => String::new(),
-                },
-                icon: Some(match unit.state {
-                    UnitState::Failed => "dialog-warning-symbolic",
-                    UnitState::Stopped => "media-playback-stop-symbolic",
-                    _ => "object-select-symbolic",
-                }),
-                value: match unit.state {
-                    UnitState::Running => gettext("Running"),
-                    UnitState::Stopped => gettext("Not Running"),
-                    _ => String::new(),
-                },
-                busy: unit.state == UnitState::Restarting,
-                button: (unit.state == UnitState::Failed && unit.name != LOCK)
-                    .then(|| gettext("Restart")),
-                ..Item::new(title)
-            })
-            .collect();
-        if health.is_empty() {
-            health.push(Item::empty(gettext("No services found")));
-        }
-        self.health.show(health);
 
         let sources = &config.calendar.sources;
         ui.calendars_value.set_label(&sources.len().to_string());

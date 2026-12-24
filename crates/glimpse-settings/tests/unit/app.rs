@@ -867,6 +867,23 @@ fn reset_on_a_broken_file_does_not_claim_to_have_worked() {
 
 #[test]
 #[ignore = "needs a display"]
+fn a_failed_service_shows_on_about_and_is_restarted_in_the_dialog() {
+    let harness = Harness::new();
+    harness.send(Input::Open(Page::About, Some("services_dialog".into())));
+    wait(400);
+    let failed = || harness.find(|label: &gtk::Label| label.label() == "1 failed");
+    assert!(failed().is_some());
+    let weather: adw::ActionRow = harness.row("Weather");
+    assert!(weather.is_mapped());
+    assert_eq!(weather.subtitle().as_deref(), Some("Stopped unexpectedly"));
+    harness.button("Restart").emit_clicked();
+    wait(250);
+    assert!(failed().is_none());
+    assert_eq!(weather.subtitle().as_deref(), Some(""));
+}
+
+#[test]
+#[ignore = "needs a display"]
 fn filling_a_focused_entry_does_not_offer_to_apply_it() {
     let harness = Harness::new();
     harness.send(Input::Open(Page::About, None));
