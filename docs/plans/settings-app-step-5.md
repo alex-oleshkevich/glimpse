@@ -270,4 +270,20 @@ On your laptop, with your headphones paired:
 
 ## Deviations
 
-(none yet)
+1. **BlueZ's signals come through one stream**, not one per kind. Found in the VM: a change was handled after the removal that
+   followed it and brought the unplugged adapter back. The panel had the same fault. The stream asks for BlueZ's unique name, so
+   no other program can fake its state.
+2. `Scan.asked` is a list of replies, because a second start keeps the running scan and only changes how long it is held.
+   `source::scan` takes no `Ctx`.
+3. The panel's popover does not make the computer visible when it is closed before the scan has started.
+4. **A failure is shown before "Connected"**, because a failed pairing leaves the link up for some seconds.
+5. `le-connection-abort-by-local`, which is what BlueZ says about a paired LE device that is off, reads as "The device is switched
+   off or out of range."
+6. **`open_filled`** opens the dialog of a chosen item after its rows have their values; Displays uses it too. Without it, Forget
+   Device started below the edge.
+7. `--adapters` only changes Wi-Fi; the Bluetooth sample always has two.
+8. Verification 3 was done as a mutation: the new test does not compile on the base commit. Without `settle_scan` after a
+   removal, exactly that test fails.
+9. Verification 5 needed a slower radio (150 ms before each answer), because the simulated one starts a scan at once. With it the
+   old panel left the scan on for more than 25 s in 3 of 24 rounds, the new one in none; the page in none of 25.
+10. ACs 23, 24 and 25 are covered by tests, not in the VM: BlueZ has no switch that makes it refuse.
