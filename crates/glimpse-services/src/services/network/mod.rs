@@ -910,10 +910,15 @@ impl Network {
     }
 
     fn adopt(&mut self, objects: Objects) -> Vec<String> {
+        let mut profiles = std::mem::take(&mut self.profiles);
+        let mut failures = std::mem::take(&mut self.failures);
         self.forget_everything();
         for (path, interfaces) in objects {
             self.absorb(&path, &interfaces);
         }
+        profiles.retain(|path, _| self.settings.contains(path));
+        failures.retain(|path, _| self.settings.contains(path));
+        (self.profiles, self.failures) = (profiles, failures);
         self.profile_paths()
     }
 

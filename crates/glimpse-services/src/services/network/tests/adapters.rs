@@ -274,3 +274,25 @@ async fn a_running_network_opens_the_profile_it_runs_on_and_not_the_newest() {
         assert_eq!(shown, Some(NetworkId::new(saved)));
     }
 }
+
+#[tokio::test]
+async fn reading_everything_again_keeps_the_profiles_and_failures_that_still_exist() {
+    let mut harness = two_adapters().await;
+    for path in ["/s/1", "/s/2"] {
+        let saved = profile("Birch", "802-11-wireless");
+        harness.service.profiles.insert(path.to_owned(), saved);
+        let failures = &mut harness.service.failures;
+        failures.insert(path.to_owned(), Failure::WrongKey);
+    }
+    let mut objects = measured_objects();
+    let settings = HashMap::from([(nm::SETTINGS_CONNECTION1.to_owned(), HashMap::new())]);
+    objects.insert("/s/1".to_owned(), settings);
+    enumerate(&mut harness, objects).await;
+
+    let known = harness.state.borrow().known.clone();
+    let kept: Vec<_> = known
+        .iter()
+        .map(|one| (one.id.as_str(), one.failure))
+        .collect();
+    assert_eq!(kept, [("/s/1", Some(Failure::WrongKey))]);
+}
