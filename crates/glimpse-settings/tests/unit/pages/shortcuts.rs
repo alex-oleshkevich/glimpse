@@ -48,6 +48,7 @@ fn the_plain_latin_key_is_saved() {
 #[test]
 fn a_press_is_written_in_the_providers_spelling() {
     use gdk::{Key, ModifierType};
+    LazyLock::force(&KEY_NAMES);
     let all = ModifierType::SUPER_MASK | ModifierType::SHIFT_MASK | ModifierType::CONTROL_MASK;
     assert_eq!(pressed(Key::s, all).as_deref(), Some("Ctrl+Shift+Super+S"));
     let none = ModifierType::empty();
