@@ -10,7 +10,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use adw::prelude::*;
 use gettextrs::{gettext, ngettext};
 use glimpse_compositors::client::{CompositorState, Handle};
-use glimpse_compositors::contract::{Capability, Error, REVERT_AFTER};
+use glimpse_compositors::contract::{Capability, Error};
 use glimpse_compositors::model::Output as Monitor;
 use glimpse_dbus::PENDING;
 use glimpse_dbus::night_light::{NightLightProviderHandle, NightLightProviderState};
@@ -99,7 +99,6 @@ pub struct Displays {
     started: bool,
     handle: Option<Handle>,
     state: State,
-    before: Vec<Monitor>,
     applied: Vec<Display>,
     draft: Vec<Display>,
     selected: usize,
@@ -282,7 +281,6 @@ impl SimpleComponent for Displays {
             started: false,
             handle: None,
             state: State::default(),
-            before: Vec::new(),
             applied: Vec::new(),
             draft: Vec::new(),
             selected: 0,
@@ -517,25 +515,8 @@ impl Displays {
     }
 
     fn apply(&mut self, sender: &ComponentSender<Self>) {
-        if !self.live {
-            self.before.clone_from(&self.state.outputs);
-            let mut state = self.state.clone();
-            for (output, display) in state.outputs.iter_mut().zip(&self.draft) {
-                output.enabled = display.on;
-                output.mode = display.mode;
-                output.transform = Some(display.transform);
-                output.vrr = display.vrr;
-                if let (Some(logical), Some(scale), Some((x, y))) =
-                    (&mut output.logical, display.scale, display.position)
-                {
-                    (logical.scale, logical.x, logical.y) = (scale, x, y);
-                }
-            }
-            state.pending_until = now() + REVERT_AFTER.as_millis() as u64;
-            self.show(state, sender);
-            return;
-        }
         let Some(handle) = self.handle.clone() else {
+            self.applied.clone_from(&self.draft);
             return;
         };
         let pairs = self.draft.iter().zip(&self.applied);
@@ -572,21 +553,10 @@ impl Displays {
             return;
         };
         question.set_body(&countdown(self.left()));
-        if !self.live && self.left() == 0 {
-            self.settle_sample(false, sender);
-            return;
-        }
         later(1000, sender.input_sender(), Input::Tick);
     }
 
     fn answer(&mut self, keep: bool, sender: &ComponentSender<Self>) {
-        if !self.live {
-            self.settle_sample(keep, sender);
-            if !keep {
-                restored(sender);
-            }
-            return;
-        }
         let Some(handle) = self.handle.clone() else {
             return;
         };
@@ -598,19 +568,6 @@ impl Displays {
             };
             let _ = input.send(Input::Answered(keep, result));
         });
-    }
-
-    fn settle_sample(&mut self, keep: bool, sender: &ComponentSender<Self>) {
-        let outputs = match keep {
-            true => self.state.outputs.clone(),
-            false => std::mem::take(&mut self.before),
-        };
-        let state = State {
-            outputs,
-            pending_until: 0,
-            ..self.state.clone()
-        };
-        self.show(state, sender);
     }
 
     fn follow_brightness(&mut self, sender: &ComponentSender<Self>) {

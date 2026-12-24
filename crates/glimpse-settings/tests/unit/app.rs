@@ -342,23 +342,6 @@ fn moving_an_app_volume_unmutes_it() {
 
 #[test]
 #[ignore = "needs a display"]
-fn an_unanswered_display_change_is_reverted() {
-    let harness = Harness::new();
-    harness.send(Input::Open(Page::Displays, Some("detail".into())));
-    let scale: adw::ComboRow = harness.row("Scale");
-    assert_eq!(scale.selected(), 1);
-    scale.set_selected(3);
-    wait(250);
-    let apply = harness.button("Apply");
-    assert!(apply.get_visible());
-    apply.emit_clicked();
-    wait(21_500);
-    assert_eq!(scale.selected(), 1);
-    assert!(!apply.get_visible());
-}
-
-#[test]
-#[ignore = "needs a display"]
 fn the_last_display_cannot_be_turned_off() {
     let harness = Harness::new();
     harness.send(Input::Open(Page::Displays, Some("detail".into())));
