@@ -294,7 +294,7 @@ read-only file gives a banner with Open File and insensitive rows, as `glimpse-s
 | State | What the user sees |
 | --- | --- |
 | Before the first data arrives | Rows insensitive, no guessed values |
-| No hardware (no Wi-Fi card, no battery) | The page or group is absent; the sidebar row goes too |
+| No hardware (no Wi-Fi card, no battery) | The page or group is absent; the sidebar row goes too. Bluetooth stays listed and says so |
 | Service missing (`NetworkManager`, `bluez`) | Status page naming the service |
 | Radio blocked by a hardware switch | Banner; the switch is insensitive |
 | Command running | A spinner on that row; the rest stays usable |
