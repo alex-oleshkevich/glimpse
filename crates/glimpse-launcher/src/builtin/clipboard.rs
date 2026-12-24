@@ -9,7 +9,7 @@ use glimpse_dbus::clipboard::{Clipboard1Proxy, ClipboardItem};
 use super::{READY, Started, matching_or_all};
 use crate::host::{
     ActionSpec, ActivationId, Effect, Kind, Manifest, Outcome, Plugin, PluginId, Query, RowSpec,
-    Scope, Sink,
+    Sink,
 };
 
 pub const ID: PluginId = "clipboard";
@@ -110,7 +110,6 @@ impl Plugin for Clipboard {
         Manifest {
             id: ID,
             title: gettext("Clipboard"),
-            icon: "edit-paste-symbolic".to_owned(),
             prefix: Some(PREFIX),
             priority: 55,
             global: true,
@@ -154,7 +153,7 @@ impl Plugin for Clipboard {
                             held.pinned = pinned;
                         }
                         item.pinned = pinned;
-                        sink.update(Scope::Root, vec![row(&item)]);
+                        sink.update(vec![row(&item)]);
                         Outcome::Keep
                     }
                     None => Outcome::Failed(gettext("Could not pin the entry")),
@@ -168,7 +167,7 @@ impl Plugin for Clipboard {
                         {
                             items.retain(|held| held.id != id);
                         }
-                        sink.remove(Scope::Root, vec![key]);
+                        sink.remove(vec![key]);
                         Outcome::Keep
                     }
                     None => Outcome::Failed(gettext("Could not forget the entry")),

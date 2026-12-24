@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=me.aresa.GlimpseEcho
+Exec=/usr/local/bin/echo_plugin

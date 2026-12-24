@@ -5,9 +5,14 @@ use glimpse_dbus::idle::{
     IdleProvider, IdleProviderError, IdleProviderHandle, IdleProviderState, hold_ids_to_release,
     keep_awake_available, manual_holds, release_result,
 };
+use glimpse_dbus::night_light::{
+    NightLightProvider, NightLightProviderHandle, NightLightProviderState, night_mode, switch_on,
+};
+use glimpse_dbus::notifications::{NotificationsProvider, NotificationsProviderState};
 use glimpse_dbus::power_profiles::{
     PowerProfilesDaemonProxy, decode_profile_names, profile_icon, profile_label,
 };
+use glimpse_dbus::settings::{Mode, ModeProvider, ModeProviderState};
 use glimpse_services::{
     Audio, AudioDevice, AudioDirection, AudioState, Bluetooth, BluetoothState, Network,
     NetworkState,
@@ -15,11 +20,10 @@ use glimpse_services::{
 use tokio::sync::watch;
 use zbus::proxy::CacheProperties;
 
-use super::glimpse::CONFIRM;
-use super::{Lease, READY, Started, change_failed, matching, settle, strings, toggle};
+use super::{CONFIRM, Lease, READY, Started, change_failed, matching, settle, strings, toggle};
 use crate::host::{
     ActionSpec, ActivationId, Effect, Kind, Manifest, Outcome, Plugin, PluginId, Query, RowSpec,
-    Scope, Sink,
+    Sink,
 };
 
 pub const ID: PluginId = "toggles";
@@ -27,6 +31,9 @@ const PROFILE: &str = "power-profile";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Setting {
+    NightLight,
+    DarkStyle,
+    DoNotDisturb,
     WiFi,
     Bluetooth,
     KeepAwake,
@@ -35,7 +42,10 @@ enum Setting {
 }
 
 impl Setting {
-    const ALL: [Setting; 5] = [
+    const ALL: [Setting; 8] = [
+        Self::NightLight,
+        Self::DarkStyle,
+        Self::DoNotDisturb,
         Self::WiFi,
         Self::Bluetooth,
         Self::KeepAwake,
@@ -45,6 +55,9 @@ impl Setting {
 
     fn key(self) -> &'static str {
         match self {
+            Self::NightLight => "night-light",
+            Self::DarkStyle => "dark-style",
+            Self::DoNotDisturb => "do-not-disturb",
             Self::WiFi => "wi-fi",
             Self::Bluetooth => "bluetooth",
             Self::KeepAwake => "keep-awake",
@@ -59,6 +72,9 @@ impl Setting {
 
     fn title(self) -> String {
         match self {
+            Self::NightLight => gettext("Night light"),
+            Self::DarkStyle => gettext("Dark style"),
+            Self::DoNotDisturb => gettext("Do not disturb"),
             Self::WiFi => gettext("Wi-Fi"),
             Self::Bluetooth => gettext("Bluetooth"),
             Self::KeepAwake => gettext("Keep awake"),
@@ -69,6 +85,9 @@ impl Setting {
 
     fn icon(self) -> &'static str {
         match self {
+            Self::NightLight => "night-light-symbolic",
+            Self::DarkStyle => "preferences-desktop-appearance-symbolic",
+            Self::DoNotDisturb => "notifications-disabled-symbolic",
             Self::WiFi => "network-wireless-symbolic",
             Self::Bluetooth => "bluetooth-symbolic",
             Self::KeepAwake => "view-reveal-symbolic",
@@ -79,6 +98,9 @@ impl Setting {
 
     fn keywords(self) -> &'static [&'static str] {
         match self {
+            Self::NightLight => &["blue light", "warm", "redshift"],
+            Self::DarkStyle => &["theme", "dark mode", "appearance"],
+            Self::DoNotDisturb => &["notifications", "quiet", "focus"],
             Self::WiFi => &["wireless", "network"],
             Self::Bluetooth => &[],
             Self::KeepAwake => &["caffeine", "idle", "inhibit"],
@@ -102,13 +124,52 @@ fn toggle_row(setting: Setting, on: bool, reason: Option<String>) -> RowSpec {
     }
 }
 
+fn known_row(setting: Setting, on: Option<bool>) -> RowSpec {
+    let reason = on.is_none().then(|| gettext("Unavailable"));
+    toggle_row(setting, on.unwrap_or(false), reason)
+}
+
+fn night_light_row(state: &NightLightProviderState) -> RowSpec {
+    let on = state.current.as_ref();
+    known_row(Setting::NightLight, on.map(|now| switch_on(&now.schedule)))
+}
+
+fn dark_row(state: &ModeProviderState) -> RowSpec {
+    let on = state.current.as_ref();
+    known_row(
+        Setting::DarkStyle,
+        on.map(|now| now.observed == Some(Mode::Dark)),
+    )
+}
+
+fn quiet_row(state: &NotificationsProviderState) -> RowSpec {
+    let on = state.view.as_ref();
+    known_row(
+        Setting::DoNotDisturb,
+        on.map(|now| now.do_not_disturb.enabled),
+    )
+}
+
+fn schedule(night_light: &NightLightProviderHandle, on: bool) -> String {
+    if !on {
+        return "off".to_owned();
+    }
+    let state = night_light.subscribe();
+    let state = state.borrow();
+    let now = state.current.as_ref();
+    now.map_or("automatic", |now| {
+        night_mode(&now.schedule, &now.configured)
+    })
+    .to_owned()
+}
+
 fn is_on(row: &RowSpec) -> bool {
     matches!(row.kind, Kind::Toggle { on: true, .. })
 }
 
-pub fn wifi_row(state: &NetworkState) -> RowSpec {
+fn wifi_row(state: &NetworkState) -> RowSpec {
     match state.wifi {
-        None => toggle_row(Setting::WiFi, false, Some(gettext("Unavailable"))),
+        None => known_row(Setting::WiFi, None),
         Some(radio) => toggle_row(
             Setting::WiFi,
             radio.enabled,
@@ -117,9 +178,9 @@ pub fn wifi_row(state: &NetworkState) -> RowSpec {
     }
 }
 
-pub fn bluetooth_row(state: &BluetoothState) -> RowSpec {
+fn bluetooth_row(state: &BluetoothState) -> RowSpec {
     match &state.adapter {
-        None => toggle_row(Setting::Bluetooth, false, Some(gettext("Unavailable"))),
+        None => known_row(Setting::Bluetooth, None),
         Some(adapter) => toggle_row(
             Setting::Bluetooth,
             matches!(adapter.power, Power::On | Power::Enabling),
@@ -128,7 +189,7 @@ pub fn bluetooth_row(state: &BluetoothState) -> RowSpec {
     }
 }
 
-pub fn awake_row(state: &IdleProviderState) -> RowSpec {
+fn awake_row(state: &IdleProviderState) -> RowSpec {
     toggle_row(
         Setting::KeepAwake,
         !manual_holds(&state.inhibitors).is_empty(),
@@ -146,15 +207,12 @@ fn default_device(
     }
 }
 
-pub fn mute_row(state: &AudioState, direction: AudioDirection) -> RowSpec {
+fn mute_row(state: &AudioState, direction: AudioDirection) -> RowSpec {
     let (setting, device) = default_device(state, direction);
-    match device {
-        None => toggle_row(setting, false, Some(gettext("Unavailable"))),
-        Some(device) => toggle_row(setting, device.muted, None),
-    }
+    known_row(setting, device.map(|device| device.muted))
 }
 
-pub fn cycle(active: &str, available: &[String]) -> Vec<String> {
+fn cycle(active: &str, available: &[String]) -> Vec<String> {
     match available.iter().position(|name| name == active) {
         Some(at) => available[at + 1..]
             .iter()
@@ -165,7 +223,7 @@ pub fn cycle(active: &str, available: &[String]) -> Vec<String> {
     }
 }
 
-pub fn profile_row(active: &str, available: &[String]) -> RowSpec {
+fn profile_row(active: &str, available: &[String]) -> RowSpec {
     RowSpec {
         icon: Some(profile_icon(active).to_owned()),
         accessory: Some(profile_label(active)),
@@ -178,7 +236,7 @@ pub fn profile_row(active: &str, available: &[String]) -> RowSpec {
     }
 }
 
-pub fn available(mut rows: Vec<RowSpec>) -> Vec<RowSpec> {
+fn available(mut rows: Vec<RowSpec>) -> Vec<RowSpec> {
     rows.retain(|row| matches!(row.kind, Kind::Toggle { reason: None, .. }));
     rows
 }
@@ -205,6 +263,9 @@ async fn confirm<S>(
 }
 
 pub struct Toggles {
+    night_light: NightLightProvider,
+    mode: ModeProvider,
+    notifications: NotificationsProvider,
     network: Lease<Network>,
     bluetooth: Lease<Bluetooth>,
     audio: Lease<Audio>,
@@ -215,17 +276,20 @@ pub struct Toggles {
 
 impl Toggles {
     pub fn new(
+        session: &zbus::Connection,
         network: Lease<Network>,
         bluetooth: Lease<Bluetooth>,
         audio: Lease<Audio>,
-        idle: IdleProvider,
         bus: Option<zbus::Connection>,
     ) -> Self {
         Self {
+            night_light: NightLightProvider::start(session.clone()),
+            mode: ModeProvider::start(session.clone()),
+            notifications: NotificationsProvider::start(session.clone()),
             network,
             bluetooth,
             audio,
-            idle,
+            idle: IdleProvider::start(session.clone()),
             bus,
             started: Started::default(),
         }
@@ -267,6 +331,22 @@ impl Toggles {
 
     async fn switch(&self, setting: Setting, on: bool) -> Option<(Result<(), String>, RowSpec)> {
         Some(match setting {
+            Setting::NightLight => {
+                let night_light = self.night_light.handle();
+                let set = night_light.set_schedule(&schedule(&night_light, on)).await;
+                confirm(set, night_light.subscribe(), on, night_light_row).await
+            }
+            Setting::DarkStyle => {
+                let mode = self.mode.handle();
+                let wanted = if on { Mode::Dark } else { Mode::Light };
+                let set = mode.set_temporary_mode(wanted).await;
+                confirm(set, mode.subscribe(), on, dark_row).await
+            }
+            Setting::DoNotDisturb => {
+                let notifications = self.notifications.handle();
+                let set = notifications.set_do_not_disturb(on, 0).await;
+                confirm(set, notifications.subscribe(), on, quiet_row).await
+            }
             Setting::WiFi => {
                 let network = self.network.ready().await?;
                 let set = network.set_wifi_enabled(on).await;
@@ -314,29 +394,46 @@ impl Plugin for Toggles {
     fn manifest(&self) -> Manifest {
         Manifest {
             id: ID,
-            title: gettext("Toggles"),
-            icon: "emblem-system-symbolic".to_owned(),
+            title: gettext("Quick settings"),
             prefix: None,
-            priority: 68,
+            priority: 70,
             global: true,
         }
     }
 
     async fn query(&self, query: Query, sink: Sink) {
-        let mut rows = Vec::new();
-        if let Some(network) = self.network.ready().await {
+        let start = query.text.is_empty();
+        let wanted = |setting| {
+            let row = toggle_row(setting, false, None);
+            start || !matching(&query.text, vec![row]).is_empty()
+        };
+        let mut rows = vec![
+            night_light_row(&self.night_light.handle().subscribe().borrow()),
+            dark_row(&self.mode.handle().subscribe().borrow()),
+            quiet_row(&self.notifications.handle().subscribe().borrow()),
+        ];
+        if start {
+            self.started.answer(&query, &sink, available(rows.clone()));
+        }
+        if wanted(Setting::WiFi)
+            && let Some(network) = self.network.ready().await
+        {
             rows.push(wifi_row(&network.snapshot()));
         }
-        if let Some(bluetooth) = self.bluetooth.ready().await {
+        if wanted(Setting::Bluetooth)
+            && let Some(bluetooth) = self.bluetooth.ready().await
+        {
             rows.push(bluetooth_row(&bluetooth.snapshot()));
         }
         rows.push(awake_row(&self.idle.handle().snapshot()));
-        if let Some(audio) = self.audio.ready().await {
+        if (wanted(Setting::MuteOutput) || wanted(Setting::MuteInput))
+            && let Some(audio) = self.audio.ready().await
+        {
             let state = audio.snapshot();
             rows.push(mute_row(&state, AudioDirection::Output));
             rows.push(mute_row(&state, AudioDirection::Input));
         }
-        if query.text.is_empty() {
+        if start {
             return self.started.answer(&query, &sink, available(rows));
         }
         if !matching(&query.text, vec![profile_row("balanced", &[])]).is_empty()
@@ -358,13 +455,13 @@ impl Plugin for Toggles {
         if !available.iter().any(|held| held == name) {
             return sink.finish(activation, Outcome::Keep);
         }
-        sink.update(Scope::Root, vec![profile_row(name, &available)]);
+        sink.update(vec![profile_row(name, &available)]);
         let set = self.set_profile(name).await;
         let after = self.profile().await;
         if let Some((active, available)) =
             after.or_else(|| set.is_err().then_some((active, available)))
         {
-            sink.update(Scope::Root, vec![profile_row(&active, &available)]);
+            sink.update(vec![profile_row(&active, &available)]);
         }
         let outcome = match set {
             Ok(()) => Outcome::Keep,
@@ -383,11 +480,11 @@ impl Plugin for Toggles {
         let Some((set, row)) = self.switch(setting, on).await else {
             return sink.finish(activation, Outcome::Keep);
         };
-        sink.update(Scope::Root, vec![row]);
+        sink.update(vec![row]);
         let outcome = match set {
             Ok(()) => Outcome::Keep,
             Err(reason) => {
-                tracing::debug!(%reason, setting = setting.key(), "cannot change a toggle");
+                tracing::debug!(%reason, setting = setting.key(), "cannot change a quick setting");
                 change_failed(&setting.title())
             }
         };

@@ -100,6 +100,12 @@
         "remember": "window"
       }
     },
+    "launcher": {
+      "$ref": "#/$defs/Launcher",
+      "default": {
+        "plugins": {}
+      }
+    },
     "lock": {
       "$ref": "#/$defs/Lock",
       "default": {
@@ -598,6 +604,36 @@
           "description": "Keep a keyboard layout for each `window`, each `app`, or everything with `global`.",
           "$ref": "#/$defs/Remember",
           "default": "window"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Launcher": {
+      "type": "object",
+      "properties": {
+        "plugins": {
+          "description": "Plugins that add results to the launcher, one table for each, named by the plugin's desktop\nid, such as `[launcher.plugins.\"me.example.Echo\"]`. The launcher uses a plugin only when it\nhas a table here.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/LauncherPlugin"
+          },
+          "default": {}
+        }
+      },
+      "additionalProperties": false
+    },
+    "LauncherPlugin": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Whether the launcher uses the plugin. Set `false` to leave it out and keep its table.",
+          "type": "boolean",
+          "default": true
+        },
+        "global": {
+          "description": "Whether the plugin receives everything you type in the launcher. With `false`, it receives\nonly what follows its prefix word. Its rows in the start list show either way.",
+          "type": "boolean",
+          "default": false
         }
       },
       "additionalProperties": false

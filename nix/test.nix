@@ -31,7 +31,7 @@ let
         machine.succeed("test -e /run/current-system/sw/share/dbus-1/services/me.aresa.Glimpse.Session.Idle.service")
         machine.succeed("test -e /run/current-system/sw/share/dbus-1/services/me.aresa.Glimpse.Shot.service")
         machine.succeed("test -e /run/current-system/sw/share/dbus-1/services/me.aresa.Glimpse.Settings.service")
-        for suffix in ["Calendar1", "Clipboard1", "NightLight1", "Notifications1", "Settings1", "Weather1", "Session.Actions1", "Session.Compositor1", "Session.Idle1", "Shell.Panel1", "Shell.AppletHost1", "Shell.Osd1"]:
+        for suffix in ["Calendar1", "Clipboard1", "NightLight1", "Notifications1", "Settings1", "Weather1", "Session.Actions1", "Session.Compositor1", "Session.Idle1", "Shell.Panel1", "Shell.AppletHost1", "Shell.Osd1", "Shell.Launcher1", "LauncherPlugin1"]:
             machine.succeed(f"test -e /run/current-system/sw/share/dbus-1/interfaces/me.aresa.Glimpse.{suffix}.xml")
         machine.succeed("grep -q 'Screenshot=glimpse-shot' /etc/xdg/xdg-desktop-portal/niri-portals.conf")
         machine.succeed("grep -q 'Inhibit=glimpse' /etc/xdg/xdg-desktop-portal/glimpse-portals.conf")

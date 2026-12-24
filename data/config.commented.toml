@@ -134,6 +134,8 @@
 [lock.clock]
 # date-format = "%A, %-d %B"
 
+[launcher.plugins]
+
 [places]
 # trash = true
 # network = true

@@ -1,0 +1,11 @@
+<node>
+  <interface name="me.aresa.Glimpse.Shell.Launcher1">
+    <method name="Show">
+      <arg name="query" type="s" direction="in"/>
+    </method>
+    <method name="Hide">
+    </method>
+    <method name="Toggle">
+    </method>
+  </interface>
+</node>

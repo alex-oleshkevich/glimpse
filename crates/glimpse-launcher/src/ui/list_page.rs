@@ -1,35 +1,37 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gettextrs::gettext;
 use glimpse_widgets::{ActionRow, Row, RowTone, Swatch, ToggleRow, rgba};
-use gtk4::{gio, glib, prelude::*, subclass::prelude::*};
+use gtk4::{gdk, gio, glib, prelude::*, subclass::prelude::*};
 
 use super::answer_row::AnswerRow;
-use crate::host::{Empty, Kind, PluginId, RowKey, RowSpec, SectionView, Tone, View};
+use crate::host::{Kind, RowKey, RowSpec, Tone, View};
 
 const SELECTED: &str = "row--selected";
 const TITLE_CHARS: i32 = 56;
 const HEADER: &str = "section__header";
+const AHEAD: usize = 16;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Item {
     Row(RowKey, char),
-    Loading(PluginId),
     Header(usize),
 }
 
 enum Line<'a> {
     Row(&'a RowSpec),
-    Loading(&'a SectionView),
     Header(&'a str),
 }
 
 mod imp {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
 
     use glimpse_widgets::Placeholder;
     use gtk4::{CompositeTemplate, TemplateChild, glib, subclass::prelude::*};
 
     use super::Item;
-    use crate::host::RowKey;
+    use crate::host::{QueryId, RowKey};
 
     #[derive(Default, CompositeTemplate)]
     #[template(resource = "/me/aresa/GlimpseShell/launcher/list_page.ui")]
@@ -45,6 +47,8 @@ mod imp {
         pub(super) held: RefCell<Vec<(Item, gtk4::Widget)>>,
         pub selected: RefCell<Option<gtk4::Widget>>,
         pub activated: crate::ui::Callback<RowKey>,
+        pub more: Cell<bool>,
+        pub place: Cell<Option<(QueryId, Option<usize>)>>,
     }
 
     #[glib::object_subclass]
@@ -94,6 +98,26 @@ impl ListPage {
         }
     }
 
+    pub fn connect_more(&self, f: impl Fn() + 'static) {
+        let page = self.downgrade();
+        let adjustment = self.imp().scroller.vadjustment();
+        adjustment.connect_value_changed(move |_| {
+            if let Some(page) = page.upgrade()
+                && page.imp().more.get()
+                && page.reached() + AHEAD / 2 > page.imp().held.borrow().len()
+            {
+                f();
+            }
+        });
+    }
+
+    fn reached(&self) -> usize {
+        let adjustment = self.imp().scroller.vadjustment();
+        let bottom = adjustment.value() + adjustment.page_size();
+        let share = (bottom / adjustment.upper().max(1.0)).min(1.0);
+        (share * self.imp().held.borrow().len() as f64).ceil() as usize
+    }
+
     pub fn list(&self) -> gtk4::Widget {
         self.imp().list.get().upcast()
     }
@@ -104,7 +128,21 @@ impl ListPage {
 
     pub fn show(&self, view: &View) {
         let imp = self.imp();
-        let lines = lines(view);
+        let mut lines = lines(view);
+        let mut rows = lines
+            .iter()
+            .enumerate()
+            .filter_map(|(at, (item, _))| match item {
+                Item::Row(key, _) => Some((at, key)),
+                _ => None,
+            });
+        let first = rows.clone().next().map(|(at, _)| at);
+        let selected = rows
+            .find(|(_, key)| view.selected.as_ref() == Some(key))
+            .map(|(at, _)| at);
+        let wanted = self.reached().max(selected.unwrap_or(0)) + AHEAD;
+        imp.more.set(lines.len() > wanted);
+        lines.truncate(wanted);
         let mut held = imp.held.take();
         glimpse_widgets::reconcile::by_key_instant(
             &*imp.list,
@@ -114,35 +152,18 @@ impl ListPage {
             |(item, line)| self.build(item, line),
             |widget, (_, line)| apply(widget, line),
         );
-        let mut rows = held.iter().filter_map(|(item, widget)| match item {
-            Item::Row(row, _) => Some((row, widget)),
-            _ => None,
-        });
-        let first = rows.clone().next().map(|(_, widget)| widget.clone());
-        let selected = view
-            .selected
-            .as_ref()
-            .and_then(|key| rows.find(|(row, _)| *row == key))
-            .map(|(_, widget)| widget.clone());
+        let widget = selected.map(|at| held[at].1.clone());
         imp.held.replace(held);
-        let top = selected == first;
-        self.select(selected, top);
-        let empty = match view.empty {
-            Empty::None => None,
-            Empty::Placeholder => Some((gettext("Nothing here yet"), None)),
-            Empty::NoResults => Some((
-                gettext("No results"),
-                Some(gettext("Press Esc to clear the search.")),
-            )),
-        };
-        match empty {
-            Some((title, description)) => {
-                imp.placeholder.set_title(Some(title.as_str()));
-                imp.placeholder.set_description(description.as_deref());
-                imp.stack.set_visible_child_name("empty");
+        self.mark(widget);
+        let place = Some((view.query, selected));
+        if imp.place.replace(place) != place {
+            if selected == first {
+                imp.scroller.vadjustment().set_value(0.0);
+            } else {
+                self.reveal_after_layout();
             }
-            None => imp.stack.set_visible_child_name("results"),
         }
+        super::show_empty(&imp.stack, &imp.placeholder, view.empty);
     }
 
     pub fn page_step(&self) -> usize {
@@ -165,44 +186,64 @@ impl ListPage {
             .max(1)
     }
 
-    fn select(&self, widget: Option<gtk4::Widget>, top: bool) {
-        let imp = self.imp();
-        let previous = imp.selected.replace(widget.clone());
+    fn mark(&self, widget: Option<gtk4::Widget>) {
+        let previous = self.imp().selected.replace(widget.clone());
         if previous == widget {
             return;
         }
         if let Some(previous) = previous {
             previous.remove_css_class(SELECTED);
         }
-        let Some(widget) = widget else {
+        if let Some(widget) = widget {
+            widget.add_css_class(SELECTED);
+        }
+    }
+
+    fn reveal_after_layout(&self) {
+        let Some(clock) = self.frame_clock() else {
             return;
         };
-        widget.add_css_class(SELECTED);
+        let page = self.downgrade();
+        let handler = Rc::new(Cell::new(None));
+        let held = handler.clone();
+        handler.set(Some(clock.connect_layout(move |clock| {
+            if let Some(handler) = held.take() {
+                clock.disconnect(handler);
+            }
+            if let Some(page) = page.upgrade() {
+                page.reveal();
+            }
+        })));
+        clock.request_phase(gdk::FrameClockPhase::LAYOUT);
+    }
+
+    fn reveal(&self) {
+        let imp = self.imp();
         let adjustment = imp.scroller.vadjustment();
         let bounds = |widget: &gtk4::Widget| {
             widget
                 .compute_bounds(&*imp.list)
                 .filter(|bounds| bounds.height() > 0.0)
         };
+        let Some(widget) = self.selected_widget() else {
+            return;
+        };
+        let Some(row) = bounds(&widget) else {
+            return;
+        };
         let padding = bounds(imp.list.upcast_ref()).map_or(0.0, |list| -list.y());
         let header = widget
             .prev_sibling()
             .filter(|above| above.has_css_class(HEADER));
-        match (top, bounds(&widget)) {
-            (true, _) => adjustment.set_value(0.0),
-            (false, Some(row)) => {
-                let first = header.as_ref().and_then(bounds).unwrap_or(row);
-                let (start, end) = (
-                    f64::from(padding + first.y()),
-                    f64::from(padding + row.y() + row.height()),
-                );
-                if start < adjustment.value() {
-                    adjustment.set_value(start);
-                } else if end > adjustment.value() + adjustment.page_size() {
-                    adjustment.set_value(end - adjustment.page_size());
-                }
-            }
-            (false, None) => {}
+        let first = header.as_ref().and_then(bounds).unwrap_or(row);
+        let (start, end) = (
+            f64::from(padding + first.y()),
+            f64::from(padding + row.y() + row.height()),
+        );
+        if start < adjustment.value() {
+            adjustment.set_value(start);
+        } else if end > adjustment.value() + adjustment.page_size() {
+            adjustment.set_value(end - adjustment.page_size());
         }
     }
 
@@ -215,31 +256,16 @@ impl ListPage {
                 callback(key);
             }
         };
-        let key = match item {
-            Item::Row(key, _) => Some(key.clone()),
-            _ => None,
-        };
-        let widget = match (line, key) {
-            (Line::Header(_), _) => {
-                let label = gtk4::Label::new(None);
-                label.set_xalign(0.0);
-                label.add_css_class(HEADER);
-                label.add_css_class("section__title");
-                label.upcast()
-            }
-            (Line::Loading(_), _) => {
-                let row = Row::new();
-                row.set_busy(true);
-                row.add_css_class("launcher-loading");
-                row.upcast()
-            }
-            (Line::Row(spec), Some(key)) => match &spec.kind {
+        let widget = match (item, line) {
+            (Item::Row(key, _), Line::Row(spec)) => match &spec.kind {
                 Kind::Toggle { .. } => {
+                    let key = key.clone();
                     let row = ToggleRow::new();
                     row.connect_toggled(move |_, _| activate(key.clone()));
                     row.upcast()
                 }
                 Kind::Answer { .. } => {
+                    let key = key.clone();
                     let row = AnswerRow::new();
                     let click = gtk4::GestureClick::new();
                     click.connect_released(move |_, _, _, _| activate(key.clone()));
@@ -247,6 +273,7 @@ impl ListPage {
                     row.upcast()
                 }
                 Kind::Menu | Kind::Status { .. } => {
+                    let key = key.clone();
                     let row = ActionRow::new();
                     show_start(row.upcast_ref(), spec);
                     row.connect_activated(move |_| activate(key.clone()));
@@ -259,7 +286,13 @@ impl ListPage {
                     row.upcast()
                 }
             },
-            (Line::Row(_), None) => gtk4::Label::new(None).upcast(),
+            _ => {
+                let label = gtk4::Label::new(None);
+                label.set_xalign(0.0);
+                label.add_css_class(HEADER);
+                label.add_css_class("section__title");
+                label.upcast()
+            }
         };
         widen_title(&widget);
         widget
@@ -283,10 +316,6 @@ fn lines(view: &View) -> Vec<(Item, Line<'_>)> {
     let mut lines = Vec::new();
     let mut headers = 0;
     for section in &view.sections {
-        if section.loading {
-            lines.push((Item::Loading(section.plugin), Line::Loading(section)));
-            continue;
-        }
         if let Some(title) = &section.title {
             lines.push((Item::Header(headers), Line::Header(title)));
             headers += 1;
@@ -312,11 +341,6 @@ fn lines(view: &View) -> Vec<(Item, Line<'_>)> {
 
 fn apply(widget: &gtk4::Widget, line: &Line) {
     match line {
-        Line::Loading(section) => {
-            if let Some(row) = widget.downcast_ref::<Row>() {
-                row.set_title(section.title.as_deref());
-            }
-        }
         Line::Row(spec) => apply_row(widget, spec),
         Line::Header(title) => {
             if let Some(label) = widget.downcast_ref::<gtk4::Label>() {

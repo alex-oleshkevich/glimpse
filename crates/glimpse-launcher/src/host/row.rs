@@ -44,6 +44,7 @@ pub enum Tone {
 pub enum Group {
     Today,
     Recent,
+    Apps,
     Clocks,
 }
 
@@ -86,7 +87,7 @@ impl RowSpec {
     pub fn pushes(&self) -> bool {
         matches!(
             self.actions.first().map(|action| &action.effect),
-            Some(Effect::Push { .. })
+            Some(Effect::Push)
         )
     }
 }
@@ -95,7 +96,6 @@ impl RowSpec {
 pub struct ActionSpec {
     pub id: String,
     pub title: String,
-    pub icon: Option<String>,
     pub effect: Effect,
     pub destructive: bool,
 }
@@ -105,7 +105,6 @@ impl ActionSpec {
         Self {
             id: id.into(),
             title: title.into(),
-            icon: None,
             effect,
             destructive: false,
         }
@@ -115,7 +114,7 @@ impl ActionSpec {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Effect {
     Run,
-    Push { title: String },
+    Push,
     Copy(String),
     Secret(String),
     Open(String),
@@ -129,6 +128,7 @@ pub enum PageKind {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PageSpec {
+    pub key: String,
     pub kind: PageKind,
     pub title: String,
     pub placeholder: String,
@@ -207,6 +207,7 @@ pub fn admit(row: RowSpec) -> Result<RowSpec, Rejected> {
 
 pub fn admit_page(page: PageSpec) -> PageSpec {
     PageSpec {
+        key: page.key,
         kind: match page.kind {
             PageKind::Grid { columns } => PageKind::Grid {
                 columns: columns.clamp(1, COLUMNS_MAX),
@@ -230,17 +231,13 @@ fn action(action: ActionSpec) -> Option<ActionSpec> {
     let effect = match action.effect {
         Effect::Open(uri) if openable(&uri) => Effect::Open(uri),
         Effect::Open(_) => return None,
-        Effect::Push { title } => Effect::Push {
-            title: capped(&title, TEXT_MAX),
-        },
         Effect::Copy(text) => Effect::Copy(text.chars().take(COPY_MAX).collect()),
         Effect::Secret(text) => Effect::Secret(text.chars().take(COPY_MAX).collect()),
-        Effect::Run => Effect::Run,
+        effect => effect,
     };
     Some(ActionSpec {
         id: action.id,
         title: capped(&action.title, ACTION_TITLE_MAX),
-        icon: action.icon.filter(|icon| icon_name(icon)),
         effect,
         destructive: action.destructive,
     })

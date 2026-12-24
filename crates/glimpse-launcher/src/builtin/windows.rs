@@ -101,7 +101,6 @@ impl Plugin for Windows {
         Manifest {
             id: ID,
             title: gettext("Windows"),
-            icon: "focus-windows-symbolic".to_owned(),
             prefix: None,
             priority: 76,
             global: true,

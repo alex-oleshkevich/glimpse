@@ -7,19 +7,22 @@ use std::time::Duration;
 use futures_util::StreamExt;
 use gettextrs::gettext;
 use glimpse_config::{
-    Config, Documents, PANEL_STYLESHEET, Reload, Theme, watch_config, watch_theme,
+    Config, Documents, LauncherConfig, PANEL_STYLESHEET, Reload, Theme, watch_config, watch_theme,
 };
 use glimpse_dbus::{Buses, DEADLINE, freedesktop_notifications::FreedesktopNotificationsProxy};
 use glimpse_widgets::{Styles, actions::ComponentActions, color_scheme};
 use gtk4::{accessible, gdk, gio, glib, graphene, prelude::*};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use relm4::{ComponentParts, ComponentSender, SimpleComponent};
-use tokio::sync::{Notify, mpsc, oneshot};
+use tokio::sync::{Notify, mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 use zbus::zvariant::Value;
 
-use crate::host::{Command, Envelope, Host, PageKind, RowKey, Scope, Step, Tick, View};
+use crate::host::{
+    Command, Envelope, Event, Host, Outcome, PageKind, RowKey, Scope, Step, Tick, TickKind, View,
+};
 use crate::keys;
+use crate::remote;
 use crate::ui::{ActionsMenu, GridPage, ListPage};
 
 const FOOTER_FOR: Duration = Duration::from_secs(2);
@@ -29,17 +32,18 @@ pub enum Input {
     Show(Option<String>),
     Hide,
     Toggle,
-    Text(String),
-    Key(keys::Command),
+    Text,
+    Key(keys::Command, String),
     Click(RowKey),
     Chosen(String),
     MenuClosed,
     Back,
     Outside(f64, f64),
     Plugin(Envelope),
+    Remote(remote::Change),
     Tick(Tick),
-    Opened(u64, Result<(), String>),
     Frame,
+    More,
     FooterFaded,
     Config(Box<Config>),
     ConfigVerdict(Result<(), String>),
@@ -131,11 +135,10 @@ pub struct App {
     host: Host,
     pages: Vec<(Scope, Page)>,
     view: Option<View>,
-    syncing: Rc<Cell<bool>>,
     typed: String,
+    waiting: Option<keys::Command>,
     kind: Rc<Cell<PageKind>>,
     fade: Option<glib::SourceId>,
-    opening: u64,
     dirty: bool,
     session: zbus::Connection,
     config: Config,
@@ -143,6 +146,7 @@ pub struct App {
     styles: Styles,
     actions: ComponentActions,
     theme_watch: JoinHandle<()>,
+    remotes: watch::Sender<LauncherConfig>,
     _apps: gio::AppInfoMonitor,
 }
 
@@ -184,9 +188,10 @@ impl SimpleComponent for App {
         let theme_watch = watch_styles(&init.config.appearance.theme, init.theme.clone(), &sender);
         forward(init.inbox, &sender);
 
-        let (events, mut published) = mpsc::unbounded_channel::<Envelope>();
-        let (ticks, mut fired) = mpsc::unbounded_channel::<Tick>();
-        let (tokens, mut requests) = mpsc::unbounded_channel();
+        let events = relay(&sender, Input::Plugin);
+        let ticks = relay(&sender, Input::Tick);
+        let tokens = relay(&sender, Input::Token);
+        let changes = relay(&sender, Input::Remote);
         let apps_changed = Arc::new(Notify::new());
         let host = Host::new(
             crate::builtin::plugins(
@@ -199,30 +204,16 @@ impl SimpleComponent for App {
             ),
             ticks,
         );
-        let token_sender = sender.clone();
-        relm4::spawn(async move {
-            while let Some(reply) = requests.recv().await {
-                token_sender.input(Input::Token(reply));
-            }
-        });
         let apps = gio::AppInfoMonitor::get();
-        apps.connect_changed(move |_| apps_changed.notify_one());
-        let plugin_sender = sender.clone();
-        relm4::spawn(async move {
-            while let Some(envelope) = published.recv().await {
-                plugin_sender.input(Input::Plugin(envelope));
-            }
-        });
-        let tick_sender = sender.clone();
-        relm4::spawn(async move {
-            while let Some(tick) = fired.recv().await {
-                tick_sender.input(Input::Tick(tick));
-            }
+        let (remotes, tables) = watch::channel(init.config.launcher.clone());
+        let rescan = remotes.clone();
+        apps.connect_changed(move |_| {
+            apps_changed.notify_one();
+            rescan.send_modify(|_| ());
         });
 
-        let syncing = Rc::new(Cell::new(false));
         let kind = Rc::new(Cell::new(PageKind::List));
-        connect(&root, &parts, &menu, &syncing, &kind, &sender);
+        connect(&root, &parts, &menu, &kind, &sender);
 
         let widgets = view_output!();
         let styles = Styles::install(color_scheme(init.config.appearance.color_scheme));
@@ -233,11 +224,10 @@ impl SimpleComponent for App {
             host,
             pages: Vec::new(),
             view: None,
-            syncing,
             typed: String::new(),
+            waiting: None,
             kind,
             fade: None,
-            opening: 0,
             dirty: false,
             session: init.session,
             config: init.config,
@@ -245,12 +235,21 @@ impl SimpleComponent for App {
             styles,
             actions,
             theme_watch,
+            remotes,
             _apps: apps,
         };
         model.reload_styles();
         model.flush_now(&sender);
         root.present();
         root.set_visible(false);
+        let session = model.session.clone();
+        tokio::spawn(remote::serve(
+            tables,
+            session,
+            remote::discover,
+            events,
+            changes,
+        ));
         ComponentParts { model, widgets }
     }
 
@@ -260,15 +259,16 @@ impl SimpleComponent for App {
             Input::Hide => self.hide(&sender),
             Input::Toggle if self.window.is_visible() => self.hide(&sender),
             Input::Toggle => self.show(None, &sender),
-            Input::Text(_) | Input::Key(_) | Input::Click(_) | Input::Chosen(_)
+            Input::Text | Input::Key(..) | Input::Click(_) | Input::Chosen(_)
                 if !self.window.is_visible() => {}
-            Input::Text(text) if text == self.host.text() => {}
-            Input::Text(text) => {
-                text.clone_into(&mut self.typed);
-                self.search(&text, &sender);
-            }
-            Input::Key(command) => {
-                self.flush(&sender);
+            Input::Text => self.take_typed(&sender),
+            Input::Key(command, pressed) => {
+                let text = self.parts.entry.text();
+                let before = text != self.typed && text.starts_with(&pressed);
+                self.take(if before { &pressed } else { &text }, &sender);
+                if self.dirty {
+                    self.flush_now(&sender);
+                }
                 self.key(command, &sender);
             }
             Input::Click(key) => {
@@ -295,6 +295,7 @@ impl SimpleComponent for App {
             }
             Input::MenuClosed => {}
             Input::Back => {
+                self.flush(&sender);
                 self.back(&sender);
                 self.focus_entry();
             }
@@ -312,20 +313,36 @@ impl SimpleComponent for App {
                 }
             }
             Input::Plugin(envelope) => {
+                let answer = matches!(envelope.event, Event::Answer { .. });
                 let (changed, command) = self.host.apply(envelope);
                 self.changed(changed, &sender);
                 self.run(command, &sender);
+                if answer && let Some(command) = self.waiting.take() {
+                    self.flush_now(&sender);
+                    self.key(command, &sender);
+                }
+            }
+            Input::Remote(change) => {
+                match change {
+                    remote::Change::Attach(plugin) => {
+                        self.host.attach(plugin, self.window.is_visible());
+                    }
+                    remote::Change::Detach(id) => {
+                        self.waiting = None;
+                        self.host.detach(id);
+                    }
+                }
+                self.changed(Some(()), &sender);
             }
             Input::Tick(tick) => {
                 let changed = self.host.tick(tick);
+                if changed.is_some() && tick.kind == TickKind::Timeout {
+                    self.waiting = None;
+                }
                 self.changed(changed, &sender);
             }
             Input::Frame => self.flush(&sender),
-            Input::Opened(stamp, Ok(())) if stamp == self.stamp() => self.hide(&sender),
-            Input::Opened(_, Ok(())) => {}
-            Input::Opened(_, Err(reason)) => {
-                self.notify(gettext("Could not open the link"), &reason);
-            }
+            Input::More => self.changed(Some(()), &sender),
             Input::FooterFaded => {
                 self.fade = None;
                 self.sync_footer();
@@ -355,13 +372,13 @@ impl SimpleComponent for App {
 impl App {
     fn show(&mut self, query: Option<String>, sender: &ComponentSender<Self>) {
         let shown = self.window.is_visible();
-        self.opening += 1;
         match (shown, query) {
             (false, query) => {
                 self.host.shown(query.as_deref());
                 self.flush_now(sender);
             }
             (true, Some(query)) => {
+                self.take_typed(sender);
                 while self.host.pop().is_some() {}
                 self.search(&query, sender);
             }
@@ -372,6 +389,9 @@ impl App {
             self.window.present();
         }
         self.parts.entry.grab_focus();
+        if !shown {
+            self.parts.entry.set_position(-1);
+        }
     }
 
     fn hide(&mut self, sender: &ComponentSender<Self>) {
@@ -379,20 +399,17 @@ impl App {
             return;
         }
         self.menu.popdown();
+        self.waiting = None;
         self.host.hidden();
-        self.opening += 1;
         self.stop_fade();
+        GtkWindowExt::set_focus(&self.window, None::<&gtk4::Widget>);
+        self.typed = self.parts.entry.text().into();
         self.flush_now(sender);
         self.view = None;
-        GtkWindowExt::set_focus(&self.window, None::<&gtk4::Widget>);
         if self.window.is_layer_window() {
             self.window.set_keyboard_mode(KeyboardMode::None);
         }
         self.window.set_visible(false);
-    }
-
-    fn stamp(&self) -> u64 {
-        self.opening + self.host.turns()
     }
 
     fn focus_entry(&self) {
@@ -411,12 +428,13 @@ impl App {
     }
 
     fn back(&mut self, sender: &ComponentSender<Self>) {
+        self.waiting = None;
         let popped = self.host.pop();
         self.changed(popped, sender);
     }
 
     fn search(&mut self, text: &str, sender: &ComponentSender<Self>) {
-        self.opening += 1;
+        self.waiting = None;
         self.host.search(text);
         self.changed(Some(()), sender);
     }
@@ -434,8 +452,25 @@ impl App {
     }
 
     fn flush(&mut self, sender: &ComponentSender<Self>) {
+        self.take_typed(sender);
         if self.dirty {
             self.flush_now(sender);
+        }
+    }
+
+    fn take_typed(&mut self, sender: &ComponentSender<Self>) {
+        let text = self.parts.entry.text();
+        self.take(&text, sender);
+    }
+
+    fn take(&mut self, text: &str, sender: &ComponentSender<Self>) {
+        if text == self.typed {
+            return;
+        }
+        let wanted = rebase(text, &self.typed, self.host.text());
+        self.typed = text.to_owned();
+        if let Some(wanted) = wanted {
+            self.search(&wanted, sender);
         }
     }
 
@@ -450,17 +485,22 @@ impl App {
     }
 
     fn key(&mut self, command: keys::Command, sender: &ComponentSender<Self>) {
+        let runs = matches!(
+            command,
+            keys::Command::Primary | keys::Command::Secondary | keys::Command::Open
+        );
+        self.waiting = (runs && self.host.outdated()).then_some(command);
+        if self.waiting.is_some() {
+            return;
+        }
         let moved = match command {
-            keys::Command::Up => self.host.navigate(Step::Up),
-            keys::Command::Down => self.host.navigate(Step::Down),
-            keys::Command::Left => self.host.navigate(Step::Left),
-            keys::Command::Right => self.host.navigate(Step::Right),
-            keys::Command::PreviousGroup => self.host.navigate(Step::PreviousGroup),
-            keys::Command::NextGroup => self.host.navigate(Step::NextGroup),
-            keys::Command::PageUp => self.host.navigate(Step::PageUp(self.step())),
-            keys::Command::PageDown => self.host.navigate(Step::PageDown(self.step())),
+            keys::Command::Step(step) => {
+                let paged = matches!(step, Step::PageUp | Step::PageDown);
+                self.host
+                    .navigate(step, if paged { self.step() } else { 0 })
+            }
             keys::Command::Nth(nth) => {
-                if let Some(()) = self.host.navigate(Step::Nth(nth)) {
+                if let Some(()) = self.host.navigate(Step::Nth(nth), 0) {
                     self.changed(Some(()), sender);
                     self.activate(None, sender);
                 }
@@ -471,6 +511,7 @@ impl App {
                 let second = self
                     .selected_row()
                     .and_then(|row| row.actions.get(1))
+                    .filter(|action| !action.destructive)
                     .map(|action| action.id.clone());
                 if let Some(second) = second {
                     self.activate(Some(&second), sender);
@@ -492,7 +533,7 @@ impl App {
                 return;
             }
             keys::Command::Escape => {
-                if !self.parts.entry.text().is_empty() {
+                if !self.host.text().is_empty() {
                     return self.search("", sender);
                 } else if self.pages.len() > 1 {
                     self.host.pop()
@@ -506,6 +547,7 @@ impl App {
     }
 
     fn activate(&mut self, action: Option<&str>, sender: &ComponentSender<Self>) {
+        self.waiting = None;
         let (changed, command) = self.host.activate(action);
         self.changed(changed, sender);
         self.run(command, sender);
@@ -531,20 +573,23 @@ impl App {
                 }
             }
             Some(Command::Status(message)) => self.message(message, sender),
-            Some(Command::Notify(message)) => self.notify(message, ""),
+            Some(Command::Notify(message)) => notify(&self.session, message, ""),
             Some(Command::Hide) => self.hide(sender),
-            Some(Command::Open(uri)) => {
-                self.opening += 1;
-                let stamp = self.stamp();
+            Some(Command::Open(uri, from, activation)) => {
                 let sender = sender.input_sender().clone();
+                let session = self.session.clone();
                 glib::spawn_future_local(async move {
-                    let opened = gio::AppInfo::launch_default_for_uri_future(
-                        &uri,
-                        None::<&gio::AppLaunchContext>,
-                    )
-                    .await
-                    .map_err(|error| error.to_string());
-                    let _ = sender.send(Input::Opened(stamp, opened));
+                    let context = None::<&gio::AppLaunchContext>;
+                    let opened = gio::AppInfo::launch_default_for_uri_future(&uri, context).await;
+                    if let Err(error) = opened {
+                        let summary = gettext("Could not open the link");
+                        return notify(&session, summary, &error.to_string());
+                    }
+                    let event = Event::Finished {
+                        activation,
+                        outcome: Outcome::Hide,
+                    };
+                    let _ = sender.send(Input::Plugin(Envelope { from, event }));
                 });
             }
         }
@@ -567,32 +612,6 @@ impl App {
         }
     }
 
-    fn notify(&self, summary: String, body: &str) {
-        let session = self.session.clone();
-        let body = glib::markup_escape_text(&glimpse_utils::clean(body, 240)).to_string();
-        tokio::spawn(async move {
-            let sent = tokio::time::timeout(DEADLINE, async {
-                FreedesktopNotificationsProxy::new(&session)
-                    .await?
-                    .notify(
-                        "glimpse-launcher",
-                        0,
-                        "system-search-symbolic",
-                        &summary,
-                        &body,
-                        &[],
-                        HashMap::from([("urgency", Value::U8(1))]),
-                        -1,
-                    )
-                    .await
-            })
-            .await;
-            if !matches!(sent, Ok(Ok(_))) {
-                tracing::warn!(%summary, "cannot show a launcher notification");
-            }
-        });
-    }
-
     fn selected_row(&self) -> Option<&crate::host::RowSpec> {
         self.view.as_ref()?.selected_row()
     }
@@ -613,16 +632,20 @@ impl App {
 
     fn render(&mut self, view: View, sender: &ComponentSender<Self>) {
         self.kind.set(view.kind);
+        let last = self.view.as_ref();
+        if self.menu.is_visible() && last.is_some_and(|last| last.selected != view.selected) {
+            self.menu.popdown();
+        }
         let page = self.page(&view, sender);
         page.show(&view);
         let controlled = page.controlled();
         let selected = page.selected();
         let parts = &self.parts;
-        if self.typed != view.text && parts.entry.text() != view.text {
-            self.syncing.set(true);
-            parts.entry.set_text(&view.text);
+        let shown = parts.entry.text();
+        let text = rebase(&shown, &self.typed, &view.text).unwrap_or_else(|| view.text.clone());
+        if shown != text {
+            parts.entry.set_text(&text);
             parts.entry.set_position(-1);
-            self.syncing.set(false);
         }
         self.typed.clone_from(&view.text);
         let placeholder = view
@@ -672,6 +695,10 @@ impl App {
             PageKind::List => {
                 let page = ListPage::new();
                 page.connect_activated(activated);
+                let sender = sender.input_sender().clone();
+                page.connect_more(move || {
+                    let _ = sender.send(Input::More);
+                });
                 Page::List(page)
             }
             PageKind::Grid { .. } => {
@@ -695,6 +722,9 @@ impl App {
 
     fn configure(&mut self, config: Config, sender: &ComponentSender<Self>) {
         let renamed = config.appearance.theme != self.config.appearance.theme;
+        if config.launcher != self.config.launcher {
+            self.remotes.send_replace(config.launcher.clone());
+        }
         self.config = config;
         self.styles
             .set_color_scheme(color_scheme(self.config.appearance.color_scheme));
@@ -711,6 +741,15 @@ impl App {
         self.styles.load(&self.theme);
         self.styles.set_variant(&appearance.theme_variant);
         self.styles.set_animation_speed(appearance.animation_speed);
+    }
+}
+
+fn rebase(text: &str, typed: &str, held: &str) -> Option<String> {
+    match typed.strip_suffix(held) {
+        Some(prefix) => text.strip_prefix(prefix).map(str::to_owned),
+        None => text
+            .strip_prefix(typed)
+            .map(|added| format!("{held}{added}")),
     }
 }
 
@@ -734,16 +773,12 @@ fn connect(
     window: &gtk4::Window,
     parts: &Parts,
     menu: &ActionsMenu,
-    syncing: &Rc<Cell<bool>>,
     kind: &Rc<Cell<PageKind>>,
     sender: &ComponentSender<App>,
 ) {
     let input = sender.input_sender().clone();
-    let syncing = syncing.clone();
-    parts.entry.connect_search_changed(move |entry| {
-        if !syncing.get() {
-            let _ = input.send(Input::Text(entry.text().to_string()));
-        }
+    parts.entry.connect_search_changed(move |_| {
+        let _ = input.send(Input::Text);
     });
 
     let composing = Rc::new(Cell::new(false));
@@ -782,7 +817,7 @@ fn connect(
             _ => return glib::Propagation::Proceed,
         }
         if let Some(command) = command {
-            let _ = input.send(Input::Key(command));
+            let _ = input.send(Input::Key(command, entry.text().into()));
         }
         glib::Propagation::Stop
     });
@@ -807,6 +842,46 @@ fn connect(
         let _ = input.send(Input::Outside(x, y));
     });
     window.add_controller(outside);
+}
+
+fn notify(session: &zbus::Connection, summary: String, body: &str) {
+    let session = session.clone();
+    let body = glib::markup_escape_text(&glimpse_utils::clean(body, 240)).to_string();
+    tokio::spawn(async move {
+        let sent = tokio::time::timeout(DEADLINE, async {
+            FreedesktopNotificationsProxy::new(&session)
+                .await?
+                .notify(
+                    "glimpse-launcher",
+                    0,
+                    "system-search-symbolic",
+                    &summary,
+                    &body,
+                    &[],
+                    HashMap::from([("urgency", Value::U8(1))]),
+                    -1,
+                )
+                .await
+        })
+        .await;
+        if !matches!(sent, Ok(Ok(_))) {
+            tracing::warn!(%summary, "cannot show a launcher notification");
+        }
+    });
+}
+
+fn relay<T: Send + 'static>(
+    sender: &ComponentSender<App>,
+    wrap: fn(T) -> Input,
+) -> mpsc::UnboundedSender<T> {
+    let (events, mut inbox) = mpsc::unbounded_channel();
+    let sender = sender.clone();
+    relm4::spawn(async move {
+        while let Some(event) = inbox.recv().await {
+            sender.input(wrap(event));
+        }
+    });
+    events
 }
 
 fn forward(inbox: relm4::Receiver<Input>, sender: &ComponentSender<App>) {
@@ -845,3 +920,7 @@ fn watch_styles(name: &str, current: Theme, sender: &ComponentSender<App>) -> Jo
         }
     })
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/app.rs"]
+pub(crate) mod tests;

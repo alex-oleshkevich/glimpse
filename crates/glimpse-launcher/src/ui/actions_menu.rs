@@ -126,7 +126,7 @@ fn row(action: &ActionSpec, index: usize) -> gtk4::ListBoxRow {
     super::part::<gtk4::Label>(&builder, "title").set_text(&action.title);
     let accel = match index {
         0 => Some(gettext("Enter")),
-        1 => Some(gettext("Shift+Enter")),
+        1 if !action.destructive => Some(gettext("Shift+Enter")),
         _ => None,
     };
     if let Some(accel) = accel {

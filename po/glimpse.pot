@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-23 17:53+0100\n"
+"POT-Creation-Date: 2026-12-24 14:30+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -196,11 +196,11 @@ msgid "Received “{file}”"
 msgstr ""
 
 #: crates/glimpse-agents/src/obex/notify.rs:69
-#: crates/glimpse-launcher/src/builtin/apps.rs:106
-#: crates/glimpse-launcher/src/builtin/devices.rs:91
-#: crates/glimpse-launcher/src/builtin/emoji.rs:39
-#: crates/glimpse-launcher/src/builtin/places.rs:26
-#: crates/glimpse-launcher/src/builtin/shell.rs:86
+#: crates/glimpse-launcher/src/builtin/apps.rs:135
+#: crates/glimpse-launcher/src/builtin/devices.rs:90
+#: crates/glimpse-launcher/src/builtin/emoji.rs:36
+#: crates/glimpse-launcher/src/builtin/places.rs:25
+#: crates/glimpse-launcher/src/builtin/shell.rs:82
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:220
 #: crates/glimpse-panel/src/applets/network/render.rs:103
 #: crates/glimpse-widgets/blueprints/removable_device.blp:30
@@ -428,7 +428,7 @@ msgid "Back"
 msgstr ""
 
 #: crates/glimpse-launcher/blueprints/window.blp:33
-#: crates/glimpse-launcher/src/app.rs:632
+#: crates/glimpse-launcher/src/app.rs:655
 msgid "Search apps and commands"
 msgstr ""
 
@@ -444,14 +444,14 @@ msgstr ""
 msgid "Ctrl+K"
 msgstr ""
 
-#: crates/glimpse-launcher/src/app.rs:327
-msgid "Could not open the link"
-msgstr ""
-
-#: crates/glimpse-launcher/src/app.rs:519
-#: crates/glimpse-launcher/src/app.rs:530
+#: crates/glimpse-launcher/src/app.rs:561
+#: crates/glimpse-launcher/src/app.rs:572
 #: crates/glimpse-shot/src/gui/overlay.rs:1979
 msgid "Copied"
+msgstr ""
+
+#: crates/glimpse-launcher/src/app.rs:585
+msgid "Could not open the link"
 msgstr ""
 
 #: crates/glimpse-launcher/src/builtin/answers.rs:26
@@ -477,12 +477,26 @@ msgstr ""
 msgid "Answers"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/apps.rs:324
+#: crates/glimpse-launcher/src/builtin/apps.rs:90
+#: crates/glimpse-launcher/src/builtin/windows.rs:145
+msgid "Could not switch to {window}"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/apps.rs:178
+msgid "Switch to window"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/apps.rs:185
+msgid "Remove from Recent"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/apps.rs:368
+#: crates/glimpse-launcher/src/host/mod.rs:883
 #: crates/glimpse-widgets/blueprints/audio_popover.blp:84
 msgid "Applications"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/apps.rs:372
+#: crates/glimpse-launcher/src/builtin/apps.rs:410
 msgid "Could not open {app}"
 msgstr ""
 
@@ -546,15 +560,15 @@ msgstr ""
 msgid "Clipboard"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/clipboard.rs:140
+#: crates/glimpse-launcher/src/builtin/clipboard.rs:139
 msgid "Could not copy the entry"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/clipboard.rs:160
+#: crates/glimpse-launcher/src/builtin/clipboard.rs:159
 msgid "Could not pin the entry"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/clipboard.rs:174
+#: crates/glimpse-launcher/src/builtin/clipboard.rs:173
 msgid "Could not forget the entry"
 msgstr ""
 
@@ -575,47 +589,47 @@ msgstr ""
 msgid "Color"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/devices.rs:71
+#: crates/glimpse-launcher/src/builtin/devices.rs:70
 msgid "Wi-Fi network"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/devices.rs:93
+#: crates/glimpse-launcher/src/builtin/devices.rs:92
 msgid "Mount"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/devices.rs:96
+#: crates/glimpse-launcher/src/builtin/devices.rs:95
 #: crates/glimpse-widgets/blueprints/removable_device.blp:35
 msgid "Eject"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/devices.rs:125
+#: crates/glimpse-launcher/src/builtin/devices.rs:124
 msgid "Could not connect {device}"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/devices.rs:127
+#: crates/glimpse-launcher/src/builtin/devices.rs:126
 msgid "Could not disconnect {device}"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/devices.rs:194
+#: crates/glimpse-launcher/src/builtin/devices.rs:193
 msgid "Could not mount {drive}"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/devices.rs:210
+#: crates/glimpse-launcher/src/builtin/devices.rs:209
 msgid "Could not eject {drive}"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/devices.rs:275
+#: crates/glimpse-launcher/src/builtin/devices.rs:274
 #: crates/glimpse-widgets/blueprints/power_popover.blp:116
 msgid "Devices"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/emoji.rs:34
-#: crates/glimpse-launcher/src/builtin/emoji.rs:53
-#: crates/glimpse-launcher/src/builtin/emoji.rs:65
+#: crates/glimpse-launcher/src/builtin/emoji.rs:37
+#: crates/glimpse-launcher/src/builtin/emoji.rs:47
+#: crates/glimpse-launcher/src/builtin/emoji.rs:59
 msgid "Emoji"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/emoji.rs:54
+#: crates/glimpse-launcher/src/builtin/emoji.rs:48
 msgid "Filter emoji"
 msgstr ""
 
@@ -631,40 +645,13 @@ msgstr ""
 msgid "Generators"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/glimpse.rs:42
-#: crates/glimpse-panel/src/applets/display/indicator.rs:397
-#: crates/glimpse-widgets/blueprints/display_popover.blp:50
-msgid "Night light"
-msgstr ""
-
-#: crates/glimpse-launcher/src/builtin/glimpse.rs:43
-msgid "Dark style"
-msgstr ""
-
-#: crates/glimpse-launcher/src/builtin/glimpse.rs:44
-#: crates/glimpse-panel/src/applets/notifications/render.rs:53
-msgid "Do not disturb"
-msgstr ""
-
-#: crates/glimpse-launcher/src/builtin/glimpse.rs:74
-#: crates/glimpse-launcher/src/builtin/toggles.rs:111
-#: crates/glimpse-launcher/src/builtin/toggles.rs:122
-#: crates/glimpse-launcher/src/builtin/toggles.rs:135
-#: crates/glimpse-launcher/src/builtin/toggles.rs:152
-msgid "Unavailable"
-msgstr ""
-
-#: crates/glimpse-launcher/src/builtin/glimpse.rs:240
-msgid "Quick settings"
-msgstr ""
-
-#: crates/glimpse-launcher/src/builtin/media.rs:37
+#: crates/glimpse-launcher/src/builtin/media.rs:36
 #: crates/glimpse-widgets/src/lib.rs:325
 #: crates/glimpse-widgets/src/printing_popover/mod.rs:121
 msgid "Pause"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/media.rs:39
+#: crates/glimpse-launcher/src/builtin/media.rs:38
 #: crates/glimpse-widgets/blueprints/player_row.blp:16
 #: crates/glimpse-widgets/blueprints/track_card.blp:64
 #: crates/glimpse-widgets/blueprints/transport.blp:42
@@ -672,23 +659,23 @@ msgstr ""
 msgid "Play"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/media.rs:44
+#: crates/glimpse-launcher/src/builtin/media.rs:43
 msgid "Next track"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/media.rs:49
+#: crates/glimpse-launcher/src/builtin/media.rs:48
 msgid "Previous track"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/media.rs:99
+#: crates/glimpse-launcher/src/builtin/media.rs:98
 msgid "Media"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/media.rs:164
+#: crates/glimpse-launcher/src/builtin/media.rs:162
 msgid "Could not control {player}"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/mod.rs:324
+#: crates/glimpse-launcher/src/builtin/mod.rs:304
 msgid "Could not change {setting}"
 msgstr ""
 
@@ -713,7 +700,7 @@ msgstr ""
 msgid "Phone"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/phone.rs:123
+#: crates/glimpse-launcher/src/builtin/phone.rs:122
 msgid "Could not reach {device}"
 msgstr ""
 
@@ -723,7 +710,11 @@ msgstr ""
 msgid "Home"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/places.rs:49
+#: crates/glimpse-launcher/src/builtin/places.rs:28
+msgid "Copy path"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/places.rs:52
 #: crates/glimpse-panel/src/applets/places/indicator.rs:64
 #: crates/glimpse-panel/src/applets/places/indicator.rs:84
 #: crates/glimpse-panel/src/applets/places/render.rs:20
@@ -757,8 +748,8 @@ msgid "Shut down"
 msgstr ""
 
 #: crates/glimpse-launcher/src/builtin/session.rs:76
-#: crates/glimpse-launcher/src/builtin/toggles.rs:115
-#: crates/glimpse-launcher/src/builtin/toggles.rs:126
+#: crates/glimpse-launcher/src/builtin/toggles.rs:176
+#: crates/glimpse-launcher/src/builtin/toggles.rs:187
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:218
 msgid "Blocked"
 msgstr ""
@@ -769,7 +760,7 @@ msgstr ""
 msgid "Session"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/session.rs:135
+#: crates/glimpse-launcher/src/builtin/session.rs:134
 msgid "{action} failed"
 msgstr ""
 
@@ -789,27 +780,42 @@ msgstr ""
 msgid "Shell"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/shell.rs:81
-#: crates/glimpse-launcher/src/builtin/shell.rs:108
+#: crates/glimpse-launcher/src/builtin/shell.rs:83
+#: crates/glimpse-launcher/src/builtin/shell.rs:101
 msgid "Shell history"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/shell.rs:109
+#: crates/glimpse-launcher/src/builtin/shell.rs:102
 msgid "Filter history"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/shell.rs:127
+#: crates/glimpse-launcher/src/builtin/shell.rs:120
 msgid "Could not run the command"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/toggles.rs:62
+#: crates/glimpse-launcher/src/builtin/toggles.rs:75
+#: crates/glimpse-panel/src/applets/display/indicator.rs:397
+#: crates/glimpse-widgets/blueprints/display_popover.blp:50
+msgid "Night light"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/toggles.rs:76
+msgid "Dark style"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/toggles.rs:77
+#: crates/glimpse-panel/src/applets/notifications/render.rs:53
+msgid "Do not disturb"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/toggles.rs:78
 #: crates/glimpse-panel/src/applets/network/indicator.rs:151
 #: crates/glimpse-widgets/blueprints/network_popover.blp:16
 #: crates/glimpse-widgets/blueprints/network_popover.blp:54
 msgid "Wi-Fi"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/toggles.rs:63
+#: crates/glimpse-launcher/src/builtin/toggles.rs:79
 #: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:271
 #: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:296
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:61
@@ -817,33 +823,38 @@ msgstr ""
 msgid "Bluetooth"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/toggles.rs:64
+#: crates/glimpse-launcher/src/builtin/toggles.rs:80
 #: crates/glimpse-widgets/blueprints/idle_popover.blp:16
 #: crates/glimpse-widgets/blueprints/power_popover.blp:73
 #: crates/glimpse-widgets/blueprints/power_popover.blp:80
 msgid "Keep awake"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/toggles.rs:65
+#: crates/glimpse-launcher/src/builtin/toggles.rs:81
 msgid "Mute speaker"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/toggles.rs:66
+#: crates/glimpse-launcher/src/builtin/toggles.rs:82
 #: crates/glimpse-widgets/blueprints/privacy_popover.blp:33
 msgid "Mute microphone"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/toggles.rs:177
-#: crates/glimpse-launcher/src/builtin/toggles.rs:354
+#: crates/glimpse-launcher/src/builtin/toggles.rs:128
+#: crates/glimpse-launcher/src/builtin/toggles.rs:196
+msgid "Unavailable"
+msgstr ""
+
+#: crates/glimpse-launcher/src/builtin/toggles.rs:235
+#: crates/glimpse-launcher/src/builtin/toggles.rs:451
 msgid "Power profile"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/toggles.rs:317
-msgid "Toggles"
+#: crates/glimpse-launcher/src/builtin/toggles.rs:397
+msgid "Quick settings"
 msgstr ""
 
 #: crates/glimpse-launcher/src/builtin/windows.rs:25
-#: crates/glimpse-launcher/src/builtin/windows.rs:142
+#: crates/glimpse-launcher/src/builtin/windows.rs:141
 #: crates/glimpse-widgets/blueprints/shot_capture_page.blp:69
 #: crates/glimpse-widgets/blueprints/shot_capture_page.blp:85
 #: crates/glimpse-widgets/blueprints/shot_capture_page.blp:129
@@ -860,41 +871,34 @@ msgstr ""
 msgid "Windows"
 msgstr ""
 
-#: crates/glimpse-launcher/src/builtin/windows.rs:146
-msgid "Could not switch to {window}"
-msgstr ""
-
-#: crates/glimpse-launcher/src/host/mod.rs:965
+#: crates/glimpse-launcher/src/host/mod.rs:881
 #: crates/glimpse-panel/src/applets/clock/popover.rs:30
 #: crates/glimpse-panel/src/applets/weather/render.rs:111
 #: crates/glimpse-widgets/blueprints/calendar.blp:43
 msgid "Today"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:966
+#: crates/glimpse-launcher/src/host/mod.rs:882
 #: crates/glimpse-widgets/blueprints/clipboard_popover.blp:44
 msgid "Recent"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:967
+#: crates/glimpse-launcher/src/host/mod.rs:884
 #: crates/glimpse-widgets/blueprints/calendar_popover.blp:46
 msgid "World clock"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:968
+#: crates/glimpse-launcher/src/host/mod.rs:885
 msgid "Suggestions"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:1054
+#: crates/glimpse-launcher/src/host/mod.rs:964
 #: crates/glimpse-widgets/src/printing_popover/mod.rs:123
 msgid "Retry"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:1056
-msgid "Results from this plugin are missing"
-msgstr ""
-
-#: crates/glimpse-launcher/src/host/mod.rs:1064
+#: crates/glimpse-launcher/src/host/mod.rs:974
+#: crates/glimpse-launcher/src/remote/plugin.rs:60
 msgid "{plugin} did not answer"
 msgstr ""
 
@@ -906,27 +910,24 @@ msgstr ""
 msgid "Shift+Enter"
 msgstr ""
 
-#: crates/glimpse-launcher/src/ui/grid_page.rs:261
-#: crates/glimpse-launcher/src/ui/list_page.rs:134
-msgid "No results"
-msgstr ""
-
-#: crates/glimpse-launcher/src/ui/grid_page.rs:262
-#: crates/glimpse-launcher/src/ui/list_page.rs:135
-msgid "Press Esc to clear the search."
-msgstr ""
-
-#: crates/glimpse-launcher/src/ui/grid_page.rs:264
-#: crates/glimpse-launcher/src/ui/list_page.rs:132
-msgid "Nothing here yet"
-msgstr ""
-
-#: crates/glimpse-launcher/src/ui/list_page.rs:352
+#: crates/glimpse-launcher/src/ui/list_page.rs:376
 msgid "off"
 msgstr ""
 
-#: crates/glimpse-launcher/src/ui/list_page.rs:352
+#: crates/glimpse-launcher/src/ui/list_page.rs:376
 msgid "on"
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/mod.rs:36
+msgid "Nothing here yet"
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/mod.rs:38
+msgid "No results"
+msgstr ""
+
+#: crates/glimpse-launcher/src/ui/mod.rs:39
+msgid "Press Esc to clear the search."
 msgstr ""
 
 #: crates/glimpse-lens/src/session.rs:239

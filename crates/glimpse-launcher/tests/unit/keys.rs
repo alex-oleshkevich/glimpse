@@ -1,14 +1,17 @@
 use gtk4::gdk::{Key, ModifierType};
 
 use super::{Command, map};
-use crate::host::PageKind;
+use crate::host::{PageKind, Step};
 
 const NONE: ModifierType = ModifierType::empty();
 const GRID: PageKind = PageKind::Grid { columns: 8 };
 
 #[test]
 fn left_and_right_move_cells_only_in_an_empty_grid() {
-    assert_eq!(map(Key::Left, NONE, true, GRID, false), Some(Command::Left));
+    assert_eq!(
+        map(Key::Left, NONE, true, GRID, false),
+        Some(Command::Step(Step::Left))
+    );
     assert_eq!(map(Key::Right, NONE, false, GRID, false), None);
     assert_eq!(map(Key::Right, NONE, true, PageKind::List, false), None);
 }
@@ -18,11 +21,11 @@ fn control_up_and_down_step_between_groups() {
     let control = ModifierType::CONTROL_MASK;
     assert_eq!(
         map(Key::Up, control, false, PageKind::List, false),
-        Some(Command::PreviousGroup)
+        Some(Command::Step(Step::PreviousGroup))
     );
     assert_eq!(
         map(Key::Down, control, false, PageKind::List, false),
-        Some(Command::NextGroup)
+        Some(Command::Step(Step::NextGroup))
     );
 }
 

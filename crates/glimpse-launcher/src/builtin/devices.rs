@@ -7,11 +7,10 @@ use glimpse_services::{
     RemovableState, removable_drive_icon, removable_main_volume, removable_shown,
 };
 
-use super::glimpse::CONFIRM;
-use super::{Lease, Started, file_uri, matching, settle, strings, toggle};
+use super::{CONFIRM, Lease, Started, file_uri, matching, settle, strings, toggle};
 use crate::host::{
     ActionSpec, ActivationId, Effect, Kind, Manifest, Outcome, Plugin, PluginId, Query, RowSpec,
-    Scope, Sink,
+    Sink,
 };
 
 pub const ID: PluginId = "devices";
@@ -116,7 +115,7 @@ pub fn connected(mut rows: Vec<RowSpec>) -> Vec<RowSpec> {
 
 fn republish(sink: &Sink, key: &str, rows: Vec<RowSpec>) {
     if let Some(row) = published(sink, rows, key) {
-        sink.update(Scope::Root, vec![row]);
+        sink.update(vec![row]);
     }
 }
 
@@ -132,7 +131,7 @@ fn connection_failed(on: bool, name: &str) -> Outcome {
 fn published(sink: &Sink, rows: Vec<RowSpec>, key: &str) -> Option<RowSpec> {
     let row = rows.into_iter().find(|row| row.key == key);
     if row.is_none() {
-        sink.remove(Scope::Root, vec![key.to_owned()]);
+        sink.remove(vec![key.to_owned()]);
     }
     row
 }
@@ -210,7 +209,7 @@ impl Devices {
                         gettext("Could not eject {drive}").replace("{drive}", &drive.name),
                     );
                 }
-                sink.remove(Scope::Root, vec![key.to_owned()]);
+                sink.remove(vec![key.to_owned()]);
                 Outcome::Keep
             }
             _ => Outcome::Keep,
@@ -273,7 +272,6 @@ impl Plugin for Devices {
         Manifest {
             id: ID,
             title: gettext("Devices"),
-            icon: "drive-removable-media-symbolic".to_owned(),
             prefix: None,
             priority: 66,
             global: true,

@@ -32,4 +32,8 @@ fn places_rows_open_file_uris() {
         rows[0].actions[0].effect,
         Effect::Open("file:///home/u".to_owned())
     );
+    assert_eq!(
+        rows[0].actions[1].effect,
+        Effect::Copy("/home/u".to_owned())
+    );
 }
