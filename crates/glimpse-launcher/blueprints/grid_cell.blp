@@ -7,8 +7,19 @@ template $GridCell: Gtk.Widget {
     "grid-cell",
   ]
 
+  Gtk.Image icon {
+    accessible-role: presentation;
+    visible: false;
+
+    styles [
+      "grid-cell__icon",
+    ]
+  }
+
   Gtk.Label glyph {
     accessible-role: presentation;
+    ellipsize: end;
+    single-line-mode: true;
 
     styles [
       "grid-cell__glyph",

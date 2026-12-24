@@ -64,7 +64,6 @@ impl Plugin for Shell {
         Manifest {
             id: "shell",
             title: gettext("Shell"),
-            icon: "utilities-terminal-symbolic".to_owned(),
             prefix: Some(">"),
             priority: 60,
             global: false,
@@ -78,17 +77,10 @@ impl Plugin for Shell {
         } else if self.history_lines().is_empty() {
             Vec::new()
         } else {
-            let title = gettext("Shell history");
             vec![RowSpec {
                 icon: Some("document-open-recent-symbolic".to_owned()),
-                actions: vec![ActionSpec::new(
-                    "open",
-                    gettext("Open"),
-                    Effect::Push {
-                        title: title.clone(),
-                    },
-                )],
-                ..RowSpec::new(HISTORY_KEY, Kind::Menu, title)
+                actions: vec![ActionSpec::new("open", gettext("Open"), Effect::Push)],
+                ..RowSpec::new(HISTORY_KEY, Kind::Menu, gettext("Shell history"))
             }]
         };
         sink.answer(&query, rows);
@@ -104,6 +96,7 @@ impl Plugin for Shell {
             return sink.send(Event::Push {
                 activation,
                 page: PageSpec {
+                    key: HISTORY_KEY.to_owned(),
                     kind: PageKind::List,
                     title: gettext("Shell history"),
                     placeholder: gettext("Filter history"),

@@ -6,7 +6,6 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local, NaiveDate};
 use serde::Deserialize;
-use tokio::sync::watch;
 
 const URL: &str = "https://api.frankfurter.dev/v1/latest";
 const AGENT: &str = concat!("glimpse/", env!("CARGO_PKG_VERSION"));
@@ -23,7 +22,6 @@ pub struct Table {
 struct State {
     table: Option<(NaiveDate, Table)>,
     failed: Option<Instant>,
-    flight: Option<watch::Receiver<()>>,
 }
 
 impl State {
@@ -36,6 +34,7 @@ impl State {
 #[derive(Clone)]
 pub struct Rates {
     state: Arc<Mutex<State>>,
+    turn: Arc<tokio::sync::Mutex<()>>,
     path: Option<PathBuf>,
     url: String,
 }
@@ -78,6 +77,7 @@ impl Rates {
     fn at(path: Option<PathBuf>, url: String) -> Self {
         Self {
             state: Arc::default(),
+            turn: Arc::default(),
             path,
             url,
         }
@@ -94,30 +94,19 @@ impl Rates {
     }
 
     pub async fn ensure(&self) -> bool {
-        let mut flight = {
-            let mut state = lock(&self.state);
-            if state.fresh() {
-                return true;
+        let rates = self.clone();
+        let landed = tokio::spawn(async move {
+            let _turn = rates.turn.lock().await;
+            let settled = {
+                let state = lock(&rates.state);
+                state.fresh() || state.failed.is_some_and(|at| at.elapsed() < RETRY)
+            };
+            if !settled {
+                rates.load().await;
             }
-            match &state.flight {
-                Some(flight) if flight.has_changed().is_ok() => flight.clone(),
-                _ if state.failed.is_some_and(|at| at.elapsed() < RETRY) => {
-                    return false;
-                }
-                _ => {
-                    let (landed, flight) = watch::channel(());
-                    state.flight = Some(flight.clone());
-                    let rates = self.clone();
-                    tokio::spawn(async move {
-                        rates.load().await;
-                        drop(landed);
-                    });
-                    flight
-                }
-            }
-        };
-        let _ = flight.changed().await;
-        lock(&self.state).table.is_some()
+            lock(&rates.state).table.is_some()
+        });
+        landed.await.unwrap_or(false)
     }
 
     async fn load(&self) {

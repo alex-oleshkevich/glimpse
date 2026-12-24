@@ -10,7 +10,9 @@ use zbus::zvariant::{DynamicDeserialize, DynamicType};
 use zbus::{Connection, Message, Proxy, fdo};
 
 use super::{MESSAGE_BYTES, wire};
-use crate::host::{ActivationId, Manifest, Outcome, Plugin, Query, Scope, Sink, admit_text};
+use crate::host::{ActivationId, Event, Manifest, Outcome, Plugin, Query, Sink, admit_text};
+
+const NO_REPLY: &str = "org.freedesktop.DBus.Error.NoReply";
 
 pub struct Remote {
     manifest: Manifest,
@@ -53,7 +55,7 @@ impl Remote {
     ) -> zbus::Result<Message> {
         let reply = self.proxy.call_method(member, body).await?;
         if reply.primary_header().body_len() > MESSAGE_BYTES {
-            return Err(zbus::Error::Failure("the reply is over 64 KiB".to_owned()));
+            return Err(zbus::Error::Failure("the reply is over 256 KiB".to_owned()));
         }
         Ok(reply)
     }
@@ -64,13 +66,15 @@ impl Remote {
         R: for<'d> DynamicDeserialize<'d>,
     {
         let title = &self.manifest.title;
+        let silent = || gettext("{plugin} did not answer").replace("{plugin}", title);
         let Ok(reply) = timeout(DEADLINE, self.call(member, body)).await else {
-            return Err(gettext("{plugin} did not answer").replace("{plugin}", title));
+            return Err(silent());
         };
         reply
             .and_then(|reply| reply.body().deserialize())
             .map_err(|error| {
                 let reason = match error {
+                    zbus::Error::MethodError(name, ..) if name == NO_REPLY => return silent(),
                     zbus::Error::MethodError(_, Some(reason), _) => reason,
                     error => error.to_string(),
                 };
@@ -85,16 +89,18 @@ impl Plugin for Remote {
     }
 
     async fn query(&self, query: Query, sink: Sink) {
-        let start = query.text.is_empty();
+        let start = query.page.is_none() && query.text.is_empty();
         let reply = if start {
             self.call("Start", &()).await
         } else {
             let text = self
                 .manifest
                 .prefix
+                .filter(|_| query.page.is_none())
                 .and_then(|prefix| query.text.strip_prefix(prefix))
                 .unwrap_or(&query.text);
-            self.call("Query", &(text,)).await
+            let page = query.page.as_deref().unwrap_or_default();
+            self.call("Query", &(page, text)).await
         };
         let plugin = self.manifest.id;
         let records = match reply.and_then(|reply| reply.body().deserialize()) {
@@ -116,17 +122,24 @@ impl Plugin for Remote {
     }
 
     async fn activate(&self, activation: ActivationId, key: String, action: String, sink: Sink) {
-        let reply = self.ask("Activate", &(key, action)).await;
-        sink.finish(
-            activation,
-            reply.map_or_else(Outcome::Failed, wire::outcome),
-        );
+        let mut reply = match self.ask("Activate", &(key, action)).await {
+            Ok(reply) => reply,
+            Err(message) => return sink.finish(activation, Outcome::Failed(message)),
+        };
+        match wire::page(&mut reply) {
+            Some((page, rows)) => sink.send(Event::Push {
+                activation,
+                page,
+                rows,
+            }),
+            None => sink.finish(activation, wire::outcome(reply)),
+        }
     }
 
     async fn toggle(&self, activation: ActivationId, key: String, on: bool, sink: Sink) {
         let outcome = match self.ask("Toggle", &(key, on)).await {
             Ok(records) => {
-                sink.update(Scope::Root, wire::rows(records));
+                sink.update(wire::rows(records));
                 Outcome::Keep
             }
             Err(message) => Outcome::Failed(message),

@@ -21,11 +21,14 @@ pub fn rows(state: &PlacesState) -> Vec<RowSpec> {
             RowSpec {
                 icon: Some(place.kind.icon_name().to_owned()),
                 keywords: vec![place.path.display().to_string()],
-                actions: vec![ActionSpec::new(
-                    "open",
-                    gettext("Open"),
-                    Effect::Open(file_uri(&place.path)),
-                )],
+                actions: vec![
+                    ActionSpec::new("open", gettext("Open"), Effect::Open(file_uri(&place.path))),
+                    ActionSpec::new(
+                        "copy",
+                        gettext("Copy path"),
+                        Effect::Copy(place.path.display().to_string()),
+                    ),
+                ],
                 ..RowSpec::new(format!("place-{index}"), Kind::Menu, title)
             }
         })
@@ -47,7 +50,6 @@ impl Plugin for Places {
         Manifest {
             id: ID,
             title: gettext("Places"),
-            icon: "folder-symbolic".to_owned(),
             prefix: None,
             priority: 62,
             global: true,

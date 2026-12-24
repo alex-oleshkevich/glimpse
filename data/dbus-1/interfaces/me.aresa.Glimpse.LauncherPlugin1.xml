@@ -4,6 +4,7 @@
       <arg type="aa{sv}" direction="out"/>
     </method>
     <method name="Query">
+      <arg name="page" type="s" direction="in"/>
       <arg name="text" type="s" direction="in"/>
       <arg type="aa{sv}" direction="out"/>
     </method>

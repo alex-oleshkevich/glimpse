@@ -109,7 +109,10 @@ async fn a_failed_fetch_answers_from_a_stale_cache() {
     let rates = Rates::at(Some(path.clone()), NOWHERE.to_owned());
     assert!(rates.ensure().await);
     assert_eq!(convert(&rates).as_deref(), Some("approx. 85.47008548 EUR"));
-    assert!(!rates.ensure().await);
+    let failed = lock(&rates.state).failed;
+    assert!(failed.is_some());
+    assert!(rates.ensure().await);
+    assert_eq!(lock(&rates.state).failed, failed);
     discard(&path);
 }
 

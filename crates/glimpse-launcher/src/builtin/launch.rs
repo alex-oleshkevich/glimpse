@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::os::fd::BorrowedFd;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use gio::glib;
 use gio_unix::{DesktopAppInfo, prelude::*};
@@ -13,7 +13,7 @@ enum Start {
     Spawn(Vec<String>, Option<PathBuf>),
 }
 
-pub async fn open(id: String, token: Option<String>) -> Result<(), String> {
+pub async fn open(id: String, action: Option<String>, token: Option<String>) -> Result<(), String> {
     let program = id.strip_suffix(".desktop").unwrap_or(&id).to_owned();
     let terminal_token = token.clone();
     let start = tokio::task::spawn_blocking(move || {
@@ -23,10 +23,12 @@ pub async fn open(id: String, token: Option<String>) -> Result<(), String> {
                 .map(Start::Adopt)
                 .map_err(|error| error.to_string());
         }
-        let exec = info
-            .string("Exec")
-            .ok_or_else(|| "the entry has no Exec".to_owned())?;
         let filename = info.filename().unwrap_or_default();
+        let exec = match action {
+            None => info.string("Exec"),
+            Some(action) => action_exec(&filename, &action),
+        }
+        .ok_or_else(|| "the entry has no Exec".to_owned())?;
         let icon = info.string("Icon");
         let argv = exec_expand(&exec, &info.name(), icon.as_deref(), &filename)?;
         let cwd = info
@@ -52,6 +54,13 @@ pub async fn open(id: String, token: Option<String>) -> Result<(), String> {
         .await
         .map_err(|error| error.to_string()),
     }
+}
+
+fn action_exec(path: &Path, action: &str) -> Option<glib::GString> {
+    let file = glib::KeyFile::new();
+    file.load_from_file(path, glib::KeyFileFlags::NONE).ok()?;
+    file.string(&format!("Desktop Action {action}"), "Exec")
+        .ok()
 }
 
 pub async fn run(line: String, terminal: bool, token: Option<String>) -> Result<(), String> {

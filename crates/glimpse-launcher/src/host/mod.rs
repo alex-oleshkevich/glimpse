@@ -9,26 +9,26 @@ use std::time::Duration;
 
 use gettextrs::gettext;
 use tokio::sync::mpsc;
-use tokio::task::JoinHandle;
+use tokio::task::JoinSet;
 
 pub use plugin::{
-    ActivationId, Envelope, Event, Generation, Manifest, Outcome, PageId, Plugin, PluginHandle,
-    PluginId, Query, QueryId, Scope, Sink,
+    ActivationId, Envelope, Event, Manifest, Outcome, PageId, Plugin, PluginHandle, PluginId,
+    Query, QueryId, Scope, Sink,
 };
 pub use rank::Ranker;
 pub use row::{
     ActionSpec, Effect, Filter, Group, Kind, PageKind, PageSpec, RowSpec, Tone, admit, admit_page,
-    admit_text,
+    admit_text, valid_key,
 };
 
 pub const ROOT_ROWS_MAX: usize = 50;
+const LIST_ROWS_MAX: usize = 500;
+const GRID_ROWS_MAX: usize = 2_000;
 pub const SUGGESTIONS_MAX: usize = 8;
 const STACK_MAX: usize = 8;
-const SPIN_AFTER: Duration = Duration::from_millis(250);
-const SECTION_AFTER: Duration = Duration::from_secs(1);
+const SPIN_AFTER: Duration = Duration::from_secs(1);
 const TIMEOUT_AFTER: Duration = Duration::from_secs(3);
 const TIMEOUT_KEY: &str = "\0timeout";
-const START: QueryId = QueryId(0);
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RowKey {
@@ -39,6 +39,7 @@ pub struct RowKey {
 #[derive(Clone, Debug)]
 pub struct View {
     pub scope: Scope,
+    pub query: QueryId,
     pub title: Option<String>,
     pub placeholder: Option<String>,
     pub text: String,
@@ -89,14 +90,12 @@ pub enum Empty {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TickKind {
-    BarSpinner,
-    SectionSpinner,
+    Spinner,
     Timeout,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tick {
-    pub generation: Generation,
     pub query: QueryId,
     pub kind: TickKind,
 }
@@ -105,7 +104,7 @@ pub struct Tick {
 pub enum Command {
     Copy(String),
     Secret(String),
-    Open(String),
+    Open(String, PluginId, ActivationId),
     Status(String),
     Notify(String),
     Hide,
@@ -117,8 +116,8 @@ pub enum Step {
     Down,
     Left,
     Right,
-    PageUp(usize),
-    PageDown(usize),
+    PageUp,
+    PageDown,
     Nth(u8),
     PreviousGroup,
     NextGroup,
@@ -135,14 +134,11 @@ struct Level {
     displayed: Vec<RowKey>,
     sections: Vec<usize>,
     prefixed: bool,
-    asked: u64,
-    answered: HashSet<PluginId>,
     pending: HashSet<PluginId>,
     spinning: bool,
-    waiting: bool,
-    failed: HashMap<PluginId, RowSpec>,
+    rows: HashMap<PluginId, Vec<RowSpec>>,
     activations: Vec<(ActivationId, PluginId)>,
-    timers: Vec<JoinHandle<()>>,
+    timers: JoinSet<()>,
 }
 
 impl Level {
@@ -158,20 +154,23 @@ impl Level {
             displayed: Vec::new(),
             sections: Vec::new(),
             prefixed: false,
-            asked: 0,
-            answered: HashSet::new(),
             pending: HashSet::new(),
             spinning: false,
-            waiting: false,
-            failed: HashMap::new(),
+            rows: HashMap::new(),
             activations: Vec::new(),
-            timers: Vec::new(),
+            timers: JoinSet::new(),
         }
     }
 
-    fn stop_timers(&mut self) {
-        for timer in self.timers.drain(..) {
-            timer.abort();
+    fn page_key(&self) -> Option<String> {
+        self.page.as_ref().map(|page| page.key.clone())
+    }
+
+    fn rows_max(&self) -> usize {
+        match self.page.as_ref().map(|page| page.kind) {
+            None => ROOT_ROWS_MAX,
+            Some(PageKind::List) => LIST_ROWS_MAX,
+            Some(PageKind::Grid { .. }) => GRID_ROWS_MAX,
         }
     }
 
@@ -187,12 +186,10 @@ pub struct Host {
     plugins: Vec<PluginHandle>,
     ticks: mpsc::UnboundedSender<Tick>,
     ranker: Ranker,
-    generation: Generation,
     counter: u64,
+    start: QueryId,
     stack: Vec<Level>,
-    rows: HashMap<(PluginId, Scope), Vec<RowSpec>>,
-    toggles: HashMap<(Scope, RowKey), (ActivationId, bool, QueryId)>,
-    turns: u64,
+    toggles: HashMap<RowKey, (ActivationId, bool, QueryId)>,
     start_rows: HashMap<PluginId, Vec<RowSpec>>,
     start_done: HashSet<PluginId>,
 }
@@ -200,16 +197,15 @@ pub struct Host {
 impl Host {
     pub fn new(mut plugins: Vec<PluginHandle>, ticks: mpsc::UnboundedSender<Tick>) -> Self {
         plugins.sort_by_key(|plugin| Reverse(plugin.manifest.priority));
-        let mut host = Self {
+        let start = QueryId(0);
+        let host = Self {
             plugins,
             ticks,
             ranker: Ranker::new(),
-            generation: Generation(0),
             counter: 0,
-            stack: vec![Level::new(Scope::Root, START)],
-            rows: HashMap::new(),
+            start,
+            stack: vec![Level::new(Scope::Root, start)],
             toggles: HashMap::new(),
-            turns: 0,
             start_rows: HashMap::new(),
             start_done: HashSet::new(),
         };
@@ -221,28 +217,42 @@ impl Host {
         let Manifest { id, priority, .. } = plugin.manifest;
         self.detach(id);
         if shown {
-            plugin.visibility(true, self.generation);
+            plugin.visibility(true);
         }
         let at = self
             .plugins
             .partition_point(|held| held.manifest.priority >= priority);
         self.plugins.insert(at, plugin);
-        self.ask(id);
-    }
-
-    pub fn detach(&mut self, id: PluginId) {
-        self.plugins.retain(|plugin| plugin.manifest.id != id);
-        self.start_rows.remove(id);
-        self.start_done.remove(id);
-        self.rows.retain(|(plugin, _), _| *plugin != id);
-        self.toggles.retain(|(_, key), _| key.plugin != id);
-        for level in &mut self.stack {
-            level.pending.remove(id);
-            level.failed.remove(id);
+        let root = &self.stack[0];
+        if root.text.is_empty() || !targets(&self.plugins, root, &root.text).contains(&id) {
+            self.ask(id);
+        } else if !root.rows.contains_key(id) {
+            self.stack[0].pending.insert(id);
+            self.retry(0, id);
         }
     }
 
-    fn ask_start(&mut self) {
+    pub fn detach(&mut self, id: PluginId) {
+        let held = self.plugins.iter().position(|held| held.manifest.id == id);
+        let Some(at) = held else {
+            return;
+        };
+        let left = self.plugins.remove(at);
+        self.start_rows.remove(id);
+        self.start_done.remove(id);
+        self.toggles.retain(|key, _| key.plugin != id);
+        for level in &mut self.stack {
+            let rows = level.rows.remove(id);
+            if level.pending.remove(id) || rows.is_some_and(|rows| timed_out(&rows)) {
+                level.rows.insert(id, vec![timeout_row(&left.manifest)]);
+            }
+        }
+        if self.top().owner == Some(id) {
+            while self.pop().is_some() {}
+        }
+    }
+
+    fn ask_start(&self) {
         for id in targets(&self.plugins, &self.stack[0], "") {
             if !self.start_done.contains(&id) && !self.stack[0].pending.contains(id) {
                 self.ask(id);
@@ -250,19 +260,13 @@ impl Host {
         }
     }
 
-    fn ask(&mut self, id: PluginId) {
-        let activation = ActivationId(self.next());
-        self.stack[0].activations.push((activation, id));
+    fn ask(&self, id: PluginId) {
         if let Some(plugin) = self.plugin(id) {
-            plugin.query(
-                Query {
-                    id: START,
-                    scope: Scope::Root,
-                    text: String::new(),
-                    activation,
-                },
-                self.generation,
-            );
+            plugin.query(Query {
+                id: self.start,
+                page: None,
+                text: String::new(),
+            });
         }
     }
 
@@ -270,14 +274,10 @@ impl Host {
         &self.top().text
     }
 
-    pub fn turns(&self) -> u64 {
-        self.turns
-    }
-
     pub fn shown(&mut self, query: Option<&str>) {
-        self.generation.0 += 1;
+        self.start = QueryId(self.next());
         for plugin in &self.plugins {
-            plugin.visibility(true, self.generation);
+            plugin.visibility(true);
         }
         self.start_done.clear();
         let query = query.unwrap_or_default();
@@ -288,21 +288,12 @@ impl Host {
     }
 
     pub fn hidden(&mut self) {
-        while self.stack.len() > 1 {
-            self.drop_top();
-        }
-        let query = self.stack[0].query;
-        self.stack[0].stop_timers();
-        for plugin in &self.plugins {
-            if query != START {
-                plugin.cancel(query);
-            }
-            plugin.visibility(false, self.generation);
-        }
-        self.generation.0 += 1;
-        self.stack[0] = Level::new(Scope::Root, START);
-        self.rows.clear();
+        self.start = QueryId(self.next());
+        self.stack = vec![Level::new(Scope::Root, self.start)];
         self.toggles.clear();
+        for plugin in &self.plugins {
+            plugin.visibility(false);
+        }
     }
 
     pub fn search(&mut self, text: &str) {
@@ -314,53 +305,37 @@ impl Host {
             .and_then(|owner| self.unprefixed(owner, text))
             .unwrap_or(text);
         let start = top == 0 && text.is_empty();
-        let id = if start { START } else { QueryId(self.next()) };
-        let generation = self.generation;
-        let targets = targets(&self.plugins, &self.stack[top], text);
-        let activations: Vec<(ActivationId, PluginId)> = targets
-            .iter()
-            .filter(|_| !start)
-            .map(|plugin| (ActivationId(self.next()), *plugin))
-            .collect();
+        let targets = targets(&self.plugins, level, text);
+        let id = if start {
+            self.start
+        } else {
+            QueryId(self.next())
+        };
         let level = &mut self.stack[top];
-        let previous = level.query;
-        level.stop_timers();
+        level.timers.abort_all();
         level.text = text.to_owned();
         level.query = id;
         level.selected = None;
         level.navigated = false;
-        level.answered.clear();
         level.pending.clear();
-        level.failed.clear();
+        level.rows.retain(|_, rows| !timed_out(rows));
         level.spinning = false;
-        level.waiting = false;
-        level.activations.clone_from(&activations);
-        level.asked = self.counter;
+        level.activations.clear();
         for plugin in &self.plugins {
             let plugin_id = plugin.manifest.id;
-            let target = activations.iter().find(|(_, id)| *id == plugin_id);
-            if let (false, Some((activation, _))) = (start, target) {
+            if !start && targets.contains(&plugin_id) {
                 level.pending.insert(plugin_id);
-                plugin.query(
-                    Query {
-                        id,
-                        scope: level.scope,
-                        text: text.to_owned(),
-                        activation: *activation,
-                    },
-                    generation,
-                );
-            } else {
-                if previous != START {
-                    plugin.cancel(previous);
-                }
-                if level.owner.is_none() {
-                    self.rows.remove(&(plugin_id, level.scope));
-                }
+                plugin.query(Query {
+                    id,
+                    page: level.page_key(),
+                    text: text.to_owned(),
+                });
+            } else if level.owner.is_none() {
+                level.rows.remove(plugin_id);
             }
         }
         if !level.pending.is_empty() {
-            level.timers = arm(&self.ticks, generation, id);
+            level.timers = arm(&self.ticks, id);
         }
         if start {
             self.ask_start();
@@ -378,7 +353,7 @@ impl Host {
         Some(moved)
     }
 
-    pub fn navigate(&mut self, step: Step) -> Option<()> {
+    pub fn navigate(&mut self, step: Step, page: usize) -> Option<()> {
         let level = self.top_mut();
         let count = level.displayed.len();
         if count == 0 {
@@ -398,8 +373,8 @@ impl Host {
             Step::Down => at,
             Step::Left => at.saturating_sub(1),
             Step::Right => (at + 1).min(last),
-            Step::PageUp(rows) => at.saturating_sub(rows.max(1)),
-            Step::PageDown(rows) => (at + rows.max(1)).min(last),
+            Step::PageUp => at.saturating_sub(page.max(1)),
+            Step::PageDown => (at + page.max(1)).min(last),
             Step::Nth(nth) => {
                 let index = usize::from(nth).checked_sub(1)?;
                 if index > last {
@@ -429,41 +404,15 @@ impl Host {
     }
 
     pub fn apply(&mut self, envelope: Envelope) -> (Option<()>, Option<Command>) {
-        let live = matches!(envelope.event, Event::Publish { query, .. } if query != Some(START));
-        if !live && envelope.generation != self.generation {
-            if let Event::Finished {
-                outcome: Outcome::Failed(message),
-                ..
-            } = &envelope.event
-            {
-                return (None, Some(Command::Notify(admit_text(message))));
-            }
-            if let Event::Push { activation, .. } = envelope.event
-                && let Some(plugin) = self.plugin(envelope.from)
-            {
-                plugin.page_opened(activation, None);
-            }
-            return (None, None);
-        }
         let from = envelope.from;
         match envelope.event {
-            Event::Publish {
-                scope,
-                query,
-                rows,
-                remove,
-                done,
-            } => (self.publish(from, scope, query, rows, &remove, done), None),
+            Event::Answer { query, rows } => (self.answer(from, query, rows), None),
+            Event::Update { rows, remove } => (self.update(from, rows, remove), None),
             Event::Push {
                 activation,
                 page,
                 rows,
             } => (self.push(from, activation, page, rows), None),
-            Event::Pop(page) => {
-                let top = self.top();
-                let owned = top.scope == Scope::Page(page) && top.owner == Some(from);
-                (if owned { self.pop() } else { None }, None)
-            }
             Event::Finished {
                 activation,
                 outcome,
@@ -472,22 +421,18 @@ impl Host {
     }
 
     pub fn tick(&mut self, tick: Tick) -> Option<()> {
-        if tick.generation != self.generation {
-            return None;
-        }
         let index = self
             .stack
             .iter()
             .position(|level| level.query == tick.query)?;
         let level = &mut self.stack[index];
         match tick.kind {
-            TickKind::BarSpinner => level.spinning = true,
-            TickKind::SectionSpinner => level.waiting = true,
+            TickKind::Spinner => level.spinning = true,
             TickKind::Timeout => {
-                for plugin in level.pending.drain() {
-                    self.rows.remove(&(plugin, level.scope));
-                    if let Some(handle) = self.plugins.iter().find(|p| p.manifest.id == plugin) {
-                        level.failed.insert(plugin, timeout_row(&handle.manifest));
+                for plugin in &self.plugins {
+                    let id = plugin.manifest.id;
+                    if level.pending.remove(id) {
+                        level.rows.insert(id, vec![timeout_row(&plugin.manifest)]);
                     }
                 }
             }
@@ -520,17 +465,17 @@ impl Host {
             return (None, None);
         };
         if key.key == TIMEOUT_KEY {
-            return (self.retry(key.plugin), None);
+            return (self.retry(self.stack.len() - 1, key.plugin), None);
         }
+        let activation = ActivationId(self.next());
+        self.top_mut().activations.push((activation, key.plugin));
         match chosen.effect {
             Effect::Copy(text) => (None, Some(Command::Copy(text))),
             Effect::Secret(text) => (None, Some(Command::Secret(text))),
-            Effect::Open(uri) => (None, Some(Command::Open(uri))),
-            Effect::Run | Effect::Push { .. } => {
-                let activation = ActivationId(self.next());
-                self.top_mut().activations.push((activation, key.plugin));
+            Effect::Open(uri) => (None, Some(Command::Open(uri, key.plugin, activation))),
+            Effect::Run | Effect::Push => {
                 if let Some(plugin) = self.plugin(key.plugin) {
-                    plugin.activate(activation, &key.key, &chosen.id, self.generation);
+                    plugin.activate(activation, &key.key, &chosen.id);
                 }
                 (None, None)
             }
@@ -539,8 +484,8 @@ impl Host {
 
     pub fn toggle(&mut self) -> Option<()> {
         let key = self.top().selected.clone()?;
-        let (scope, query) = (self.top().scope, self.top().query);
-        if self.toggles.contains_key(&(scope, key.clone())) {
+        let query = self.top().query;
+        if self.toggles.contains_key(&key) {
             return None;
         }
         let Kind::Toggle {
@@ -552,10 +497,9 @@ impl Host {
             return None;
         };
         let activation = ActivationId(self.next());
-        self.toggles
-            .insert((scope, key.clone()), (activation, !on, query));
+        self.toggles.insert(key.clone(), (activation, !on, query));
         if let Some(plugin) = self.plugin(key.plugin) {
-            plugin.toggle(activation, &key.key, !on, self.generation);
+            plugin.toggle(activation, &key.key, !on);
         }
         Some(())
     }
@@ -564,10 +508,14 @@ impl Host {
         if self.stack.len() < 2 {
             return None;
         }
-        let prefixed = self.top().prefixed;
-        self.drop_top();
-        if prefixed {
+        let level = self.stack.pop()?;
+        if level.prefixed {
             self.search("");
+        } else if let Some(owner) = level.owner
+            && self.retry(self.stack.len() - 1, owner).is_none()
+            && !self.start_done.contains(owner)
+        {
+            self.ask(owner);
         }
         Some(())
     }
@@ -576,41 +524,37 @@ impl Host {
         let top = self.stack.len() - 1;
         let level = &self.stack[top];
         let text = level.text.as_str();
-        let host_filter = level
-            .page
-            .as_ref()
-            .is_some_and(|page| page.filter == Filter::Host);
+        let filter = level.page.as_ref().map(|page| page.filter);
         let start = level.page.is_none() && text.is_empty();
         let typed = level.page.is_none() && !text.is_empty();
         let mut chunks: Vec<(u32, Vec<(RowKey, RowSpec)>)> = Vec::new();
         let mut loading = Vec::new();
         for plugin in &self.plugins {
             let id = plugin.manifest.id;
-            if let Some(status) = level.failed.get(id) {
-                chunks.push((0, vec![(key(id, &status.key), status.clone())]));
-                continue;
-            }
-            let held = bucket(&self.start_rows, &self.rows, id, level);
+            let held = bucket(&self.start_rows, level, id);
             let mut rows: Vec<(u32, &RowSpec)> = held
                 .into_iter()
                 .flatten()
                 .filter_map(|row| {
-                    let score = if text.is_empty() {
+                    let unranked = filter == Some(Filter::Plugin) || row.key == TIMEOUT_KEY;
+                    let score = if text.is_empty() || unranked {
                         Some(0)
                     } else {
                         self.ranker.score(text, row)
                     };
-                    match (score, host_filter) {
+                    match (score, filter) {
                         (Some(score), _) => Some((score, row)),
-                        (None, true) => None,
-                        (None, false) => Some((0, row)),
+                        (None, Some(_)) => None,
+                        (None, None) => Some((0, row)),
                     }
                 })
                 .collect();
-            rows.sort_by(|(score, row), (other_score, other)| {
-                rank::order((*score, row.relevance), (*other_score, other.relevance))
-            });
-            if rows.is_empty() && level.waiting && level.pending.contains(id) {
+            if filter != Some(Filter::Plugin) {
+                rows.sort_by(|(score, row), (other_score, other)| {
+                    rank::order((*score, row.relevance), (*other_score, other.relevance))
+                });
+            }
+            if rows.is_empty() && level.spinning && level.pending.contains(id) {
                 loading.push(SectionView {
                     plugin: id,
                     title: Some(plugin.manifest.title.clone()),
@@ -623,10 +567,9 @@ impl Host {
             for (_, row) in rows {
                 let mut row = row.clone();
                 let row_key = key(id, &row.key);
-                if let (Some((_, requested, _)), Kind::Toggle { on, busy, .. }) = (
-                    self.toggles.get(&(level.scope, row_key.clone())),
-                    &mut row.kind,
-                ) {
+                if let (Some((_, requested, _)), Kind::Toggle { on, busy, .. }) =
+                    (self.toggles.get(&row_key), &mut row.kind)
+                {
                     *on = *requested;
                     *busy = true;
                 }
@@ -701,7 +644,9 @@ impl Host {
                     .filter(|_| !answers(&row))
                     .map(|plugin| plugin.manifest.title.clone())
             } else {
-                row.section.clone()
+                row.section
+                    .clone()
+                    .filter(|_| text.is_empty() || filter == Some(Filter::Plugin))
             };
             match sections.last_mut() {
                 Some(section) if section.plugin == row_key.plugin && last == header => {
@@ -735,11 +680,12 @@ impl Host {
             }
             (true, true) => Empty::Placeholder,
             (true, false)
-                if self
-                    .plugins
-                    .iter()
-                    .filter_map(|plugin| text.strip_prefix(plugin.manifest.prefix?))
-                    .any(|rest| rest.trim().is_empty()) =>
+                if top == 0
+                    && self
+                        .plugins
+                        .iter()
+                        .filter_map(|plugin| text.strip_prefix(plugin.manifest.prefix?))
+                        .any(|rest| rest.trim().is_empty()) =>
             {
                 Empty::Placeholder
             }
@@ -748,6 +694,7 @@ impl Host {
         sections.extend(loading);
         let view = View {
             scope: level.scope,
+            query: level.query,
             title: level.page.as_ref().map(|page| page.title.clone()),
             placeholder: level.page.as_ref().map(|page| page.placeholder.clone()),
             text: level.text.clone(),
@@ -764,61 +711,41 @@ impl Host {
         view
     }
 
-    fn publish(
-        &mut self,
-        from: PluginId,
-        scope: Scope,
-        query: Option<QueryId>,
-        rows: Vec<RowSpec>,
-        remove: &[String],
-        done: bool,
-    ) -> Option<()> {
+    fn answer(&mut self, from: PluginId, query: QueryId, rows: Vec<RowSpec>) -> Option<()> {
         self.plugin(from)?;
-        let index = self.stack.iter().position(|level| level.scope == scope)?;
-        let starting = self.stack.len() == 1 && self.stack[0].text.is_empty();
+        if query == self.start {
+            self.start_rows.insert(from, admitted(rows, ROOT_ROWS_MAX));
+            self.start_done.insert(from);
+            return (self.stack.len() == 1 && self.stack[0].text.is_empty()).then_some(());
+        }
+        let index = self.stack.iter().position(|level| level.query == query)?;
         let level = &mut self.stack[index];
-        if level.owner.is_some_and(|owner| owner != from) {
-            return None;
-        }
-        let cap = (scope == Scope::Root).then_some(ROOT_ROWS_MAX);
-        if scope == Scope::Root {
-            if query == Some(START) {
-                let mut fresh = Vec::new();
-                merge(&mut fresh, rows, cap, true);
-                fresh.retain(|row| !remove.contains(&row.key));
-                self.start_rows.insert(from, fresh);
-                if done {
-                    self.start_done.insert(from);
-                }
-                return starting.then_some(());
-            }
-            if query.is_none() {
-                let held = self.start_rows.entry(from).or_default();
-                merge(held, rows.clone(), cap, false);
-                held.retain(|row| !remove.contains(&row.key));
-            }
-        }
-        let bucket = self.rows.entry((from, scope)).or_default();
-        match query {
-            Some(query) if query != level.query => return None,
-            Some(_) => {
-                let first = level.answered.insert(from);
-                if done {
-                    level.pending.remove(from);
-                }
-                level.failed.remove(from);
-                if first {
-                    bucket.clear();
-                }
-                merge(bucket, rows, cap, true);
-            }
-            None => merge(bucket, rows, cap, level.owner.is_some()),
-        }
-        bucket.retain(|row| !remove.contains(&row.key));
+        level.pending.remove(from);
         if level.pending.is_empty() {
-            level.stop_timers();
+            level.timers.abort_all();
         }
+        level.rows.insert(from, admitted(rows, level.rows_max()));
         (index == self.stack.len() - 1).then_some(())
+    }
+
+    fn update(&mut self, from: PluginId, rows: Vec<RowSpec>, remove: Vec<String>) -> Option<()> {
+        self.plugin(from)?;
+        let remove: HashSet<String> = remove.into_iter().collect();
+        let fresh: HashMap<String, RowSpec> = admitted(rows, usize::MAX)
+            .into_iter()
+            .map(|row| (row.key.clone(), row))
+            .collect();
+        let levels = self.stack.iter_mut();
+        let listed = levels.filter_map(|level| level.rows.get_mut(from));
+        for held in self.start_rows.get_mut(from).into_iter().chain(listed) {
+            held.retain(|row| !remove.contains(&row.key));
+            for row in held {
+                if let Some(fresh) = fresh.get(&row.key) {
+                    row.clone_from(fresh);
+                }
+            }
+        }
+        bucket(&self.start_rows, self.top(), from).map(|_| ())
     }
 
     fn unprefixed<'a>(&self, plugin: PluginId, text: &'a str) -> Option<&'a str> {
@@ -833,20 +760,23 @@ impl Host {
         page: PageSpec,
         rows: Vec<RowSpec>,
     ) -> Option<()> {
-        let started = self.top().activations.contains(&(activation, from));
+        self.plugin(from)?;
+        let top = self.top();
+        let typed = activation.0 == top.query.0;
+        let started = typed || top.activations.contains(&(activation, from));
         if !started || self.stack.len() >= STACK_MAX {
-            if let Some(plugin) = self.plugin(from) {
-                plugin.page_opened(activation, None);
-            }
             return None;
         }
-        let remainder = (self.stack.len() == 1 && activation.0 <= self.stack[0].asked)
+        if !valid_key(&page.key) {
+            tracing::debug!(plugin = from, "rejected a page");
+            return None;
+        }
+        let remainder = (self.stack.len() == 1 && typed)
             .then(|| self.unprefixed(from, &self.stack[0].text))
             .flatten()
             .map(str::to_owned);
         self.top_mut().activations.clear();
-        let id = PageId(self.next());
-        let scope = Scope::Page(id);
+        let scope = Scope::Page(PageId(self.next()));
         let mut level = Level::new(scope, QueryId(self.next()));
         level.owner = Some(from);
         level.page = Some(admit_page(page));
@@ -854,14 +784,8 @@ impl Host {
             level.text = text;
             level.prefixed = true;
         }
-        let mut bucket = Vec::new();
-        merge(&mut bucket, rows, None, true);
-        self.rows.insert((from, scope), bucket);
+        level.rows.insert(from, admitted(rows, level.rows_max()));
         self.stack.push(level);
-        self.turns += 1;
-        if let Some(plugin) = self.plugin(from) {
-            plugin.page_opened(activation, Some(id));
-        }
         Some(())
     }
 
@@ -871,8 +795,9 @@ impl Host {
         activation: ActivationId,
         outcome: Outcome,
     ) -> (Option<()>, Option<Command>) {
+        let back = outcome == Outcome::Back;
         let command = match outcome {
-            Outcome::Keep => None,
+            Outcome::Keep | Outcome::Back => None,
             Outcome::Hide => Some(Command::Hide),
             Outcome::Status(message) => Some(Command::Status(admit_text(&message))),
             Outcome::Failed(message) => Some(Command::Notify(admit_text(&message))),
@@ -884,11 +809,11 @@ impl Host {
         let toggled = self
             .toggles
             .iter()
-            .find(|((_, key), (id, ..))| *id == activation && key.plugin == from)
+            .find(|(key, (id, ..))| *id == activation && key.plugin == from)
             .map(|(key, (.., query))| (key.clone(), *query));
         if let Some((key, query)) = toggled {
             self.toggles.remove(&key);
-            let current = key.0 == self.top().scope && query == self.top().query;
+            let current = query == self.top().query;
             return (Some(()), if current { command } else { stale });
         }
         let activations = &mut self.top_mut().activations;
@@ -898,60 +823,33 @@ impl Host {
         {
             Some(at) => {
                 activations.remove(at);
-                (None, command)
+                (if back { self.pop() } else { None }, command)
             }
             None => (None, stale),
         }
     }
 
-    fn retry(&mut self, plugin: PluginId) -> Option<()> {
-        let generation = self.generation;
-        let activation = ActivationId(self.next());
-        let top = self.stack.len() - 1;
-        let level = &mut self.stack[top];
-        level.failed.remove(plugin)?;
-        level.pending.insert(plugin);
-        level.activations.push((activation, plugin));
-        if let Some(handle) = self.plugins.iter().find(|p| p.manifest.id == plugin) {
-            handle.query(
-                Query {
-                    id: level.query,
-                    scope: level.scope,
-                    text: level.text.clone(),
-                    activation,
-                },
-                generation,
-            );
+    fn retry(&mut self, at: usize, plugin: PluginId) -> Option<()> {
+        let level = &mut self.stack[at];
+        if level.rows.get(plugin).is_some_and(|rows| timed_out(rows)) {
+            level.rows.remove(plugin);
+        } else if !level.pending.contains(plugin) {
+            return None;
         }
-        level.stop_timers();
-        level.timers = arm(&self.ticks, generation, level.query);
+        level.pending.insert(plugin);
+        if let Some(handle) = self.plugins.iter().find(|p| p.manifest.id == plugin) {
+            handle.query(Query {
+                id: level.query,
+                page: level.page_key(),
+                text: level.text.clone(),
+            });
+        }
+        level.timers = arm(&self.ticks, level.query);
         Some(())
     }
 
-    fn drop_top(&mut self) {
-        let Some(mut level) = self.stack.pop() else {
-            return;
-        };
-        level.stop_timers();
-        self.turns += 1;
-        self.rows.retain(|(_, scope), _| *scope != level.scope);
-        self.toggles.retain(|(scope, _), _| *scope != level.scope);
-        if let (Scope::Page(page), Some(owner)) = (level.scope, level.owner)
-            && let Some(plugin) = self.plugin(owner)
-        {
-            plugin.cancel(level.query);
-            plugin.page_closed(page);
-        }
-    }
-
     fn row(&self, key: &RowKey) -> Option<&RowSpec> {
-        let level = self.top();
-        if let Some(status) = level.failed.get(key.plugin)
-            && status.key == key.key
-        {
-            return Some(status);
-        }
-        bucket(&self.start_rows, &self.rows, key.plugin, level)?
+        bucket(&self.start_rows, self.top(), key.plugin)?
             .iter()
             .find(|row| row.key == key.key)
     }
@@ -994,6 +892,7 @@ fn group_title(group: Option<Group>) -> String {
     match group {
         Some(Group::Today) => gettext("Today"),
         Some(Group::Recent) => gettext("Recent"),
+        Some(Group::Apps) => gettext("Applications"),
         Some(Group::Clocks) => gettext("World clock"),
         None => gettext("Suggestions"),
     }
@@ -1028,64 +927,55 @@ fn targets(plugins: &[PluginHandle], level: &Level, text: &str) -> Vec<PluginId>
     }
 }
 
-fn arm(
-    ticks: &mpsc::UnboundedSender<Tick>,
-    generation: Generation,
-    query: QueryId,
-) -> Vec<JoinHandle<()>> {
+fn arm(ticks: &mpsc::UnboundedSender<Tick>, query: QueryId) -> JoinSet<()> {
     [
-        (SPIN_AFTER, TickKind::BarSpinner),
-        (SECTION_AFTER, TickKind::SectionSpinner),
+        (SPIN_AFTER, TickKind::Spinner),
         (TIMEOUT_AFTER, TickKind::Timeout),
     ]
     .into_iter()
     .map(|(after, kind)| {
         let ticks = ticks.clone();
-        let tick = Tick {
-            generation,
-            query,
-            kind,
-        };
-        tokio::spawn(async move {
+        async move {
             tokio::time::sleep(after).await;
-            let _ = ticks.send(tick);
-        })
+            let _ = ticks.send(Tick { query, kind });
+        }
     })
     .collect()
 }
 
 fn bucket<'a>(
     start_rows: &'a HashMap<PluginId, Vec<RowSpec>>,
-    rows: &'a HashMap<(PluginId, Scope), Vec<RowSpec>>,
+    level: &'a Level,
     plugin: PluginId,
-    level: &Level,
 ) -> Option<&'a Vec<RowSpec>> {
     if level.scope == Scope::Root && level.text.is_empty() {
-        start_rows.get(&plugin)
+        start_rows.get(plugin)
     } else {
-        rows.get(&(plugin, level.scope))
+        level.rows.get(plugin)
     }
 }
 
-fn merge(bucket: &mut Vec<RowSpec>, rows: Vec<RowSpec>, cap: Option<usize>, add: bool) {
-    for row in rows {
-        let held = bucket.iter().position(|held| held.key == row.key);
-        let full = cap.is_some_and(|cap| bucket.len() >= cap);
-        if held.is_none() && (!add || full) {
-            continue;
-        }
-        match (admit(row), held) {
-            (Ok(row), Some(at)) => bucket[at] = row,
-            (Ok(row), None) => bucket.push(row),
-            (Err(reason), _) => tracing::debug!(?reason, "rejected a row"),
-        }
-    }
+fn timed_out(rows: &[RowSpec]) -> bool {
+    rows.first().is_some_and(|row| row.key == TIMEOUT_KEY)
+}
+
+fn admitted(rows: Vec<RowSpec>, cap: usize) -> Vec<RowSpec> {
+    let mut keys = HashSet::new();
+    rows.into_iter()
+        .filter_map(|row| {
+            admit(row)
+                .inspect_err(|reason| tracing::debug!(?reason, "rejected a row"))
+                .ok()
+        })
+        .filter(|row| keys.insert(row.key.clone()))
+        .take(cap)
+        .collect()
 }
 
 fn timeout_row(manifest: &Manifest) -> RowSpec {
     let retry = gettext("Retry");
     RowSpec {
-        subtitle: Some(gettext("Results from this plugin are missing")),
+        icon: Some("dialog-warning-symbolic".to_owned()),
         accessory: Some(retry.clone()),
         actions: vec![ActionSpec::new("retry", retry, Effect::Run)],
         ..RowSpec::new(

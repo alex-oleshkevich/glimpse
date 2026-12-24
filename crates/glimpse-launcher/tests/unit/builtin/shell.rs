@@ -1,30 +1,25 @@
 use tokio::sync::mpsc;
 
 use super::*;
-use crate::host::{Envelope, Generation, QueryId, Scope};
+use crate::host::{Envelope, QueryId};
 
 fn rig() -> (Shell, Sink, mpsc::UnboundedReceiver<Envelope>) {
     let (tokens, _) = mpsc::unbounded_channel();
     let (events, published) = mpsc::unbounded_channel();
-    (
-        Shell::new(tokens),
-        Sink::new("shell", Generation(0), events),
-        published,
-    )
+    (Shell::new(tokens), Sink::new("shell", events), published)
 }
 
 fn query(text: &str) -> Query {
     Query {
         id: QueryId(1),
-        scope: Scope::Root,
+        page: None,
         text: text.to_owned(),
-        activation: ActivationId(1),
     }
 }
 
 fn answered(published: &mut mpsc::UnboundedReceiver<Envelope>) -> Vec<RowSpec> {
     match published.try_recv().expect("an answer").event {
-        Event::Publish { rows, .. } => rows,
+        Event::Answer { rows, .. } => rows,
         event => panic!("not an answer: {event:?}"),
     }
 }

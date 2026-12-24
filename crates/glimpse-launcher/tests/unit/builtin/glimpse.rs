@@ -1,12 +1,13 @@
 use std::sync::{Arc, Mutex};
 
 use glimpse_dbus::night_light::{GLIMPSE_NIGHT_LIGHT_BUS_NAME, GLIMPSE_NIGHT_LIGHT_OBJECT_PATH};
+use glimpse_dbus::settings::ModePolicy;
 use glimpse_dbus::testing::PrivateBus;
 use tokio::sync::mpsc;
 use zbus::object_server::SignalEmitter;
 
 use super::*;
-use crate::host::{Envelope, Event, Generation, Kind};
+use crate::host::{Envelope, Event, Kind};
 
 type Calls = Arc<Mutex<Vec<String>>>;
 
@@ -118,7 +119,7 @@ async fn rig(fails: bool) -> Rig {
         .expect("named");
     let client = bus.connection().await;
     let (events, published) = mpsc::unbounded_channel();
-    let glimpse = Glimpse::new(&client, Sink::new(ID, Generation(0), events.clone()));
+    let glimpse = Glimpse::new(&client, Sink::new(ID, events.clone()));
     let mut state = glimpse.backends.night_light.subscribe();
     let _ = tokio::time::timeout(
         Duration::from_secs(3),
@@ -139,7 +140,7 @@ async fn rig(fails: bool) -> Rig {
 
 impl Rig {
     async fn toggle(&mut self, on: bool) -> Vec<Event> {
-        let sink = Sink::new(ID, Generation(0), self.events.clone());
+        let sink = Sink::new(ID, self.events.clone());
         self.glimpse
             .toggle(ActivationId(7), "night-light".to_owned(), on, sink)
             .await;
@@ -154,7 +155,7 @@ impl Rig {
 fn last_two(events: &[Event]) -> (Option<bool>, &Outcome) {
     let [
         ..,
-        Event::Publish { rows, .. },
+        Event::Update { rows, .. },
         Event::Finished {
             activation,
             outcome,
@@ -192,6 +193,22 @@ fn an_unavailable_switch_is_off_with_a_reason() {
     assert_eq!(row.section, None);
     assert_eq!(row.relevance, 30.0);
     assert!(available(vec![row]).is_empty());
+}
+
+#[test]
+fn a_desktop_with_no_color_preference_is_not_dark() {
+    let on = |observed| {
+        dark(Some(&ModeStatus {
+            policy: ModePolicy::External,
+            requested: None,
+            observed,
+            temporary: None,
+        }))
+    };
+    assert_eq!(on(None), Some(false));
+    assert_eq!(on(Some(Mode::Light)), Some(false));
+    assert_eq!(on(Some(Mode::Dark)), Some(true));
+    assert_eq!(dark(None), None);
 }
 
 #[tokio::test]

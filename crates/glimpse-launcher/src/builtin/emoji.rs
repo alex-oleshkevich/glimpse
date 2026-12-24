@@ -31,17 +31,10 @@ pub fn cells() -> Vec<RowSpec> {
 }
 
 fn entry() -> RowSpec {
-    let title = gettext("Emoji");
     RowSpec {
         icon: Some("face-smile-symbolic".to_owned()),
-        actions: vec![ActionSpec::new(
-            "open",
-            gettext("Open"),
-            Effect::Push {
-                title: title.clone(),
-            },
-        )],
-        ..RowSpec::new(KEY, Kind::Menu, title)
+        actions: vec![ActionSpec::new("open", gettext("Open"), Effect::Push)],
+        ..RowSpec::new(KEY, Kind::Menu, gettext("Emoji"))
     }
 }
 
@@ -49,6 +42,7 @@ fn page(activation: ActivationId) -> Event {
     Event::Push {
         activation,
         page: PageSpec {
+            key: KEY.to_owned(),
             kind: PageKind::Grid { columns: COLUMNS },
             title: gettext("Emoji"),
             placeholder: gettext("Filter emoji"),
@@ -63,7 +57,6 @@ impl Plugin for Emoji {
         Manifest {
             id: "emoji",
             title: gettext("Emoji"),
-            icon: "face-smile-symbolic".to_owned(),
             prefix: Some(PREFIX),
             priority: 58,
             global: true,
@@ -73,7 +66,7 @@ impl Plugin for Emoji {
     async fn query(&self, query: Query, sink: Sink) {
         if query.text.starts_with(PREFIX) {
             sink.answer(&query, Vec::new());
-            sink.send(page(query.activation));
+            sink.send(page(ActivationId(query.id.0)));
         } else {
             sink.answer(&query, matching(&query.text, vec![entry()]));
         }

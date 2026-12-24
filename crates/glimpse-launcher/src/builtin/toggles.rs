@@ -19,7 +19,7 @@ use super::glimpse::CONFIRM;
 use super::{Lease, READY, Started, change_failed, matching, settle, strings, toggle};
 use crate::host::{
     ActionSpec, ActivationId, Effect, Kind, Manifest, Outcome, Plugin, PluginId, Query, RowSpec,
-    Scope, Sink,
+    Sink,
 };
 
 pub const ID: PluginId = "toggles";
@@ -315,7 +315,6 @@ impl Plugin for Toggles {
         Manifest {
             id: ID,
             title: gettext("Toggles"),
-            icon: "emblem-system-symbolic".to_owned(),
             prefix: None,
             priority: 68,
             global: true,
@@ -358,13 +357,13 @@ impl Plugin for Toggles {
         if !available.iter().any(|held| held == name) {
             return sink.finish(activation, Outcome::Keep);
         }
-        sink.update(Scope::Root, vec![profile_row(name, &available)]);
+        sink.update(vec![profile_row(name, &available)]);
         let set = self.set_profile(name).await;
         let after = self.profile().await;
         if let Some((active, available)) =
             after.or_else(|| set.is_err().then_some((active, available)))
         {
-            sink.update(Scope::Root, vec![profile_row(&active, &available)]);
+            sink.update(vec![profile_row(&active, &available)]);
         }
         let outcome = match set {
             Ok(()) => Outcome::Keep,
@@ -383,7 +382,7 @@ impl Plugin for Toggles {
         let Some((set, row)) = self.switch(setting, on).await else {
             return sink.finish(activation, Outcome::Keep);
         };
-        sink.update(Scope::Root, vec![row]);
+        sink.update(vec![row]);
         let outcome = match set {
             Ok(()) => Outcome::Keep,
             Err(reason) => {

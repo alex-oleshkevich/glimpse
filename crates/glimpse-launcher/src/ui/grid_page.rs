@@ -1,8 +1,17 @@
-use gettextrs::gettext;
+use std::ops::Range;
+
 use gtk4::{gio, glib, prelude::*, subclass::prelude::*};
 
 use super::grid_cell::GridCell;
-use crate::host::{Empty, PageKind, RowKey, View};
+use crate::host::{PageKind, RowKey, View};
+
+#[derive(PartialEq)]
+pub struct Cell {
+    key: RowKey,
+    icon: Option<String>,
+    glyph: String,
+    name: String,
+}
 
 mod imp {
     use std::cell::RefCell;
@@ -10,6 +19,7 @@ mod imp {
     use glimpse_widgets::Placeholder;
     use gtk4::{CompositeTemplate, TemplateChild, gio, glib, subclass::prelude::*};
 
+    use super::Cell;
     use crate::host::RowKey;
 
     #[derive(Default, CompositeTemplate)]
@@ -27,7 +37,7 @@ mod imp {
         pub name: TemplateChild<gtk4::Label>,
         pub store: RefCell<Option<gio::ListStore>>,
         pub selection: RefCell<Option<gtk4::SingleSelection>>,
-        pub cells: RefCell<Vec<(RowKey, String, String)>>,
+        pub cells: RefCell<Vec<Cell>>,
         pub columns: std::cell::Cell<usize>,
         pub activated: crate::ui::Callback<RowKey>,
         pub described: crate::ui::Callback<Option<gtk4::Widget>>,
@@ -104,14 +114,14 @@ impl GridPage {
                 return;
             };
             let cells = page.imp().cells.borrow();
-            let Some((_, glyph, name)) = usize::try_from(item.position())
+            let Some(shown) = usize::try_from(item.position())
                 .ok()
                 .and_then(|position| cells.get(position))
             else {
                 return;
             };
-            cell.set_glyph(glyph);
-            cell.set_label(name);
+            cell.set_face(shown.icon.as_deref(), &shown.glyph);
+            cell.set_label(&shown.name);
             cell.set_position(item.position());
             drop(cells);
             page.describe();
@@ -171,7 +181,7 @@ impl GridPage {
             .and_then(|item| item.first_child())
             .and_downcast::<GridCell>()
             .and_then(|cell| usize::try_from(cell.position()).ok())
-            .and_then(|at| imp.cells.borrow().get(at).map(|(key, ..)| key.clone()));
+            .and_then(|at| imp.cells.borrow().get(at).map(|cell| cell.key.clone()));
         let (Some(key), Some(callback)) = (key, imp.activated.get()) else {
             return false;
         };
@@ -213,30 +223,24 @@ impl GridPage {
         imp.columns.set(usize::try_from(columns).unwrap_or(1));
         imp.grid.set_min_columns(columns);
         imp.grid.set_max_columns(columns);
-        let cells: Vec<(RowKey, String, String)> = view
-            .rows()
-            .map(|(key, row)| {
-                let name = row.subtitle.clone().unwrap_or_else(|| row.title.clone());
-                (key, row.title.clone(), name)
-            })
-            .collect();
-        let same = {
-            let held = imp.cells.borrow();
-            held.len() == cells.len() && held.iter().zip(&cells).all(|(a, b)| a == b)
-        };
+        let cells = cells(view);
         let selected = view
             .selected
             .as_ref()
-            .and_then(|key| cells.iter().position(|(held, ..)| held == key));
-        let name = selected.map(|at| cells[at].2.clone()).unwrap_or_default();
-        if !same {
-            let count = cells.len();
-            imp.cells.replace(cells);
-            if let Some(store) = imp.store.borrow().as_ref() {
-                let items: Vec<glib::BoxedAnyObject> =
-                    (0..count).map(glib::BoxedAnyObject::new).collect();
-                store.splice(0, store.n_items(), &items);
-            }
+            .and_then(|key| cells.iter().position(|cell| cell.key == *key));
+        let name = selected
+            .map(|at| cells[at].name.clone())
+            .unwrap_or_default();
+        let count = cells.len();
+        let held = imp.cells.replace(cells);
+        let changed = changed(&held, &imp.cells.borrow());
+        let removed = held.len() + changed.len() - count;
+        if let Some(store) = imp.store.borrow().as_ref()
+            && removed + changed.len() > 0
+        {
+            let start = changed.start;
+            let items: Vec<glib::BoxedAnyObject> = changed.map(glib::BoxedAnyObject::new).collect();
+            store.splice(start as u32, removed as u32, &items);
         }
         if let Some(selection) = imp.selection.borrow().as_ref() {
             let position = selected
@@ -244,30 +248,16 @@ impl GridPage {
                 .unwrap_or(gtk4::INVALID_LIST_POSITION);
             if selection.selected() != position {
                 selection.set_selected(position);
-            }
-            if position != gtk4::INVALID_LIST_POSITION {
-                imp.grid
-                    .scroll_to(position, gtk4::ListScrollFlags::NONE, None);
+                if position != gtk4::INVALID_LIST_POSITION {
+                    imp.grid
+                        .scroll_to(position, gtk4::ListScrollFlags::NONE, None);
+                }
             }
         }
         if imp.name.text() != name {
             imp.name.set_text(&name);
         }
-        match view.empty {
-            Empty::None => imp.stack.set_visible_child_name("results"),
-            empty => {
-                let (title, description) = match empty {
-                    Empty::NoResults => (
-                        gettext("No results"),
-                        Some(gettext("Press Esc to clear the search.")),
-                    ),
-                    _ => (gettext("Nothing here yet"), None),
-                };
-                imp.placeholder.set_title(Some(title.as_str()));
-                imp.placeholder.set_description(description.as_deref());
-                imp.stack.set_visible_child_name("empty");
-            }
-        }
+        super::show_empty(&imp.stack, &imp.placeholder, view.empty);
     }
 
     pub fn page_step(&self) -> usize {
@@ -280,4 +270,27 @@ impl GridPage {
         let rows = (imp.scroller.vadjustment().page_size() / f64::from(cell)).max(1.0);
         imp.columns.get() * rows as usize
     }
+}
+
+pub(super) fn cells(view: &View) -> Vec<Cell> {
+    view.rows()
+        .map(|(key, row)| Cell {
+            key,
+            icon: row.icon.clone(),
+            glyph: row.title.clone(),
+            name: row.subtitle.clone().unwrap_or_else(|| row.title.clone()),
+        })
+        .collect()
+}
+
+pub(super) fn changed(held: &[Cell], cells: &[Cell]) -> Range<usize> {
+    if held.len() != cells.len() {
+        return 0..cells.len();
+    }
+    let differs = |at: &usize| held[*at] != cells[*at];
+    let start = (0..cells.len()).find(differs).unwrap_or(cells.len());
+    let end = (start..cells.len())
+        .rfind(differs)
+        .map_or(start, |at| at + 1);
+    start..end
 }

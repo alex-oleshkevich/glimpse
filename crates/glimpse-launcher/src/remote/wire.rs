@@ -1,7 +1,7 @@
 use glimpse_dbus::launcher::Record;
 use zbus::zvariant::OwnedValue;
 
-use crate::host::{ActionSpec, Effect, Kind, Outcome, RowSpec, Tone};
+use crate::host::{ActionSpec, Effect, Filter, Kind, Outcome, PageKind, PageSpec, RowSpec, Tone};
 
 const RELEVANCE_MAX: f64 = 100.0;
 
@@ -9,9 +9,32 @@ pub fn rows(records: Vec<Record>) -> Vec<RowSpec> {
     records.into_iter().filter_map(row).collect()
 }
 
+pub fn page(reply: &mut Record) -> Option<(PageSpec, Vec<RowSpec>)> {
+    let page = &mut take::<Record>(reply, "page")?;
+    let spec = PageSpec {
+        key: take(page, "id").unwrap_or_default(),
+        kind: match take::<u32>(page, "columns") {
+            Some(columns) => PageKind::Grid {
+                columns: columns.try_into().unwrap_or(u8::MAX),
+            },
+            None => PageKind::List,
+        },
+        title: take(page, "title").unwrap_or_default(),
+        placeholder: take(page, "placeholder").unwrap_or_default(),
+        filter: match take::<String>(page, "filter").as_deref() {
+            Some("plugin") => Filter::Plugin,
+            _ => Filter::Host,
+        },
+    };
+    Some((spec, rows(take(page, "rows").unwrap_or_default())))
+}
+
 pub fn outcome(mut reply: Record) -> Outcome {
     if let Some(message) = take(&mut reply, "status") {
         return Outcome::Status(message);
+    }
+    if take(&mut reply, "back") == Some(true) {
+        return Outcome::Back;
     }
     match take(&mut reply, "keep") {
         Some(true) => Outcome::Keep,
@@ -46,6 +69,7 @@ fn row(mut record: Record) -> Option<RowSpec> {
         subtitle: take(record, "subtitle"),
         icon: take::<String>(record, "icon").filter(|icon| !icon.contains('/')),
         accessory: take(record, "accessory"),
+        section: take(record, "section"),
         keywords: take(record, "keywords").unwrap_or_default(),
         actions: take::<Vec<Record>>(record, "actions")
             .unwrap_or_default()
@@ -63,22 +87,19 @@ fn row(mut record: Record) -> Option<RowSpec> {
 
 fn action(mut record: Record) -> Option<ActionSpec> {
     let record = &mut record;
+    let title = take::<String>(record, "title")?;
     let value = take(record, "value").unwrap_or_default();
     let effect = match take::<String>(record, "kind").as_deref().unwrap_or("run") {
         "run" => Effect::Run,
         "copy" => Effect::Copy(value),
         "secret" => Effect::Secret(value),
         "open" => Effect::Open(value),
+        "push" => Effect::Push,
         _ => return None,
     };
     Some(ActionSpec {
-        icon: take(record, "icon"),
         destructive: take(record, "destructive").unwrap_or_default(),
-        ..ActionSpec::new(
-            take::<String>(record, "id")?,
-            take::<String>(record, "title")?,
-            effect,
-        )
+        ..ActionSpec::new(take::<String>(record, "id")?, title, effect)
     })
 }
 

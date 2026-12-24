@@ -131,7 +131,6 @@ impl Plugin for Answers {
         Manifest {
             id: ID,
             title: gettext("Answers"),
-            icon: "dialog-information-symbolic".to_owned(),
             prefix: None,
             priority: 78,
             global: true,

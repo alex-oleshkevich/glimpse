@@ -14,7 +14,9 @@ use zbus::zvariant::Value;
 use super::wire::tests::record;
 use super::*;
 use crate::bus::Server;
-use crate::host::{ActivationId, Effect, Kind, Outcome, Plugin, Query, QueryId, RowSpec};
+use crate::host::{
+    ActivationId, Effect, Filter, Kind, Outcome, PageKind, Plugin, Query, QueryId, RowSpec,
+};
 
 const ECHO: &str = "me.example.Echo";
 const WAIT: Duration = Duration::from_secs(5);
@@ -62,11 +64,11 @@ impl Echo {
         Vec::new()
     }
 
-    async fn query(&self, text: String) -> fdo::Result<Vec<Record>> {
-        self.note(format!("Query({text:?})"));
+    async fn query(&self, page: String, text: String) -> fdo::Result<Vec<Record>> {
+        self.note(format!("Query({page:?}, {text:?})"));
         match text.as_str() {
             "broken" => no_network(),
-            "huge" => Ok(vec![text_row("x".repeat(70_000))]),
+            "huge" => Ok(vec![text_row("x".repeat(270_000))]),
             "mixed" => Ok(vec![record([("key", "bare".into())]), text_row(text)]),
             _ => Ok(vec![text_row(text)]),
         }
@@ -77,7 +79,21 @@ impl Echo {
         match action.as_str() {
             "status" => Ok(record([("status", "Kept".into())])),
             "keep" => Ok(record([("keep", true.into())])),
+            "page" => Ok(record([(
+                "page",
+                record([
+                    ("id", "letters".into()),
+                    ("title", "Letters".into()),
+                    ("columns", 6_u32.into()),
+                    (
+                        "rows",
+                        vec![text_row("a".into()), text_row("b".into())].into(),
+                    ),
+                ])
+                .into(),
+            )])),
             "fail" => no_network(),
+            "gone" => Err(fdo::Error::NoReply("Message recipient disconnected".into())),
             "hang" => pending().await,
             _ => Ok(Record::new()),
         }
@@ -449,21 +465,15 @@ async fn the_server_checks_the_protocol_the_unit_and_the_size() {
     let row =
         |title: String| HashMap::from([("key", Value::from("text")), ("title", title.into())]);
     assert_eq!(
-        refused(proxy.update(&[row("x".repeat(70_000))], &[]).await),
-        fdo::Error::LimitsExceeded("over 64 KiB".into())
+        refused(proxy.update(&[row("x".repeat(270_000))], &[]).await),
+        fdo::Error::LimitsExceeded("over 256 KiB".into())
     );
     proxy
         .update(&[row("hi".into())], &["gone"])
         .await
         .expect("published");
     let event = rig.events.recv().await.expect("an event").event;
-    let Event::Publish {
-        query: None,
-        rows,
-        remove,
-        ..
-    } = event
-    else {
+    let Event::Update { rows, remove } = event else {
         panic!("{event:?}");
     };
     assert_eq!(rows, [RowSpec::new("text", Kind::Menu, "hi")]);
@@ -493,7 +503,7 @@ async fn an_oversized_update_publishes_nothing_and_counts_toward_the_flood_limit
     rig.attached().await;
     assert_eq!(
         rig.update(&name, MESSAGE_BYTES + 1).await,
-        Err(fdo::Error::LimitsExceeded("over 64 KiB".into()))
+        Err(fdo::Error::LimitsExceeded("over 256 KiB".into()))
     );
     assert!(rig.events.try_recv().is_err());
     for _ in 2..CALLS_PER_SECOND {
@@ -563,7 +573,6 @@ impl Wire {
         let manifest = Manifest {
             id: ECHO,
             title: "Echo".into(),
-            icon: String::new(),
             prefix: Some("echo "),
             priority: 0,
             global: true,
@@ -577,7 +586,7 @@ impl Wire {
             _plugin: plugin,
             echo,
             remote,
-            sink: Sink::new(ECHO, Generation(0), published),
+            sink: Sink::new(ECHO, published),
             events,
         }
     }
@@ -587,18 +596,20 @@ impl Wire {
     }
 
     async fn answer(&mut self, text: &str) -> Vec<RowSpec> {
+        self.answer_on(None, text).await
+    }
+
+    async fn answer_on(&mut self, page: Option<&str>, text: &str) -> Vec<RowSpec> {
         let query = Query {
             id: QueryId(7),
-            scope: Scope::Root,
+            page: page.map(str::to_owned),
             text: text.into(),
-            activation: ActivationId(1),
         };
         self.remote.query(query, self.sink.clone()).await;
         match self.event() {
-            Event::Publish {
-                query: Some(QueryId(7)),
+            Event::Answer {
+                query: QueryId(7),
                 rows,
-                done: true,
                 ..
             } => rows,
             event => panic!("{event:?}"),
@@ -637,13 +648,18 @@ async fn a_query_loses_its_prefix_and_an_empty_text_asks_for_start_rows() {
     for text in ["", "echo hi", "echo ", "hi"] {
         wire.answer(text).await;
     }
+    for text in ["", "echo hi"] {
+        wire.answer_on(Some("repeat"), text).await;
+    }
     assert_eq!(
         wire.echo.calls(),
         [
             "Start()",
-            r#"Query("hi")"#,
-            r#"Query("")"#,
-            r#"Query("hi")"#
+            r#"Query("", "hi")"#,
+            r#"Query("", "")"#,
+            r#"Query("", "hi")"#,
+            r#"Query("repeat", "")"#,
+            r#"Query("repeat", "echo hi")"#
         ]
     );
 }
@@ -668,9 +684,36 @@ async fn an_activation_ends_as_its_reply_says() {
         Outcome::Status("Kept".into())
     );
     assert_eq!(wire.activate("keep").await, Outcome::Keep);
+    let sink = wire.sink.clone();
+    let opened = wire
+        .remote
+        .activate(ActivationId(1), "text".into(), "page".into(), sink);
+    opened.await;
+    let event = wire.event();
+    let Event::Push {
+        activation: ActivationId(1),
+        page,
+        rows,
+    } = event
+    else {
+        panic!("{event:?}");
+    };
+    assert_eq!(
+        (page.key.as_str(), page.kind),
+        ("letters", PageKind::Grid { columns: 6 })
+    );
+    assert_eq!(
+        (page.title.as_str(), page.filter),
+        ("Letters", Filter::Host)
+    );
+    assert_eq!(rows.len(), 2);
     assert_eq!(
         wire.activate("fail").await,
         Outcome::Failed("Echo: no network".into())
+    );
+    assert_eq!(
+        wire.activate("gone").await,
+        Outcome::Failed("Echo did not answer".into())
     );
     assert_eq!(wire.echo.calls()[0], r#"Activate("text", "run")"#);
     tokio::time::pause();
@@ -687,10 +730,7 @@ async fn a_toggle_publishes_the_new_row_before_it_ends_and_a_failure_only_ends_i
     let mut wire = Wire::new().await;
     wire.toggle("shout").await;
     let event = wire.event();
-    let Event::Publish {
-        query: None, rows, ..
-    } = event
-    else {
+    let Event::Update { rows, .. } = event else {
         panic!("{event:?}");
     };
     assert_eq!(

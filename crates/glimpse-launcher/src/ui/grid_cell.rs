@@ -7,6 +7,8 @@ mod imp {
     #[template(resource = "/me/aresa/GlimpseShell/launcher/grid_cell.ui")]
     pub struct GridCell {
         #[template_child]
+        pub icon: TemplateChild<gtk4::Image>,
+        #[template_child]
         pub glyph: TemplateChild<gtk4::Label>,
         pub position: std::cell::Cell<u32>,
     }
@@ -56,11 +58,16 @@ impl GridCell {
         glib::Object::new()
     }
 
-    pub fn set_glyph(&self, glyph: &str) {
-        let label = &self.imp().glyph;
+    pub fn set_face(&self, icon: Option<&str>, glyph: &str) {
+        let (image, label) = (&self.imp().icon, &self.imp().glyph);
+        if image.icon_name().as_deref() != icon {
+            image.set_icon_name(icon);
+        }
         if label.text() != glyph {
             label.set_text(glyph);
         }
+        image.set_visible(icon.is_some());
+        label.set_visible(icon.is_none());
     }
 
     pub fn position(&self) -> u32 {

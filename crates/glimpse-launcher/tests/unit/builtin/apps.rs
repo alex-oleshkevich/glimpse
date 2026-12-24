@@ -46,7 +46,49 @@ fn hidden_entries_have_no_row_and_a_path_icon_is_kept() {
 }
 
 #[test]
-fn the_start_list_is_at_most_ten_recent_apps() {
+fn a_desktop_entry_brings_its_own_actions() {
+    let actions = "Actions=new;private;\n[Desktop Action new]\nName=New Window\nExec=sh -n\n\
+        [Desktop Action private]\nName=New Private Window\nExec=sh -p";
+    let offered = |fields: &str| -> Vec<(String, String)> {
+        row("a.desktop", &entry(&format!("Name=A\n{fields}{actions}")))
+            .expect("a row")
+            .actions
+            .into_iter()
+            .map(|action| (action.id, action.title))
+            .collect()
+    };
+    let pair = |id: &str, title: &str| (id.to_owned(), title.to_owned());
+    assert_eq!(
+        offered(""),
+        [
+            pair("open", "Open"),
+            pair("desktop:new", "New Window"),
+            pair("desktop:private", "New Private Window"),
+        ]
+    );
+    assert_eq!(offered("Terminal=true\n"), [pair("open", "Open")]);
+}
+
+#[test]
+fn a_running_app_can_be_switched_to_and_a_recent_one_forgotten() {
+    let index = [row("a.desktop", &entry("Name=A")).expect("a row")];
+    let offered = |recent: &[String], running: &HashSet<String>| -> Vec<String> {
+        top(&index, recent, running, "a")[0]
+            .actions
+            .iter()
+            .map(|action| action.id.clone())
+            .collect()
+    };
+    let held = ["a.desktop".to_owned()];
+    let none = HashSet::new();
+    let open = HashSet::from(held.clone());
+    assert_eq!(offered(&[], &none), ["open"]);
+    assert_eq!(offered(&held, &none), ["open", "forget"]);
+    assert_eq!(offered(&held, &open), ["open", "focus", "forget"]);
+}
+
+#[test]
+fn the_start_list_is_ten_apps_with_the_recent_ones_first() {
     let index: Vec<RowSpec> = (0..30).map(app).collect();
     let recent: Vec<String> = (0..15).rev().map(|number| app(number).key).collect();
     let none = HashSet::new();
@@ -57,8 +99,13 @@ fn the_start_list_is_at_most_ten_recent_apps() {
     assert!(rows.iter().all(|row| row.group == Some(Group::Recent)));
     assert_eq!(rows[0].relevance, 20.0);
 
-    assert_eq!(start_rows(&index, &recent[..3], &none).len(), 3);
-    assert!(start_rows(&index, &[], &none).is_empty());
+    let rows = start_rows(&index, &recent[..2], &none);
+    let filled: Vec<String> = [14, 13, 0, 1, 2, 3, 4, 5, 6, 7]
+        .map(|number| app(number).title)
+        .to_vec();
+    assert_eq!(titles(&rows), filled);
+    assert_eq!(rows[1].group, Some(Group::Recent));
+    assert_eq!(rows[2].group, Some(Group::Apps));
 }
 
 #[test]
@@ -81,7 +128,7 @@ fn a_window_marks_its_app_running_until_it_closes() {
     let closed = changed(&index, &[], &open, &HashSet::new());
     assert_eq!(closed.len(), 1);
     assert!(!closed[0].running);
-    assert_eq!(closed[0].group, Some(Group::Recent));
+    assert_eq!(closed[0].group, Some(Group::Apps));
     assert!(changed(&index, &[], &open, &open).is_empty());
 }
 
@@ -89,7 +136,7 @@ fn a_window_marks_its_app_running_until_it_closes() {
 fn typed_apps_are_capped_and_a_recent_app_leads_a_tie() {
     let index: Vec<RowSpec> = (0..60).map(app).collect();
     let recent = ["App 59.desktop".to_owned()];
-    let rows = top(&index, &recent, "app");
+    let rows = top(&index, &recent, &HashSet::new(), "app");
     assert_eq!(rows.len(), ROOT_ROWS_MAX);
     assert_eq!(rows[0].title, "App 59");
 }

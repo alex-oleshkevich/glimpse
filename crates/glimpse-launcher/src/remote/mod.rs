@@ -13,17 +13,17 @@ use glimpse_services::{
     DesktopCatalog, ExecEntry, ExecLauncher, exec_build_spec, exec_panel_env, exec_sweep_prefix,
     exec_unit_name,
 };
-use tokio::sync::{Notify, mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use zbus::fdo;
 use zbus::names::OwnedUniqueName;
 
 use self::plugin::Remote;
-use crate::host::{Envelope, Event, Generation, Manifest, PluginHandle, PluginId, Scope, Sink};
+use crate::host::{Envelope, Event, Manifest, PluginHandle, PluginId, Sink};
 
 pub const UNIT_OWNER: &str = "me.aresa.GlimpseLauncher";
 pub const CALLS_PER_SECOND: u32 = 120;
-pub const MESSAGE_BYTES: u32 = 65_536;
+pub const MESSAGE_BYTES: u32 = 262_144;
 const TITLE_MAX: usize = 64;
 
 #[derive(Debug)]
@@ -51,6 +51,7 @@ type Reply = oneshot::Sender<fdo::Result<()>>;
 
 pub enum Request {
     Configure(LauncherConfig),
+    Rescan,
     Register {
         sender: OwnedUniqueName,
         cgroup: String,
@@ -70,20 +71,12 @@ pub enum Request {
 #[derive(Clone, Debug)]
 pub struct Remotes {
     requests: mpsc::UnboundedSender<Request>,
-    installed: Arc<Notify>,
 }
 
 impl Remotes {
     pub fn new() -> (Self, mpsc::UnboundedReceiver<Request>) {
         let (requests, inbox) = mpsc::unbounded_channel();
-        let installed = Arc::new(Notify::new());
-        (
-            Self {
-                requests,
-                installed,
-            },
-            inbox,
-        )
+        (Self { requests }, inbox)
     }
 
     pub fn configure(&self, config: LauncherConfig) {
@@ -91,7 +84,7 @@ impl Remotes {
     }
 
     pub fn rescan(&self) {
-        self.installed.notify_one();
+        let _ = self.requests.send(Request::Rescan);
     }
 
     pub async fn register(&self, sender: OwnedUniqueName, cgroup: String) -> fdo::Result<()> {
@@ -152,7 +145,6 @@ impl Running {
         let manifest = Manifest {
             id: self.id,
             title: glimpse_utils::clean(&self.entry.name, TITLE_MAX),
-            icon: self.entry.icon.clone().unwrap_or_default(),
             prefix: self.prefix,
             priority: 0,
             global: self.global,
@@ -202,20 +194,13 @@ pub async fn serve(remotes: Remotes, mut requests: mpsc::UnboundedReceiver<Reque
         running: BTreeMap::new(),
         started: 0,
     };
-    loop {
-        let request = tokio::select! {
-            biased;
-            () = remotes.installed.notified() => {
-                supervisor.reconcile().await;
-                continue;
-            }
-            Some(request) = requests.recv() => request,
-        };
+    while let Some(request) = requests.recv().await {
         match request {
             Request::Configure(config) => {
                 supervisor.config = config;
                 supervisor.reconcile().await;
             }
+            Request::Rescan => supervisor.reconcile().await,
             Request::Register {
                 sender,
                 cgroup,
@@ -391,14 +376,11 @@ impl Supervisor {
             .ok_or_else(|| fdo::Error::AccessDenied("register first".into()))?;
         running.count(&self.setup).await?;
         if bytes > MESSAGE_BYTES {
-            return Err(fdo::Error::LimitsExceeded("over 64 KiB".into()));
+            return Err(fdo::Error::LimitsExceeded("over 256 KiB".into()));
         }
-        Sink::new(running.id, Generation(0), self.setup.events.clone()).send(Event::Publish {
-            scope: Scope::Root,
-            query: None,
+        Sink::new(running.id, self.setup.events.clone()).send(Event::Update {
             rows: wire::rows(rows),
             remove,
-            done: false,
         });
         Ok(())
     }

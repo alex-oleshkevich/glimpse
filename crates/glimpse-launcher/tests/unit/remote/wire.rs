@@ -121,7 +121,6 @@ fn an_action_of_an_unknown_kind_is_dropped_and_the_row_stays() {
             ("title", "Title".into()),
             ("kind", kind.into()),
             ("value", "value".into()),
-            ("icon", "x-symbolic".into()),
             ("destructive", true.into()),
         ])
     };
@@ -131,6 +130,7 @@ fn an_action_of_an_unknown_kind_is_dropped_and_the_row_stays() {
         (
             "actions",
             vec![
+                action("paste", "paste"),
                 action("push", "push"),
                 action("copy", "copy"),
                 action("secret", "secret"),
@@ -141,13 +141,13 @@ fn an_action_of_an_unknown_kind_is_dropped_and_the_row_stays() {
         ),
     ]));
     let kept = |id: &str, effect: Effect| ActionSpec {
-        icon: Some("x-symbolic".into()),
         destructive: true,
         ..ActionSpec::new(id, "Title", effect)
     };
     assert_eq!(
         row.actions,
         [
+            kept("push", Effect::Push),
             kept("copy", Effect::Copy("value".into())),
             kept("secret", Effect::Secret("value".into())),
             kept("open", Effect::Open("value".into())),
@@ -164,4 +164,47 @@ fn an_activation_reply_hides_shows_a_status_or_stays() {
         Outcome::Status("Kept".into())
     );
     assert_eq!(outcome(record([("keep", true.into())])), Outcome::Keep);
+    assert_eq!(outcome(record([("back", true.into())])), Outcome::Back);
+    assert_eq!(outcome(record([("back", false.into())])), Outcome::Hide);
+}
+
+#[test]
+fn a_page_is_a_list_the_launcher_filters_unless_it_says_otherwise() {
+    let page = record([("title", "Page".into())]);
+    let (spec, rows) = page_of(record([("page", page.into())])).expect("a page");
+    assert_eq!((spec.kind, spec.filter), (PageKind::List, Filter::Host));
+    assert_eq!(spec.title, "Page");
+    assert!(spec.key.is_empty() && rows.is_empty());
+    let row = record([
+        ("key", "a".into()),
+        ("title", "A".into()),
+        ("section", "First".into()),
+    ]);
+    let page = record([
+        ("id", "repeat".into()),
+        ("placeholder", "Repeat what".into()),
+        ("columns", 900_u32.into()),
+        ("filter", "plugin".into()),
+        ("rows", vec![row].into()),
+    ]);
+    let (spec, rows) = page_of(record([("page", page.into())])).expect("a page");
+    assert_eq!(
+        (spec.key.as_str(), spec.placeholder.as_str()),
+        ("repeat", "Repeat what")
+    );
+    assert_eq!(
+        (spec.kind, spec.filter),
+        (PageKind::Grid { columns: u8::MAX }, Filter::Plugin)
+    );
+    assert_eq!(rows[0].section.as_deref(), Some("First"));
+}
+
+#[test]
+fn a_page_that_is_not_a_dictionary_opens_nothing() {
+    assert!(page_of(record([("page", "letters".into())])).is_none());
+    assert!(page_of(Record::new()).is_none());
+}
+
+fn page_of(mut reply: Record) -> Option<(PageSpec, Vec<RowSpec>)> {
+    page(&mut reply)
 }

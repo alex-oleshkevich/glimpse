@@ -19,7 +19,9 @@ use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::task::JoinHandle;
 use zbus::zvariant::Value;
 
-use crate::host::{Command, Envelope, Host, PageKind, RowKey, Scope, Step, Tick, View};
+use crate::host::{
+    Command, Envelope, Event, Host, Outcome, PageKind, RowKey, Scope, Step, Tick, View,
+};
 use crate::keys;
 use crate::remote::{self, Remotes};
 use crate::ui::{ActionsMenu, GridPage, ListPage};
@@ -41,8 +43,8 @@ pub enum Input {
     Plugin(Envelope),
     Remote(remote::Change),
     Tick(Tick),
-    Opened(u64, Result<(), String>),
     Frame,
+    More,
     FooterFaded,
     Config(Box<Config>),
     ConfigVerdict(Result<(), String>),
@@ -140,7 +142,6 @@ pub struct App {
     typed: String,
     kind: Rc<Cell<PageKind>>,
     fade: Option<glib::SourceId>,
-    opening: u64,
     dirty: bool,
     session: zbus::Connection,
     config: Config,
@@ -190,10 +191,10 @@ impl SimpleComponent for App {
         let theme_watch = watch_styles(&init.config.appearance.theme, init.theme.clone(), &sender);
         forward(init.inbox, &sender);
 
-        let (events, mut published) = mpsc::unbounded_channel::<Envelope>();
-        let (ticks, mut fired) = mpsc::unbounded_channel::<Tick>();
-        let (tokens, mut requests) = mpsc::unbounded_channel();
-        let (changes, mut changed) = mpsc::unbounded_channel();
+        let events = relay(&sender, Input::Plugin);
+        let ticks = relay(&sender, Input::Tick);
+        let tokens = relay(&sender, Input::Token);
+        let changes = relay(&sender, Input::Remote);
         let apps_changed = Arc::new(Notify::new());
         let host = Host::new(
             crate::builtin::plugins(
@@ -206,35 +207,11 @@ impl SimpleComponent for App {
             ),
             ticks,
         );
-        let token_sender = sender.clone();
-        relm4::spawn(async move {
-            while let Some(reply) = requests.recv().await {
-                token_sender.input(Input::Token(reply));
-            }
-        });
         let apps = gio::AppInfoMonitor::get();
         let remotes = init.remotes.clone();
         apps.connect_changed(move |_| {
             apps_changed.notify_one();
             remotes.rescan();
-        });
-        let plugin_sender = sender.clone();
-        relm4::spawn(async move {
-            while let Some(envelope) = published.recv().await {
-                plugin_sender.input(Input::Plugin(envelope));
-            }
-        });
-        let remote_sender = sender.clone();
-        relm4::spawn(async move {
-            while let Some(change) = changed.recv().await {
-                remote_sender.input(Input::Remote(change));
-            }
-        });
-        let tick_sender = sender.clone();
-        relm4::spawn(async move {
-            while let Some(tick) = fired.recv().await {
-                tick_sender.input(Input::Tick(tick));
-            }
         });
 
         let syncing = Rc::new(Cell::new(false));
@@ -254,7 +231,6 @@ impl SimpleComponent for App {
             typed: String::new(),
             kind,
             fade: None,
-            opening: 0,
             dirty: false,
             session: init.session,
             config: init.config,
@@ -357,11 +333,7 @@ impl SimpleComponent for App {
                 self.changed(changed, &sender);
             }
             Input::Frame => self.flush(&sender),
-            Input::Opened(stamp, Ok(())) if stamp == self.stamp() => self.hide(&sender),
-            Input::Opened(_, Ok(())) => {}
-            Input::Opened(_, Err(reason)) => {
-                self.notify(gettext("Could not open the link"), &reason);
-            }
+            Input::More => self.changed(Some(()), &sender),
             Input::FooterFaded => {
                 self.fade = None;
                 self.sync_footer();
@@ -391,7 +363,6 @@ impl SimpleComponent for App {
 impl App {
     fn show(&mut self, query: Option<String>, sender: &ComponentSender<Self>) {
         let shown = self.window.is_visible();
-        self.opening += 1;
         match (shown, query) {
             (false, query) => {
                 self.host.shown(query.as_deref());
@@ -416,7 +387,6 @@ impl App {
         }
         self.menu.popdown();
         self.host.hidden();
-        self.opening += 1;
         self.stop_fade();
         self.flush_now(sender);
         self.view = None;
@@ -425,10 +395,6 @@ impl App {
             self.window.set_keyboard_mode(KeyboardMode::None);
         }
         self.window.set_visible(false);
-    }
-
-    fn stamp(&self) -> u64 {
-        self.opening + self.host.turns()
     }
 
     fn focus_entry(&self) {
@@ -452,7 +418,6 @@ impl App {
     }
 
     fn search(&mut self, text: &str, sender: &ComponentSender<Self>) {
-        self.opening += 1;
         self.host.search(text);
         self.changed(Some(()), sender);
     }
@@ -487,16 +452,13 @@ impl App {
 
     fn key(&mut self, command: keys::Command, sender: &ComponentSender<Self>) {
         let moved = match command {
-            keys::Command::Up => self.host.navigate(Step::Up),
-            keys::Command::Down => self.host.navigate(Step::Down),
-            keys::Command::Left => self.host.navigate(Step::Left),
-            keys::Command::Right => self.host.navigate(Step::Right),
-            keys::Command::PreviousGroup => self.host.navigate(Step::PreviousGroup),
-            keys::Command::NextGroup => self.host.navigate(Step::NextGroup),
-            keys::Command::PageUp => self.host.navigate(Step::PageUp(self.step())),
-            keys::Command::PageDown => self.host.navigate(Step::PageDown(self.step())),
+            keys::Command::Step(step) => {
+                let paged = matches!(step, Step::PageUp | Step::PageDown);
+                self.host
+                    .navigate(step, if paged { self.step() } else { 0 })
+            }
             keys::Command::Nth(nth) => {
-                if let Some(()) = self.host.navigate(Step::Nth(nth)) {
+                if let Some(()) = self.host.navigate(Step::Nth(nth), 0) {
                     self.changed(Some(()), sender);
                     self.activate(None, sender);
                 }
@@ -507,6 +469,7 @@ impl App {
                 let second = self
                     .selected_row()
                     .and_then(|row| row.actions.get(1))
+                    .filter(|action| !action.destructive)
                     .map(|action| action.id.clone());
                 if let Some(second) = second {
                     self.activate(Some(&second), sender);
@@ -567,20 +530,23 @@ impl App {
                 }
             }
             Some(Command::Status(message)) => self.message(message, sender),
-            Some(Command::Notify(message)) => self.notify(message, ""),
+            Some(Command::Notify(message)) => notify(&self.session, message, ""),
             Some(Command::Hide) => self.hide(sender),
-            Some(Command::Open(uri)) => {
-                self.opening += 1;
-                let stamp = self.stamp();
+            Some(Command::Open(uri, from, activation)) => {
                 let sender = sender.input_sender().clone();
+                let session = self.session.clone();
                 glib::spawn_future_local(async move {
-                    let opened = gio::AppInfo::launch_default_for_uri_future(
-                        &uri,
-                        None::<&gio::AppLaunchContext>,
-                    )
-                    .await
-                    .map_err(|error| error.to_string());
-                    let _ = sender.send(Input::Opened(stamp, opened));
+                    let context = None::<&gio::AppLaunchContext>;
+                    let opened = gio::AppInfo::launch_default_for_uri_future(&uri, context).await;
+                    if let Err(error) = opened {
+                        let summary = gettext("Could not open the link");
+                        return notify(&session, summary, &error.to_string());
+                    }
+                    let event = Event::Finished {
+                        activation,
+                        outcome: Outcome::Hide,
+                    };
+                    let _ = sender.send(Input::Plugin(Envelope { from, event }));
                 });
             }
         }
@@ -601,32 +567,6 @@ impl App {
         {
             source.destroy();
         }
-    }
-
-    fn notify(&self, summary: String, body: &str) {
-        let session = self.session.clone();
-        let body = glib::markup_escape_text(&glimpse_utils::clean(body, 240)).to_string();
-        tokio::spawn(async move {
-            let sent = tokio::time::timeout(DEADLINE, async {
-                FreedesktopNotificationsProxy::new(&session)
-                    .await?
-                    .notify(
-                        "glimpse-launcher",
-                        0,
-                        "system-search-symbolic",
-                        &summary,
-                        &body,
-                        &[],
-                        HashMap::from([("urgency", Value::U8(1))]),
-                        -1,
-                    )
-                    .await
-            })
-            .await;
-            if !matches!(sent, Ok(Ok(_))) {
-                tracing::warn!(%summary, "cannot show a launcher notification");
-            }
-        });
     }
 
     fn selected_row(&self) -> Option<&crate::host::RowSpec> {
@@ -712,6 +652,10 @@ impl App {
             PageKind::List => {
                 let page = ListPage::new();
                 page.connect_activated(activated);
+                let sender = sender.input_sender().clone();
+                page.connect_more(move || {
+                    let _ = sender.send(Input::More);
+                });
                 Page::List(page)
             }
             PageKind::Grid { .. } => {
@@ -850,6 +794,46 @@ fn connect(
         let _ = input.send(Input::Outside(x, y));
     });
     window.add_controller(outside);
+}
+
+fn notify(session: &zbus::Connection, summary: String, body: &str) {
+    let session = session.clone();
+    let body = glib::markup_escape_text(&glimpse_utils::clean(body, 240)).to_string();
+    tokio::spawn(async move {
+        let sent = tokio::time::timeout(DEADLINE, async {
+            FreedesktopNotificationsProxy::new(&session)
+                .await?
+                .notify(
+                    "glimpse-launcher",
+                    0,
+                    "system-search-symbolic",
+                    &summary,
+                    &body,
+                    &[],
+                    HashMap::from([("urgency", Value::U8(1))]),
+                    -1,
+                )
+                .await
+        })
+        .await;
+        if !matches!(sent, Ok(Ok(_))) {
+            tracing::warn!(%summary, "cannot show a launcher notification");
+        }
+    });
+}
+
+fn relay<T: Send + 'static>(
+    sender: &ComponentSender<App>,
+    wrap: fn(T) -> Input,
+) -> mpsc::UnboundedSender<T> {
+    let (events, mut inbox) = mpsc::unbounded_channel();
+    let sender = sender.clone();
+    relm4::spawn(async move {
+        while let Some(event) = inbox.recv().await {
+            sender.input(wrap(event));
+        }
+    });
+    events
 }
 
 fn forward(inbox: relm4::Receiver<Input>, sender: &ComponentSender<App>) {

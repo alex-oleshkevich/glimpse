@@ -10,8 +10,6 @@ enum Call {
     Query(QueryId, String),
     Activate(ActivationId),
     Toggle(ActivationId, bool),
-    Opened(Option<PageId>),
-    Closed(PageId),
     Visible(bool),
 }
 
@@ -22,6 +20,7 @@ struct Probe {
     prefix: Option<&'static str>,
     global: bool,
     calls: Arc<Mutex<Vec<Call>>>,
+    pages: Arc<Mutex<Vec<Option<String>>>>,
 }
 
 fn probe(id: PluginId, priority: u8) -> Probe {
@@ -31,6 +30,7 @@ fn probe(id: PluginId, priority: u8) -> Probe {
         prefix: None,
         global: true,
         calls: Arc::default(),
+        pages: Arc::default(),
     }
 }
 
@@ -53,7 +53,6 @@ impl Plugin for Probe {
         Manifest {
             id: self.id,
             title: self.id.to_owned(),
-            icon: "x".to_owned(),
             prefix: self.prefix,
             priority: self.priority,
             global: self.global,
@@ -61,6 +60,7 @@ impl Plugin for Probe {
     }
 
     async fn query(&self, query: Query, _sink: Sink) {
+        self.pages.lock().expect("pages").push(query.page);
         self.record(Call::Query(query.id, query.text));
     }
 
@@ -70,14 +70,6 @@ impl Plugin for Probe {
 
     async fn toggle(&self, activation: ActivationId, _key: String, on: bool, _sink: Sink) {
         self.record(Call::Toggle(activation, on));
-    }
-
-    fn page_opened(&self, _activation: ActivationId, page: Option<PageId>, _sink: Sink) {
-        self.record(Call::Opened(page));
-    }
-
-    fn page_closed(&self, page: PageId) {
-        self.record(Call::Closed(page));
     }
 
     fn visibility(&self, shown: bool, _sink: Sink) {
@@ -126,6 +118,10 @@ impl Rig {
         self.probes[plugin].calls.lock().expect("calls").clone()
     }
 
+    fn pages(&self, plugin: usize) -> Vec<Option<String>> {
+        self.probes[plugin].pages.lock().expect("pages").clone()
+    }
+
     fn last_query(&self, plugin: usize) -> QueryId {
         self.calls(plugin)
             .iter()
@@ -147,22 +143,12 @@ impl Rig {
     fn envelope(&self, plugin: usize, event: Event) -> Envelope {
         Envelope {
             from: self.probes[plugin].id,
-            generation: self.host.generation,
             event,
         }
     }
 
     fn answer(&mut self, plugin: usize, query: QueryId, rows: Vec<RowSpec>) -> Option<View> {
-        let envelope = self.envelope(
-            plugin,
-            Event::Publish {
-                scope: Scope::Root,
-                query: Some(query),
-                rows,
-                remove: Vec::new(),
-                done: true,
-            },
-        );
+        let envelope = self.envelope(plugin, Event::Answer { query, rows });
         self.host.apply(envelope).0.map(|()| self.host.view())
     }
 }
@@ -212,10 +198,10 @@ async fn a_late_section_lands_after_the_navigated_selection() {
     settle().await;
     let query = rig.last_query(0);
     rig.answer(0, query, vec![menu("files"), menu("firefox"), menu("fish")]);
-    rig.host.navigate(Step::Down);
+    rig.host.navigate(Step::Down, 1);
     let view = rig
         .host
-        .navigate(Step::Down)
+        .navigate(Step::Down, 1)
         .map(|()| rig.host.view())
         .expect("moved");
     assert_eq!(view.selected.expect("selected").key, "fish");
@@ -232,10 +218,10 @@ async fn alt_nine_with_two_rows_does_nothing() {
     settle().await;
     let query = rig.last_query(0);
     rig.answer(0, query, vec![menu("a"), menu("b")]);
-    assert!(rig.host.navigate(Step::Nth(9)).is_none());
+    assert!(rig.host.navigate(Step::Nth(9), 1).is_none());
     let view = rig
         .host
-        .navigate(Step::Nth(2))
+        .navigate(Step::Nth(2), 1)
         .map(|()| rig.host.view())
         .expect("second row");
     assert_eq!(view.selected.expect("selected").key, "b");
@@ -268,12 +254,9 @@ async fn a_confirmed_toggle_shows_the_latest_backend_value() {
     for on in [false, true, false] {
         let live = rig.envelope(
             0,
-            Event::Publish {
-                scope: Scope::Root,
-                query: None,
+            Event::Update {
                 rows: vec![toggle("night", on)],
                 remove: Vec::new(),
-                done: false,
             },
         );
         rig.host.apply(live);
@@ -347,7 +330,6 @@ async fn events_from_an_older_query_or_show_change_nothing() {
     settle().await;
     let second = rig.last_query(0);
     let stale_tick = Tick {
-        generation: rig.host.generation,
         query: first,
         kind: TickKind::Timeout,
     };
@@ -364,12 +346,9 @@ async fn events_from_an_older_query_or_show_change_nothing() {
     assert!(view.is_none() && command.is_none());
     let early = rig.envelope(
         0,
-        Event::Publish {
-            scope: Scope::Root,
-            query: Some(second),
+        Event::Answer {
+            query: second,
             rows: vec![menu("b")],
-            remove: Vec::new(),
-            done: true,
         },
     );
     rig.host.hidden();
@@ -404,12 +383,9 @@ async fn no_deadline_fires_while_hidden_and_live_rows_still_land() {
 }
 
 fn live(rows: Vec<RowSpec>) -> Event {
-    Event::Publish {
-        scope: Scope::Root,
-        query: None,
+    Event::Update {
         rows,
         remove: Vec::new(),
-        done: false,
     }
 }
 
@@ -482,12 +458,9 @@ async fn a_start_answer_from_an_earlier_show_is_dropped() {
     rig.host.shown(None);
     let late = rig.envelope(
         0,
-        Event::Publish {
-            scope: Scope::Root,
-            query: Some(START),
+        Event::Answer {
+            query: rig.host.start,
             rows: vec![menu("released")],
-            remove: Vec::new(),
-            done: true,
         },
     );
     rig.host.hidden();
@@ -525,6 +498,7 @@ async fn a_second_start_answer_replaces_the_start_rows() {
     let start = rig.last_query(0);
     rig.answer(0, start, vec![menu("a"), menu("b")]);
     rig.host.shown(None);
+    let start = rig.host.start;
     let view = rig.answer(0, start, vec![menu("c")]).expect("view");
     assert_eq!(order(&view), ["c"]);
     rig.host.search("x");
@@ -585,13 +559,7 @@ async fn an_activation_from_an_earlier_query_can_neither_push_nor_finish() {
     settle().await;
     let query = rig.last_query(0);
     let picker = RowSpec {
-        actions: vec![ActionSpec::new(
-            "open",
-            "Open",
-            Effect::Push {
-                title: "Emoji".into(),
-            },
-        )],
+        actions: vec![ActionSpec::new("open", "Open", Effect::Push)],
         ..menu("picker")
     };
     rig.answer(0, query, vec![picker]);
@@ -605,19 +573,12 @@ async fn an_activation_from_an_earlier_query_can_neither_push_nor_finish() {
         0,
         Event::Push {
             activation,
-            page: PageSpec {
-                kind: PageKind::Grid { columns: 8 },
-                title: "Emoji".into(),
-                placeholder: String::new(),
-                filter: Filter::Host,
-            },
+            page: page(PageKind::Grid { columns: 8 }, "Emoji"),
             rows: Vec::new(),
         },
     );
     assert!(rig.host.apply(push).0.is_none());
     assert_eq!(rig.host.stack.len(), 1);
-    settle().await;
-    assert!(rig.calls(0).contains(&Call::Opened(None)));
     let finished = rig.envelope(
         0,
         Event::Finished {
@@ -630,63 +591,19 @@ async fn an_activation_from_an_earlier_query_can_neither_push_nor_finish() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_plugin_keeps_at_most_fifty_root_rows_across_publications() {
+async fn an_answer_replaces_the_rows_of_the_text_before_it_and_keeps_fifty() {
     let mut rig = Rig::new(&["one"]);
-    rig.host.shown(Some("r"));
-    settle().await;
-    let query = rig.last_query(0);
-    for batch in 0..2 {
-        let rows = (0..50).map(|n| menu(&format!("r{batch}-{n}"))).collect();
-        let publish = rig.envelope(
-            0,
-            Event::Publish {
-                scope: Scope::Root,
-                query: Some(query),
-                rows,
-                remove: Vec::new(),
-                done: false,
-            },
-        );
-        rig.host.apply(publish);
-    }
-    let rows = order(&rig.host.view());
-    assert_eq!(rows.len(), 50);
-    assert!(rows.iter().all(|key| key.starts_with("r0-")));
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_first_empty_batch_replaces_the_old_rows_and_fresh_rows_stay() {
-    let mut rig = Rig::new(&["one", "two"]);
     rig.host.shown(Some("a"));
     settle().await;
-    let query = rig.last_query(0);
-    rig.answer(0, query, vec![menu("old")]);
+    rig.answer(0, rig.last_query(0), vec![menu("old")]);
     rig.host.search("b");
     settle().await;
-    let query = rig.last_query(0);
-    let batch = |rows: Vec<RowSpec>, done: bool| Event::Publish {
-        scope: Scope::Root,
-        query: Some(query),
-        rows,
-        remove: Vec::new(),
-        done,
-    };
-    let empty = rig.envelope(0, batch(Vec::new(), false));
-    rig.host.apply(empty);
+    assert_eq!(order(&rig.host.view()), ["old"]);
+    let rows = (0..60).map(|n| menu(&format!("r{n}"))).collect();
+    rig.answer(0, rig.last_query(0), rows);
+    assert_eq!(order(&rig.host.view()).len(), 50);
+    rig.answer(0, rig.last_query(0), Vec::new());
     assert!(order(&rig.host.view()).is_empty());
-    let fresh = rig.envelope(0, batch(vec![menu("fresh")], false));
-    rig.host.apply(fresh);
-    assert_eq!(order(&rig.host.view()), ["fresh"]);
-    let done = rig.envelope(0, batch(Vec::new(), true));
-    rig.host.apply(done);
-    tokio::time::sleep(Duration::from_secs(4)).await;
-    settle().await;
-    while let Ok(tick) = rig.ticks.try_recv() {
-        rig.host.tick(tick);
-    }
-    let shown = order(&rig.host.view());
-    assert_eq!(shown.first().map(String::as_str), Some("fresh"));
-    assert!(!shown.contains(&"old".to_owned()));
 }
 
 #[tokio::test(start_paused = true)]
@@ -708,13 +625,7 @@ async fn a_page_opens_takes_rows_and_closes() {
     settle().await;
     let query = rig.last_query(0);
     let picker = RowSpec {
-        actions: vec![ActionSpec::new(
-            "open",
-            "Open",
-            Effect::Push {
-                title: "Emoji".into(),
-            },
-        )],
+        actions: vec![ActionSpec::new("open", "Open", Effect::Push)],
         ..menu("picker")
     };
     rig.answer(0, query, vec![picker]);
@@ -723,51 +634,12 @@ async fn a_page_opens_takes_rows_and_closes() {
     let Some(Call::Activate(activation)) = rig.calls(0).last().cloned() else {
         panic!("activated");
     };
-    let push = rig.envelope(
-        0,
-        Event::Push {
-            activation,
-            page: PageSpec {
-                kind: PageKind::Grid { columns: 8 },
-                title: "Emoji".into(),
-                placeholder: "Search emoji".into(),
-                filter: Filter::Host,
-            },
-            rows: Vec::new(),
-        },
-    );
-    let view = rig
-        .host
-        .apply(push)
-        .0
-        .map(|()| rig.host.view())
-        .expect("pushed");
-    let Scope::Page(page) = view.scope else {
-        panic!("a page");
-    };
-    settle().await;
-    assert_eq!(rig.calls(0).last(), Some(&Call::Opened(Some(page))));
-    let rows = rig.envelope(
-        0,
-        Event::Publish {
-            scope: view.scope,
-            query: None,
-            rows: vec![menu("smile")],
-            remove: Vec::new(),
-            done: false,
-        },
-    );
-    let view = rig
-        .host
-        .apply(rows)
-        .0
-        .map(|()| rig.host.view())
-        .expect("view");
+    let grid = page(PageKind::Grid { columns: 8 }, "Emoji");
+    let view = pushed(&mut rig, activation, grid, vec![menu("smile")]);
+    assert!(matches!(view.scope, Scope::Page(_)));
     assert_eq!(order(&view), ["smile"]);
     let view = rig.host.pop().map(|()| rig.host.view()).expect("popped");
     assert_eq!(view.scope, Scope::Root);
-    settle().await;
-    assert_eq!(rig.calls(0).last(), Some(&Call::Closed(page)));
 }
 
 #[tokio::test(start_paused = true)]
@@ -779,19 +651,12 @@ async fn a_push_for_an_old_activation_is_refused() {
         0,
         Event::Push {
             activation: ActivationId(77),
-            page: PageSpec {
-                kind: PageKind::List,
-                title: "Page".into(),
-                placeholder: String::new(),
-                filter: Filter::Plugin,
-            },
+            page: plugin_page(),
             rows: Vec::new(),
         },
     );
     assert!(rig.host.apply(push).0.is_none());
     assert_eq!(rig.host.stack.len(), 1);
-    settle().await;
-    assert_eq!(rig.calls(0).last(), Some(&Call::Opened(None)));
 }
 
 #[tokio::test(start_paused = true)]
@@ -800,20 +665,12 @@ async fn a_silent_plugin_spins_then_times_out_into_a_retry_row() {
     settle().await;
     rig.host.shown(Some("x"));
     assert_eq!(rig.host.view().empty, Empty::None);
-    tokio::time::sleep(Duration::from_millis(260)).await;
+    let asked = tokio::time::Instant::now();
     let tick = rig.ticks.recv().await.expect("tick");
-    assert_eq!(tick.kind, TickKind::BarSpinner);
-    assert!(
-        rig.host
-            .tick(tick)
-            .map(|()| rig.host.view())
-            .expect("view")
-            .busy
-    );
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    let tick = rig.ticks.recv().await.expect("tick");
+    assert_eq!(tick.kind, TickKind::Spinner);
+    assert!(asked.elapsed() >= crate::builtin::READY);
     let view = rig.host.tick(tick).map(|()| rig.host.view()).expect("view");
-    assert!(view.sections[0].loading);
+    assert!(view.busy && view.sections[0].loading);
     tokio::time::sleep(Duration::from_secs(2)).await;
     let tick = rig.ticks.recv().await.expect("tick");
     let view = rig.host.tick(tick).map(|()| rig.host.view()).expect("view");
@@ -833,34 +690,18 @@ async fn a_popped_page_restores_the_parent_query_and_selection() {
     settle().await;
     let query = rig.last_query(0);
     let opener = RowSpec {
-        actions: vec![ActionSpec::new(
-            "open",
-            "Open",
-            Effect::Push { title: "P".into() },
-        )],
+        actions: vec![ActionSpec::new("open", "Open", Effect::Push)],
         ..menu("b")
     };
     rig.answer(0, query, vec![menu("a"), opener]);
-    rig.host.navigate(Step::Down);
+    rig.host.navigate(Step::Down, 1);
     rig.host.activate(None);
     settle().await;
     let Some(Call::Activate(activation)) = rig.calls(0).last().cloned() else {
         panic!("activated");
     };
-    let push = rig.envelope(
-        0,
-        Event::Push {
-            activation,
-            page: PageSpec {
-                kind: PageKind::List,
-                title: "P".into(),
-                placeholder: String::new(),
-                filter: Filter::Host,
-            },
-            rows: vec![menu("x"), menu("y")],
-        },
-    );
-    rig.host.apply(push);
+    let list = page(PageKind::List, "P");
+    pushed(&mut rig, activation, list, vec![menu("x"), menu("y")]);
     rig.host.search("y");
     let view = rig.host.pop().map(|()| rig.host.view()).expect("popped");
     assert_eq!(view.text, "q");
@@ -882,6 +723,7 @@ fn pushed(rig: &mut Rig, activation: ActivationId, page: PageSpec, rows: Vec<Row
 
 fn page(kind: PageKind, title: &str) -> PageSpec {
     PageSpec {
+        key: "page".into(),
         kind,
         title: title.into(),
         placeholder: title.into(),
@@ -923,7 +765,7 @@ async fn a_stale_failure_still_notifies_and_a_stale_hide_does_not() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_toggle_is_scoped_to_its_page_and_its_late_status_is_dropped() {
+async fn a_switch_in_flight_is_busy_wherever_it_is_listed_and_its_late_status_is_dropped() {
     let mut rig = Rig::new(&["toggles"]);
     rig.host.shown(None);
     settle().await;
@@ -934,18 +776,19 @@ async fn a_toggle_is_scoped_to_its_page_and_its_late_status_is_dropped() {
     let Some(Call::Toggle(activation, _)) = rig.calls(0).last().cloned() else {
         panic!("toggled");
     };
-    let turns = rig.host.turns();
-    let opened = rig.host.stack[0].activations[0].0;
     let view = pushed(
         &mut rig,
-        opened,
+        ActivationId(query.0),
         page(PageKind::List, "P"),
         vec![toggle("night", false)],
     );
-    assert!(rig.host.turns() > turns);
     assert!(matches!(
         view.selected_row().expect("row").kind,
-        Kind::Toggle { busy: false, .. }
+        Kind::Toggle {
+            on: true,
+            busy: true,
+            ..
+        }
     ));
     let finished = rig.envelope(
         0,
@@ -956,10 +799,12 @@ async fn a_toggle_is_scoped_to_its_page_and_its_late_status_is_dropped() {
     );
     assert_eq!(rig.host.apply(finished).1, None);
     rig.host.toggle().expect("toggled on the page");
-    let turns = rig.host.turns();
     rig.host.pop().expect("popped");
-    assert!(rig.host.turns() > turns);
-    assert_eq!(rig.host.toggles.len(), 0);
+    assert!(matches!(
+        rig.host.view().selected_row().expect("row").kind,
+        Kind::Toggle { busy: true, .. }
+    ));
+    assert!(rig.host.toggle().is_none());
 }
 
 #[tokio::test(start_paused = true)]
@@ -968,7 +813,7 @@ async fn pages_outcomes_and_row_lists_are_capped() {
     rig.host.shown(None);
     settle().await;
     let long = "x".repeat(2000);
-    let opened = rig.host.stack[0].activations[0].0;
+    let opened = ActivationId(rig.last_query(0).0);
     let view = pushed(
         &mut rig,
         opened,
@@ -1018,7 +863,7 @@ fn selected(view: &View) -> &str {
 }
 
 fn step(rig: &mut Rig, step: Step) -> View {
-    let _ = rig.host.navigate(step);
+    let _ = rig.host.navigate(step, 1);
     rig.host.view()
 }
 
@@ -1029,7 +874,7 @@ async fn start_groups_keep_their_order_and_head_their_first_section() {
     settle().await;
     rig.answer(
         0,
-        START,
+        rig.host.start,
         vec![
             grouped_row("s", None, 1.0),
             grouped_row("c", Some(Group::Clocks), 0.0),
@@ -1039,7 +884,7 @@ async fn start_groups_keep_their_order_and_head_their_first_section() {
     let view = rig
         .answer(
             1,
-            START,
+            rig.host.start,
             vec![
                 grouped_row("r", Some(Group::Recent), 0.0),
                 grouped_row("t2", Some(Group::Today), 0.0),
@@ -1073,7 +918,7 @@ async fn suggestions_are_the_eight_most_relevant_and_enter_reaches_their_plugin(
                 ..grouped_row(&format!("{id}{n}"), None, f32::from(n))
             })
             .collect();
-        rig.answer(plugin, START, rows);
+        rig.answer(plugin, rig.host.start, rows);
     }
     let view = rig.host.view();
     assert_eq!(
@@ -1091,11 +936,12 @@ async fn a_late_start_answer_joins_its_group_and_the_first_row_stays_selected() 
     let mut rig = Rig::new(&["one", "two"]);
     rig.host.shown(None);
     settle().await;
-    rig.answer(1, START, vec![grouped_row("s", None, 0.0)]);
+    let start = rig.host.start;
+    rig.answer(1, start, vec![grouped_row("s", None, 0.0)]);
     assert_eq!(selected(&rig.host.view()), "s");
     tokio::time::sleep(Duration::from_millis(600)).await;
     let view = rig
-        .answer(0, START, vec![grouped_row("t", Some(Group::Today), 0.0)])
+        .answer(0, start, vec![grouped_row("t", Some(Group::Today), 0.0)])
         .expect("view");
     assert_eq!(order(&view), ["t", "s"]);
     assert_eq!(selected(&view), "t");
@@ -1116,10 +962,15 @@ async fn typed_results_are_one_titled_section_per_plugin_by_best_score() {
         )
         .expect("view");
     assert_eq!(headers(&view), [Some("two"), Some("one")]);
-    rig.host.navigate(Step::Down);
+    rig.host.navigate(Step::Down, 1);
     let view = rig.answer(2, query, vec![menu("fig")]).expect("view");
     assert_eq!(headers(&view), [Some("two"), Some("one"), Some("three")]);
-    let view = rig.answer(1, query, vec![menu("final")]).expect("view");
+    let more = vec![
+        grouped_row("files", Some(Group::Recent), 0.0),
+        menu("fish"),
+        menu("final"),
+    ];
+    let view = rig.answer(1, query, more).expect("view");
     assert_eq!(headers(&view), [Some("two"), Some("one"), Some("three")]);
     assert_eq!(order(&view), ["files", "fish", "final", "x", "fig"]);
 }
@@ -1164,7 +1015,7 @@ async fn a_pushed_page_is_sectioned_by_its_rows() {
     let mut rig = Rig::new(&["one"]);
     rig.host.shown(None);
     settle().await;
-    let opened = rig.host.stack[0].activations[0].0;
+    let opened = ActivationId(rig.last_query(0).0);
     let sectioned = |key: &str, section: &str| RowSpec {
         section: Some(section.into()),
         ..menu(key)
@@ -1192,10 +1043,10 @@ async fn a_prefixed_query_page_takes_the_rest_as_filter_and_pops_to_an_empty_roo
     let mut rig = Rig::with(vec![emoji, probe("apps", 40)]);
     rig.host.shown(None);
     settle().await;
-    rig.answer(1, START, vec![menu("app")]);
+    rig.answer(1, rig.host.start, vec![menu("app")]);
     rig.host.search(":fire");
     settle().await;
-    let activation = rig.host.stack[0].activations[0].0;
+    let activation = ActivationId(rig.last_query(0).0);
     let view = pushed(
         &mut rig,
         activation,
@@ -1236,14 +1087,15 @@ async fn a_plugin_attached_while_hidden_alone_gets_the_start_query_and_joins_the
     settle().await;
     rig.attach(external("echo"), false);
     settle().await;
-    assert_eq!(rig.calls(1), [Call::Query(START, String::new())]);
+    let start = rig.host.start;
+    assert_eq!(rig.calls(1), [Call::Query(start, String::new())]);
     assert_eq!(rig.empty_queries(0), 1);
     rig.answer(
         0,
-        START,
+        start,
         vec![grouped_row("a", None, 90.0), grouped_row("b", None, 20.0)],
     );
-    rig.answer(1, START, vec![grouped_row("shout", None, 50.0)]);
+    rig.answer(1, start, vec![grouped_row("shout", None, 50.0)]);
     rig.host.shown(None);
     let view = rig.host.view();
     assert_eq!(order(&view), ["a", "shout", "b"]);
@@ -1258,8 +1110,59 @@ async fn a_plugin_attached_while_shown_is_told_so() {
     settle().await;
     assert_eq!(
         rig.calls(1),
-        [Call::Visible(true), Call::Query(START, String::new())]
+        [
+            Call::Visible(true),
+            Call::Query(rig.host.start, String::new())
+        ]
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_plugin_that_comes_back_is_asked_for_the_text_already_typed() {
+    let echo = Probe {
+        global: true,
+        ..external("echo")
+    };
+    let mut rig = Rig::new(&["one"]);
+    rig.host.shown(Some("s"));
+    settle().await;
+    let query = rig.last_query(0);
+    rig.answer(0, query, Vec::new());
+    rig.attach(echo, true);
+    settle().await;
+    assert_eq!(
+        rig.calls(1),
+        [Call::Visible(true), Call::Query(query, "s".into())]
+    );
+    assert_eq!(rig.host.view().empty, Empty::None);
+    let view = rig.answer(1, query, vec![menu("s1")]).expect("view");
+    assert_eq!(order(&view), ["s1"]);
+    rig.host.search("");
+    settle().await;
+    assert_eq!(rig.empty_queries(1), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn going_back_asks_again_for_start_rows_the_page_cut_off() {
+    let mut rig = Rig::new(&["one"]);
+    rig.host.shown(None);
+    settle().await;
+    rig.answer(0, rig.host.start, vec![menu("q")]);
+    rig.host.hidden();
+    rig.host.shown(None);
+    open(&mut rig, plugin_page(), Vec::new()).await;
+    rig.host.search("x");
+    settle().await;
+    let asked = rig.empty_queries(0);
+    rig.host.pop().expect("popped");
+    settle().await;
+    assert_eq!(rig.empty_queries(0), asked + 1);
+    rig.answer(0, rig.host.start, vec![menu("new")]);
+    assert_eq!(order(&rig.host.view()), ["new"]);
+    open(&mut rig, plugin_page(), Vec::new()).await;
+    rig.host.pop().expect("popped");
+    settle().await;
+    assert_eq!(rig.empty_queries(0), asked + 1);
 }
 
 #[tokio::test(start_paused = true)]
@@ -1270,22 +1173,14 @@ async fn a_detached_plugin_leaves_nothing_behind_and_its_late_answer_changes_not
         ..external("echo")
     };
     rig.attach(echo.clone(), false);
-    rig.answer(1, START, vec![menu("start")]);
-    rig.host.shown(Some("s"));
+    rig.answer(1, rig.host.start, vec![menu("start")]);
+    rig.host.shown(Some("x"));
+    settle().await;
+    rig.answer(1, rig.last_query(1), vec![toggle("s3", false)]);
+    rig.host.search("s");
     settle().await;
     let query = rig.last_query(1);
     rig.answer(0, query, vec![menu("s1"), menu("s2")]);
-    let partial = rig.envelope(
-        1,
-        Event::Publish {
-            scope: Scope::Root,
-            query: Some(query),
-            rows: vec![toggle("s3", false)],
-            remove: Vec::new(),
-            done: false,
-        },
-    );
-    rig.host.apply(partial);
     tokio::time::sleep(Duration::from_millis(260)).await;
     let tick = rig.ticks.recv().await.expect("tick");
     rig.host.tick(tick);
@@ -1300,9 +1195,8 @@ async fn a_detached_plugin_leaves_nothing_behind_and_its_late_answer_changes_not
     assert_eq!(selected(&view), "s2");
     assert!(!view.busy);
     assert!(rig.host.toggles.is_empty());
-    assert!(rig.host.rows.keys().all(|(plugin, _)| *plugin != "echo"));
     assert!(rig.answer(1, query, vec![menu("s4")]).is_none());
-    assert!(rig.answer(1, START, vec![menu("late")]).is_none());
+    assert!(rig.answer(1, rig.host.start, vec![menu("late")]).is_none());
     assert_eq!(order(&rig.host.view()), ["s1", "s2"]);
 
     rig.host.search("");
@@ -1311,7 +1205,58 @@ async fn a_detached_plugin_leaves_nothing_behind_and_its_late_answer_changes_not
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_plugin_that_did_not_answer_comes_back_without_its_retry_row() {
+async fn a_plugin_that_left_without_an_answer_is_asked_for_the_same_text_only_by_retry() {
+    let mut rig = Rig::new(&["one"]);
+    let echo = Probe {
+        global: true,
+        ..external("echo")
+    };
+    rig.attach(echo.clone(), false);
+    rig.host.shown(Some("s"));
+    settle().await;
+    let query = rig.last_query(1);
+    rig.host.detach("echo");
+    rig.attach(echo, true);
+    settle().await;
+    let asked = |rig: &Rig| {
+        let calls = rig.calls(1);
+        let same = calls
+            .iter()
+            .filter(|call| **call == Call::Query(query, "s".into()));
+        same.count()
+    };
+    assert_eq!(asked(&rig), 1);
+    assert_eq!(order(&rig.host.view()), [TIMEOUT_KEY]);
+    rig.host.activate(None);
+    settle().await;
+    assert_eq!(asked(&rig), 2);
+    let view = rig.answer(1, query, vec![menu("s1")]).expect("view");
+    assert_eq!(order(&view), ["s1"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_plugin_that_comes_back_under_a_page_is_asked_for_the_typed_text() {
+    let mut rig = Rig::new(&["one"]);
+    rig.host.shown(Some("s"));
+    open(&mut rig, plugin_page(), vec![menu("x")]).await;
+    let query = rig.host.stack[0].query;
+    let echo = Probe {
+        global: true,
+        ..external("echo")
+    };
+    rig.attach(echo, true);
+    settle().await;
+    assert_eq!(
+        rig.calls(1),
+        [Call::Visible(true), Call::Query(query, "s".into())]
+    );
+    assert!(rig.answer(1, query, vec![menu("s1")]).is_none());
+    rig.host.pop().expect("popped");
+    assert!(order(&rig.host.view()).contains(&"s1".to_owned()));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_plugin_that_did_not_answer_comes_back_with_its_retry_row() {
     let mut rig = Rig::new(&["one"]);
     let echo = Probe {
         global: true,
@@ -1327,7 +1272,7 @@ async fn a_plugin_that_did_not_answer_comes_back_without_its_retry_row() {
     }
     assert_eq!(rig.host.view().sections.len(), 2);
     rig.attach(echo, true);
-    assert_eq!(order(&rig.host.view()), ["s1"]);
+    assert_eq!(order(&rig.host.view()), ["s1", TIMEOUT_KEY]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -1359,7 +1304,7 @@ async fn an_action_of_a_plugin_that_left_still_hides_the_launcher() {
 async fn a_plugin_without_the_grant_gets_only_its_prefix_and_the_start_query() {
     let mut rig = Rig::with(vec![probe("apps", 50), external("echo")]);
     settle().await;
-    assert_eq!(rig.calls(1), [Call::Query(START, String::new())]);
+    assert_eq!(rig.calls(1), [Call::Query(rig.host.start, String::new())]);
     rig.host.shown(Some("hi"));
     settle().await;
     assert!(
@@ -1397,14 +1342,323 @@ async fn dropping_a_handle_ends_the_query_it_was_running() {
     let (events, mut published) = mpsc::unbounded_channel();
     let handle = PluginHandle::spawn(Hanging, events);
     let query = Query {
-        id: START,
-        scope: Scope::Root,
+        id: QueryId(1),
+        page: None,
         text: String::new(),
-        activation: ActivationId(1),
     };
-    handle.query(query, Generation(0));
+    handle.query(query);
     settle().await;
     drop(handle);
     let ended = tokio::time::timeout(Duration::from_secs(1), published.recv()).await;
     assert!(ended.expect("the query ends").is_none());
+}
+
+async fn on_page(spec: PageSpec, rows: Vec<RowSpec>) -> Rig {
+    let mut rig = Rig::with(vec![Probe {
+        prefix: Some("echo "),
+        ..probe("one", 100)
+    }]);
+    rig.host.shown(Some("q"));
+    settle().await;
+    let opener = RowSpec {
+        actions: vec![ActionSpec::new("open", "Open", Effect::Run)],
+        ..toggle("switch", false)
+    };
+    rig.answer(0, rig.last_query(0), vec![menu("a"), opener]);
+    rig.host.view();
+    rig.host.navigate(Step::Down, 1);
+    open(&mut rig, spec, rows).await;
+    rig
+}
+
+async fn open(rig: &mut Rig, spec: PageSpec, rows: Vec<RowSpec>) {
+    let activation = ActivationId(1);
+    rig.host.top_mut().activations.push((activation, "one"));
+    pushed(rig, activation, spec, rows);
+    settle().await;
+}
+
+fn plugin_page() -> PageSpec {
+    PageSpec {
+        filter: Filter::Plugin,
+        ..page(PageKind::List, "Page")
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_plugin_page_asks_its_plugin_and_keeps_its_order() {
+    let mut rig = on_page(plugin_page(), vec![menu("first")]).await;
+    let asked = rig.calls(0).len();
+    rig.host.search("a");
+    settle().await;
+    assert_eq!(rig.calls(0).len(), asked + 1);
+    assert_eq!(rig.pages(0).last(), Some(&Some("page".to_owned())));
+    let ranked = |key: &str, relevance: f32| grouped_row(key, None, relevance);
+    let rows = vec![ranked("b", 0.0), ranked("ab", 5.0), ranked("a", 9.0)];
+    rig.answer(0, rig.last_query(0), rows);
+    assert_eq!(order(&rig.host.view()), ["b", "ab", "a"]);
+    rig.host.search("echo a");
+    settle().await;
+    let query = rig.last_query(0);
+    let asked = Call::Query(query, "echo a".into());
+    assert_eq!(rig.calls(0).last(), Some(&asked));
+    rig.host.search("echo ");
+    settle().await;
+    rig.answer(0, rig.last_query(0), Vec::new());
+    assert_eq!(rig.host.view().empty, Empty::NoResults);
+    rig.host.search("");
+    settle().await;
+    let query = rig.last_query(0);
+    assert_ne!(query, rig.host.start);
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    while let Ok(tick) = rig.ticks.try_recv() {
+        rig.host.tick(tick);
+    }
+    let view = rig.host.view();
+    let retry = view.selected_row().expect("a retry row");
+    assert_eq!(retry.title, "one did not answer");
+    rig.host.activate(None);
+    settle().await;
+    assert_eq!(
+        rig.calls(0).last(),
+        Some(&Call::Query(query, String::new()))
+    );
+    assert_eq!(rig.pages(0).last(), Some(&Some("page".to_owned())));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_launcher_page_filters_without_asking_its_plugin() {
+    let sectioned = |key: &str| RowSpec {
+        section: Some("Elements".into()),
+        ..menu(key)
+    };
+    let rows = vec![sectioned("fire"), sectioned("water")];
+    let mut rig = on_page(page(PageKind::List, "Page"), rows).await;
+    assert_eq!(headers(&rig.host.view()), [Some("Elements")]);
+    let asked = rig.calls(0).len();
+    rig.host.search("wat");
+    settle().await;
+    assert_eq!(rig.calls(0).len(), asked);
+    let view = rig.host.view();
+    assert_eq!(order(&view), ["water"]);
+    assert_eq!(headers(&view), [None]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_update_reaches_a_row_wherever_it_is_listed() {
+    let mut rig = on_page(plugin_page(), vec![toggle("switch", false)]).await;
+    rig.host.view();
+    rig.host.toggle().expect("toggled");
+    settle().await;
+    let Some(Call::Toggle(activation, true)) = rig.calls(0).last().cloned() else {
+        panic!("the plugin was asked to turn it on");
+    };
+    let update = rig.envelope(0, live(vec![toggle("switch", true), menu("nowhere")]));
+    rig.host.apply(update);
+    let finished = rig.envelope(
+        0,
+        Event::Finished {
+            activation,
+            outcome: Outcome::Keep,
+        },
+    );
+    rig.host.apply(finished);
+    let on = |view: &View| match view.selected_row().expect("a row").kind {
+        Kind::Toggle { on, .. } => on,
+        _ => panic!("a switch"),
+    };
+    let view = rig.host.view();
+    assert_eq!(order(&view), ["switch"]);
+    assert!(on(&view));
+    rig.host.pop().expect("popped");
+    let view = rig.host.view();
+    assert_eq!(order(&view).len(), 2);
+    assert!(on(&view));
+    open(&mut rig, plugin_page(), vec![toggle("switch", true)]).await;
+    let removed = rig.envelope(
+        0,
+        Event::Update {
+            rows: Vec::new(),
+            remove: vec!["switch".into()],
+        },
+    );
+    rig.host.apply(removed);
+    assert!(order(&rig.host.view()).is_empty());
+    rig.host.pop().expect("popped");
+    assert_eq!(order(&rig.host.view()), ["a"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_update_redraws_only_a_page_that_lists_its_plugin() {
+    let mut rig = Rig::new(&["one", "two"]);
+    rig.host.shown(Some("q"));
+    settle().await;
+    let query = rig.last_query(0);
+    rig.answer(0, query, vec![menu("a")]);
+    rig.answer(1, query, vec![menu("b")]);
+    open(&mut rig, plugin_page(), vec![menu("a")]).await;
+    let other = rig.envelope(1, live(vec![menu("b")]));
+    let own = rig.envelope(0, live(vec![menu("a")]));
+    assert!(rig.host.apply(other).0.is_none());
+    assert!(rig.host.apply(own).0.is_some());
+}
+
+#[tokio::test(start_paused = true)]
+async fn going_back_asks_again_for_an_answer_the_page_cut_off() {
+    let mut rig = Rig::new(&["one"]);
+    rig.host.shown(Some("q"));
+    settle().await;
+    let root = rig.last_query(0);
+    open(&mut rig, plugin_page(), Vec::new()).await;
+    rig.host.search("x");
+    settle().await;
+    rig.host.pop().expect("popped");
+    settle().await;
+    let asked = Some(Call::Query(root, "q".into()));
+    assert_eq!(rig.calls(0).last().cloned(), asked);
+    open(&mut rig, plugin_page(), Vec::new()).await;
+    rig.host.search("x");
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    while let Ok(tick) = rig.ticks.try_recv() {
+        rig.host.tick(tick);
+    }
+    rig.host.pop().expect("popped");
+    settle().await;
+    assert_eq!(rig.calls(0).last().cloned(), asked);
+    assert!(order(&rig.host.view()).is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_opened_link_hides_the_launcher_unless_the_user_moved_on() {
+    let link = RowSpec {
+        actions: vec![ActionSpec::new(
+            "open",
+            "Open",
+            Effect::Open("https://example.org".into()),
+        )],
+        ..menu("q")
+    };
+    let mut rig = Rig::new(&["one"]);
+    rig.host.shown(Some("q"));
+    settle().await;
+    rig.answer(0, rig.last_query(0), vec![link.clone()]);
+    let opened = |rig: &mut Rig| {
+        rig.host.view();
+        let Some(Command::Open(_, from, activation)) = rig.host.activate(None).1 else {
+            panic!("a link");
+        };
+        let outcome = Outcome::Hide;
+        let event = Event::Finished {
+            activation,
+            outcome,
+        };
+        Envelope { from, event }
+    };
+    let stayed = opened(&mut rig);
+    assert_eq!(rig.host.apply(stayed).1, Some(Command::Hide));
+    let typed = opened(&mut rig);
+    rig.host.search("qu");
+    assert_eq!(rig.host.apply(typed).1, None);
+    let paged = opened(&mut rig);
+    open(&mut rig, plugin_page(), vec![link]).await;
+    assert_eq!(rig.host.apply(paged).1, None);
+    let left = opened(&mut rig);
+    rig.host.pop().expect("popped");
+    assert_eq!(rig.host.apply(left).1, None);
+}
+
+#[tokio::test(start_paused = true)]
+async fn going_back_closes_the_page_of_the_row_and_nothing_else() {
+    let mut row = menu("done");
+    row.actions = vec![ActionSpec::new("done", "Done", Effect::Run)];
+    let mut rig = on_page(plugin_page(), vec![row]).await;
+    let back = |rig: &Rig, activation| {
+        rig.envelope(
+            0,
+            Event::Finished {
+                activation,
+                outcome: Outcome::Back,
+            },
+        )
+    };
+    rig.host.view();
+    rig.host.activate(None);
+    settle().await;
+    let Some(Call::Activate(activation)) = rig.calls(0).last().cloned() else {
+        panic!("activated");
+    };
+    let first = back(&rig, activation);
+    let again = back(&rig, activation);
+    assert!(rig.host.apply(first).0.is_some());
+    let view = rig.host.view();
+    assert_eq!((view.scope, view.text.as_str()), (Scope::Root, "q"));
+    assert_eq!(view.selected.expect("selected").key, "switch");
+    let (changed, command) = rig.host.apply(again);
+    assert!(changed.is_none() && command.is_none());
+    rig.host.activate(Some("open"));
+    settle().await;
+    let Some(Call::Activate(activation)) = rig.calls(0).last().cloned() else {
+        panic!("activated");
+    };
+    let root = back(&rig, activation);
+    assert!(rig.host.apply(root).0.is_none());
+    assert_eq!(rig.host.stack.len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_pages_of_a_plugin_that_leaves_close() {
+    let mut rig = on_page(plugin_page(), vec![menu("x")]).await;
+    open(&mut rig, plugin_page(), vec![menu("y")]).await;
+    assert_eq!(rig.host.stack.len(), 3);
+    let activation = ActivationId(1);
+    rig.host.stack[0].activations.push((activation, "one"));
+    rig.host.detach("one");
+    let view = rig.host.view();
+    assert_eq!((view.scope, view.text.as_str()), (Scope::Root, "q"));
+    assert!(order(&view).is_empty());
+    let late = rig.envelope(
+        0,
+        Event::Push {
+            activation,
+            page: plugin_page(),
+            rows: Vec::new(),
+        },
+    );
+    assert!(rig.host.apply(late).0.is_none());
+    assert_eq!(rig.host.stack.len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_page_needs_an_id_like_a_row_needs_a_key() {
+    let mut rig = Rig::new(&["one"]);
+    rig.host.shown(None);
+    for id in ["".to_owned(), "x".repeat(200), "a\nb".to_owned()] {
+        let activation = ActivationId(1);
+        rig.host.top_mut().activations.push((activation, "one"));
+        let page = PageSpec {
+            key: id,
+            ..plugin_page()
+        };
+        let push = rig.envelope(
+            0,
+            Event::Push {
+                activation,
+                page,
+                rows: Vec::new(),
+            },
+        );
+        assert!(rig.host.apply(push).0.is_none());
+        assert_eq!(rig.host.stack.len(), 1);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_page_keeps_a_bounded_number_of_rows() {
+    let rows = |count: usize| (0..count).map(|n| menu(&format!("r{n}"))).collect();
+    let rig = &mut on_page(page(PageKind::List, "List"), rows(600)).await;
+    assert_eq!(order(&rig.host.view()).len(), 500);
+    let grid = page(PageKind::Grid { columns: 8 }, "Grid");
+    let rig = &mut on_page(grid, rows(2_100)).await;
+    assert_eq!(order(&rig.host.view()).len(), 2_000);
+    assert!(crate::builtin::emoji::cells().len() <= GRID_ROWS_MAX);
 }
