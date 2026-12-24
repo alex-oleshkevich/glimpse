@@ -142,7 +142,9 @@ connected.**
 
 **audio** — the libpulse bridge (`services/audio/pulse.rs`) owns one OS thread: lock, create the
 `Operation`, unlock, await the oneshot its callback completes, since a Pulse callback runs under that
-lock. **A PA name is never capped, only displayed.**
+lock. **A PA name is never capped, only displayed.** A stream's callbacks only wake the bridge, which reads and
+writes on its own thread, and they are cleared before the stream is dropped: libpulse reports a closed stream
+after the binding has freed them.
 
 **removable** — enumerate once and never poll.
 **`remove` and `eject` unmount this drive's mounted volumes and lock its unlocked ones first**,

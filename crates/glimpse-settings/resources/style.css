@@ -1,0 +1,37 @@
+.style-card { padding: 9px; border-radius: 15px; }
+.style-card:checked { background: color-mix(in srgb, var(--accent-bg-color) 22%, transparent); box-shadow: inset 0 0 0 2px var(--accent-bg-color); }
+.style-preview { border-radius: 9px; }
+.style-preview.light { background: linear-gradient(135deg, var(--blue-1), var(--purple-1)); }
+.style-preview.dark { background: linear-gradient(135deg, var(--blue-5), var(--purple-5)); }
+.style-window { border-radius: 9px 9px 0 0; }
+.light > .style-window { background: var(--light-1); }
+.dark > .style-window { background: var(--dark-4); }
+
+.swatch { min-width: 24px; min-height: 24px; padding: 0; box-shadow: none; }
+.swatch:checked { box-shadow: 0 0 0 3px var(--card-bg-color), 0 0 0 5px currentColor; }
+.swatch.blue { background: var(--accent-blue); color: var(--accent-blue); }
+.swatch.teal { background: var(--accent-teal); color: var(--accent-teal); }
+.swatch.green { background: var(--accent-green); color: var(--accent-green); }
+.swatch.yellow { background: var(--accent-yellow); color: var(--accent-yellow); }
+.swatch.orange { background: var(--accent-orange); color: var(--accent-orange); }
+.swatch.red { background: var(--accent-red); color: var(--accent-red); }
+.swatch.pink { background: var(--accent-pink); color: var(--accent-pink); }
+.swatch.purple { background: var(--accent-purple); color: var(--accent-purple); }
+.swatch.slate { background: var(--accent-slate); color: var(--accent-slate); }
+
+.monitor { border-radius: 9px; border: 2px solid var(--border-color); background: var(--view-bg-color); }
+.monitor:checked { border-color: var(--accent-bg-color); background: color-mix(in srgb, var(--accent-bg-color) 20%, var(--view-bg-color)); }
+
+.identify { background: rgb(0 0 0 / 70%); border-radius: 24px; }
+.identify label { color: white; font-size: 160px; font-weight: bold; margin: 24px 72px; }
+
+.edge { padding: 0; border-radius: 6px; }
+.edge:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+
+.lock-dim { background: black; }
+.lock-text { background: none; color: white; text-shadow: 0 1px 3px rgb(0 0 0 / 60%); }
+.panel-preview { padding: 0 12px; }
+
+.gallery-picture { border-radius: 9px; }
+
+row.found { background: color-mix(in srgb, var(--accent-bg-color) 25%, transparent); }

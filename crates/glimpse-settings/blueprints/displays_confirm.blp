@@ -1,0 +1,13 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.AlertDialog root {
+  heading: _("Keep Display Changes?");
+  default-response: "revert";
+  close-response: "revert";
+
+  responses [
+    revert: _("Revert"),
+    keep: _("Keep Changes") suggested,
+  ]
+}

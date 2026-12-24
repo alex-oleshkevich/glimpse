@@ -514,6 +514,24 @@ fn every_workspace_binary_is_built_and_reaches_every_package() {
 }
 
 #[test]
+fn the_settings_app_ships_its_launcher_and_icons_in_every_package() {
+    let root = workspace_root();
+    let package = fs::read_to_string(root.join("crates/glimpse-package/Cargo.toml"))
+        .expect("package manifest");
+    for file in [
+        "target/locale/me.aresa.Glimpse.SettingsApp.desktop\"",
+        "data/icons/hicolor/scalable/apps/me.aresa.Glimpse.SettingsApp.svg\"",
+        "data/icons/hicolor/symbolic/apps/me.aresa.Glimpse.SettingsApp-symbolic.svg\"",
+    ] {
+        assert_eq!(package.matches(file).count(), 3, "{file}");
+        for script in ["scripts/install.sh", "scripts/package-binary.sh"] {
+            let script = fs::read_to_string(root.join(script)).expect("script");
+            assert!(script.contains(file.trim_end_matches('"')), "{file}");
+        }
+    }
+}
+
+#[test]
 fn weather_and_calendar_providers_are_not_started_by_the_session_target() {
     let root = workspace_root();
     let target = fs::read_to_string(root.join("data/systemd/glimpse-session.target"))

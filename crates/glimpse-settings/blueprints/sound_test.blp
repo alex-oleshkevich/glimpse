@@ -1,0 +1,47 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.Dialog root {
+  title: _("Test Speakers");
+  content-width: 420;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Gtk.Box {
+      margin-top: 24;
+      margin-bottom: 24;
+      margin-start: 24;
+      margin-end: 24;
+      spacing: 12;
+      homogeneous: true;
+
+      Gtk.Button left {
+        child: Adw.ButtonContent {
+          icon-name: "audio-speakers-symbolic";
+          label: _("Left");
+        };
+
+        height-request: 96;
+
+        accessibility {
+          label: _("Test Left Speaker");
+        }
+      }
+
+      Gtk.Button right {
+        child: Adw.ButtonContent {
+          icon-name: "audio-speakers-symbolic";
+          label: _("Right");
+        };
+
+        height-request: 96;
+
+        accessibility {
+          label: _("Test Right Speaker");
+        }
+      }
+    };
+  };
+}

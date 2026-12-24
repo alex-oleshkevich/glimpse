@@ -8,12 +8,22 @@ use glimpse_compositors::model::{
 use glimpse_compositors::sanitize::{capped_app_id_str, capped_name_str, capped_title_str};
 use serde::{Deserialize, Deserializer};
 
+use super::Unreported;
+
 #[derive(Default)]
 pub struct EventState {
     output_names: HashSet<String>,
+    unreported: Unreported,
 }
 
 impl EventState {
+    pub fn new(unreported: Unreported) -> Self {
+        Self {
+            unreported,
+            ..Self::default()
+        }
+    }
+
     fn translate(&mut self, event: Wire) -> Vec<Event> {
         match event {
             Wire::WorkspacesChanged { workspaces } => self.workspaces_changed(workspaces),
@@ -61,10 +71,13 @@ impl EventState {
                 vec![Event::CastStartedOrChanged(cast.into_model())]
             }
             Wire::CastStopped { stream_id } => vec![Event::CastStopped(stream_id)],
-            Wire::ConfigLoaded { failed: false } => vec![
-                Event::Resync(Resync::Keyboard),
-                Event::Resync(Resync::Outputs),
-            ],
+            Wire::ConfigLoaded { failed: false } => {
+                self.unreported.lock().clear();
+                vec![
+                    Event::Resync(Resync::Keyboard),
+                    Event::Resync(Resync::Outputs),
+                ]
+            }
             Wire::ConfigLoaded { failed: true } => Vec::new(),
         }
     }

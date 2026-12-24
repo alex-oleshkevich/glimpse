@@ -1,0 +1,217 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  [top]
+  Adw.Banner banner {
+    title: _("Log out to use the new language and formats");
+    button-label: _("Log Out…");
+  }
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      description: _("A change needs your password and a new login");
+
+      Adw.ComboRow language {
+        title: _("Language");
+        enable-search: true;
+        expression: expr item as <Gtk.StringObject>.string;
+
+        model: Gtk.StringList {
+          strings [
+            "English (United States)",
+            "English (United Kingdom)",
+            "Deutsch (Deutschland)",
+            "Français (France)",
+            "Polski (Polska)",
+          ]
+        };
+      }
+
+      Adw.ComboRow formats {
+        title: _("Formats");
+        enable-search: true;
+        expression: expr item as <Gtk.StringObject>.string;
+
+        model: Gtk.StringList {
+          strings [
+            "English (United States)",
+            "English (United Kingdom)",
+            "Deutsch (Deutschland)",
+            "Français (France)",
+            "Polski (Polska)",
+          ]
+        };
+
+        selected: 1;
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Example");
+
+      Adw.ActionRow date {
+        title: _("Date");
+        subtitle-selectable: true;
+
+        styles [
+          "property",
+        ]
+      }
+
+      Adw.ActionRow time {
+        title: _("Time");
+        subtitle-selectable: true;
+
+        styles [
+          "property",
+        ]
+      }
+
+      Adw.ActionRow number {
+        title: _("Numbers");
+        subtitle-selectable: true;
+
+        styles [
+          "property",
+        ]
+      }
+
+      Adw.ActionRow currency {
+        title: _("Currency");
+        subtitle-selectable: true;
+
+        styles [
+          "property",
+        ]
+      }
+
+      Adw.ActionRow measure {
+        title: _("Measurement");
+        subtitle-selectable: true;
+
+        styles [
+          "property",
+        ]
+      }
+
+      Adw.ActionRow paper {
+        title: _("Paper");
+        subtitle-selectable: true;
+
+        styles [
+          "property",
+        ]
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.ExpanderRow {
+        title: _("Set Formats Separately");
+
+        Adw.ComboRow {
+          title: _("Dates and Times");
+
+          model: Gtk.StringList {
+            strings [
+              "Same as Formats",
+              "English (United States)",
+              "English (United Kingdom)",
+              "Deutsch (Deutschland)",
+              "Français (France)",
+              "Polski (Polska)",
+            ]
+          };
+        }
+
+        Adw.ComboRow {
+          title: _("Numbers");
+
+          model: Gtk.StringList {
+            strings [
+              "Same as Formats",
+              "English (United States)",
+              "English (United Kingdom)",
+              "Deutsch (Deutschland)",
+              "Français (France)",
+              "Polski (Polska)",
+            ]
+          };
+        }
+
+        Adw.ComboRow {
+          title: _("Currency");
+
+          model: Gtk.StringList {
+            strings [
+              "Same as Formats",
+              "English (United States)",
+              "English (United Kingdom)",
+              "Deutsch (Deutschland)",
+              "Français (France)",
+              "Polski (Polska)",
+            ]
+          };
+        }
+
+        Adw.ComboRow {
+          title: _("Measurement");
+
+          model: Gtk.StringList {
+            strings [
+              "Same as Formats",
+              "English (United States)",
+              "English (United Kingdom)",
+              "Deutsch (Deutschland)",
+              "Français (France)",
+              "Polski (Polska)",
+            ]
+          };
+        }
+
+        Adw.ComboRow {
+          title: _("Paper Size");
+
+          model: Gtk.StringList {
+            strings [
+              "Same as Formats",
+              "English (United States)",
+              "English (United Kingdom)",
+              "Deutsch (Deutschland)",
+              "Français (France)",
+              "Polski (Polska)",
+            ]
+          };
+        }
+      }
+
+      Adw.ComboRow {
+        title: _("First Day of the Week");
+
+        model: Gtk.StringList {
+          strings [
+            _("From Region"),
+            _("Monday"),
+            _("Sunday"),
+            _("Saturday"),
+          ]
+        };
+      }
+
+      Adw.ComboRow {
+        title: _("Temperature");
+
+        model: Gtk.StringList {
+          strings [
+            _("From Region"),
+            _("Celsius"),
+            _("Fahrenheit"),
+          ]
+        };
+      }
+    }
+  };
+}

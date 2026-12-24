@@ -804,10 +804,6 @@ fn layout() -> Layout {
     let output = |connector: &str, x: i32| Output {
         connector: connector.to_owned(),
         enabled: true,
-        description: None,
-        make: None,
-        model: None,
-        mode: None,
         logical: Some(OutputLogical {
             x,
             y: 0,
@@ -815,6 +811,7 @@ fn layout() -> Layout {
             height: 1440,
             scale: 1.25,
         }),
+        ..Output::default()
     };
     let window = |id: u64, rect: Option<WindowRect>| Window {
         id,
