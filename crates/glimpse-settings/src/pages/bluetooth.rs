@@ -12,7 +12,7 @@ use glimpse_services::{
 };
 use relm4::prelude::*;
 
-use super::{Output, SHOWN, later, offer};
+use super::{Output, SHOWN, later, offer, open_filled};
 use crate::bind::{Bindings, fill};
 use crate::item::{Event, Item, List};
 use crate::live::{Latest, SETTLE, follow, on_first_map};
@@ -486,7 +486,7 @@ impl SimpleComponent for Bluetooth {
                 if let Some(device) = device.cloned() {
                     self.device_name.reset(&title(&device));
                     self.opened = Some(device);
-                    self.view.detail.present(Some(&*self.view));
+                    open_filled(&self.view.detail, &*self.view);
                 }
             }
             Input::Nearby(Event::Activate(at)) => {
@@ -573,11 +573,9 @@ impl Bluetooth {
         if device.busy.is_some() {
             return String::new();
         }
-        if device.connected {
-            return gettext("Connected");
-        }
         match self.failures.get(&device.id) {
             Some(failure) => failure.text(),
+            None if device.connected => gettext("Connected"),
             None if mine(device) => gettext("Not Connected"),
             None => String::new(),
         }
@@ -617,10 +615,12 @@ impl Bluetooth {
                 self.failures.insert(now.id.clone(), failure);
             }
         }
-        self.failures.retain(|id, _| {
+        let joined = |state: &BluetoothState, id: &DeviceId| {
             let device = state.device(id);
-            !device.is_some_and(|device| device.connected && device.busy.is_none())
-        });
+            device.is_some_and(|device| mine(device) && device.connected)
+        };
+        self.failures
+            .retain(|id, _| joined(&self.state, id) || !joined(&state, id));
         self.state = state;
         if before.map(|(id, _)| id) != after.map(|(id, _)| id) {
             self.latest = Latest::default();

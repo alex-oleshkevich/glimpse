@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-24 13:08+0100\n"
+"POT-Creation-Date: 2026-12-24 14:31+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -110,7 +110,7 @@ msgstr ""
 #: crates/glimpse-settings/blueprints/bluetooth.blp:112
 #: crates/glimpse-settings/blueprints/wifi.blp:114
 #: crates/glimpse-settings/blueprints/wifi_hidden.blp:6
-#: crates/glimpse-settings/src/pages/bluetooth.rs:362
+#: crates/glimpse-settings/src/pages/bluetooth.rs:366
 #: crates/glimpse-settings/src/pages/wifi.rs:262
 #: crates/glimpse-widgets/blueprints/network_popover.blp:164
 msgid "Connect"
@@ -838,7 +838,7 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:246
 #: crates/glimpse-panel/src/applets/network/render.rs:242
-#: crates/glimpse-settings/src/pages/bluetooth.rs:361
+#: crates/glimpse-settings/src/pages/bluetooth.rs:365
 #: crates/glimpse-settings/src/pages/wifi.rs:261
 msgid "Disconnect"
 msgstr ""
@@ -4455,7 +4455,7 @@ msgid "Use a Different Wallpaper Here"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/wallpaper.blp:52
-#: crates/glimpse-settings/src/pages/mod.rs:423
+#: crates/glimpse-settings/src/pages/mod.rs:428
 msgid "Pictures"
 msgstr ""
 
@@ -5015,26 +5015,26 @@ msgid_plural "Turns off after {minutes} minutes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:543
+#: crates/glimpse-settings/src/pages/bluetooth.rs:547
 msgid "The Bluetooth service isn't running"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:546
+#: crates/glimpse-settings/src/pages/bluetooth.rs:550
 msgid "No Bluetooth adapter found"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:548
+#: crates/glimpse-settings/src/pages/bluetooth.rs:552
 msgid "Bluetooth is blocked by airplane mode or a switch on this computer"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:573
+#: crates/glimpse-settings/src/pages/bluetooth.rs:578
 #: crates/glimpse-settings/src/pages/network.rs:246
 #: crates/glimpse-settings/src/pages/wifi.rs:459
 #: crates/glimpse-settings/src/pages/wifi.rs:494
 msgid "Connected"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:577
+#: crates/glimpse-settings/src/pages/bluetooth.rs:579
 #: crates/glimpse-settings/src/pages/wifi.rs:461
 msgid "Not Connected"
 msgstr ""

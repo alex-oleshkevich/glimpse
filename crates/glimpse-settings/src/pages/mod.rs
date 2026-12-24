@@ -257,6 +257,11 @@ pub fn load(
     }
 }
 
+fn open_filled(dialog: &adw::Dialog, view: &impl IsA<gtk4::Widget>) {
+    let (dialog, view) = (dialog.clone(), view.clone());
+    gtk4::glib::idle_add_local_once(move || dialog.present(Some(&view)));
+}
+
 fn later<M: 'static>(delay: u64, sender: &relm4::Sender<M>, message: M) {
     let sender = sender.clone();
     gtk4::glib::timeout_add_local_once(Duration::from_millis(delay), move || {

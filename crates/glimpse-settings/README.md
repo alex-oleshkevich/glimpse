@@ -30,6 +30,8 @@ and show only with `--sample`, which saves nothing.
 - **Whatever a row leads to is a dialog**, never a page that slides in. Rows open one with the
   `dialog.open` action and its blueprint id. A dialog about one chosen item (a network, an applet)
   has the `item` class, which keeps it out of search.
+- **A dialog about a chosen item opens through `open_filled`**, after its rows have their values: `AdwDialog` keeps the
+  height it opens with.
 - **Reset covers what the page's `Bindings` hold**: config keys, and a `Kept` for a value that lives elsewhere (a
   compositor setting, a font, the shortcuts).
 - **A choice of one is hidden.** `pick_from` fills a device picker and shows it only with two or more.

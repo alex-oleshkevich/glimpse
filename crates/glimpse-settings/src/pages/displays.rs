@@ -17,7 +17,7 @@ use glimpse_services::{
 };
 use relm4::prelude::*;
 
-use super::{Output, later, offer};
+use super::{Output, later, offer, open_filled};
 use crate::arrangement::{Arrangement, Move, Tile, snap};
 use crate::bind::Bindings;
 use crate::compositor::{Compositor, Link, Reading};
@@ -289,7 +289,7 @@ impl SimpleComponent for Displays {
             }
             Input::List(Event::Activate(at)) => {
                 self.selected = at.min(self.draft.len().saturating_sub(1));
-                self.view.detail.present(Some(&*self.view));
+                open_filled(&self.view.detail, &*self.view);
             }
             Input::List(_) => {}
             Input::Edit(edit) => self.edit(edit),

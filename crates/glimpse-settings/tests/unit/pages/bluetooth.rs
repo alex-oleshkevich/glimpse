@@ -278,6 +278,18 @@ fn only_a_failure_of_an_own_command_is_shown() {
     live.show(with(None, true, None));
     live.show(with(None, false, None));
     assert_eq!(live.status("Headphones"), "Not Connected");
+
+    let mut state = sample(0);
+    state.devices[3].connected = true;
+    live.show(state.clone());
+    let phone = state.devices[3].id.clone();
+    let refused = Input::Settled(phone, Busy::Pairing, Some(Failure::WrongKey));
+    live.page.emit(refused);
+    live.show(state.clone());
+    assert_eq!(live.status("Phone"), Failure::WrongKey.text());
+    state.devices[3].paired = true;
+    live.show(state);
+    assert_eq!(live.status("Phone"), "Connected");
 }
 
 #[test]
@@ -296,4 +308,20 @@ fn a_refused_switch_goes_back_and_says_so() {
         assert_eq!(live.toast().as_deref(), Some(text));
         assert_eq!(row.is_active(), before);
     }
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_dialog_opens_tall_enough_for_the_battery() {
+    let live = Live::start();
+    live.window.set_default_size(640, 1000);
+    live.show(sample(0));
+    live.page.emit(Input::Paired(Event::Activate(0)));
+    wait(800);
+    let view = live.page.widget().clone();
+    assert!(view.battery_row.is_mapped());
+    let around = view.status.ancestor(gtk::ScrolledWindow::static_type());
+    let around = around.and_downcast::<gtk::ScrolledWindow>();
+    let room = around.expect("a scrolled page").vadjustment();
+    assert_eq!(room.upper(), room.page_size());
 }
