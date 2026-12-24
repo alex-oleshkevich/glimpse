@@ -8,8 +8,9 @@ pub enum Action {
     Forget,
     Scan,
     Radio,
-    Autoconnect,
     Hidden,
+    Edit,
+    Hotspot,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -129,8 +129,9 @@ pub use keyboard::{
 };
 pub use mpris::{Mpris, MprisHandle};
 pub use network::{
-    Access, Adapter as WifiAdapter, Busy as NetworkBusy, Failure as NetworkFailure, Hotspot,
-    Network, NetworkError, NetworkHandle, NetworkId, NetworkState, Radio, Saved, Vpn, Wired,
+    Access, Adapter as WifiAdapter, Busy as NetworkBusy, Change as NetworkChange,
+    Failure as NetworkFailure, Hotspot, Mac, Method, Network, NetworkError, NetworkHandle,
+    NetworkId, NetworkState, Options as NetworkOptions, Radio, Saved, Share, Vpn, Wired,
 };
 pub use night_light::{
     Config as NightLightConfig, DAY as NEUTRAL_KELVIN, Dependencies as NightLightDependencies,

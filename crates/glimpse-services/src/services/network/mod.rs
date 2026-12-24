@@ -1,5 +1,6 @@
 mod call;
 mod failure;
+mod options;
 mod source;
 
 use std::collections::{BTreeMap, HashMap};
@@ -19,6 +20,7 @@ use crate::{
 pub(crate) type Properties = HashMap<String, OwnedValue>;
 pub(crate) type Interfaces = HashMap<String, Properties>;
 pub use failure::{Action, Failure};
+pub use options::{Change, Mac, Method, Options};
 
 pub(crate) type Objects = BTreeMap<String, Interfaces>;
 pub(crate) type Profiles = BTreeMap<String, nm::Profile>;
@@ -152,6 +154,22 @@ pub struct Hotspot {
     pub profile: NetworkId,
     pub name: String,
     pub device: Option<NetworkId>,
+    pub failure: Option<Failure>,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct Share {
+    pub ssid: String,
+    pub password: Option<String>,
+    pub hidden: bool,
+}
+
+impl std::fmt::Debug for Share {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Share")
+            .field("ssid", &self.ssid)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -278,7 +296,7 @@ pub enum Watch {
     ScanDeadline(u64),
 }
 
-type Reply = oneshot::Sender<Result<(), NetworkError>>;
+type Reply<T = ()> = oneshot::Sender<Result<T, NetworkError>>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum NetworkError {
@@ -310,6 +328,14 @@ fn settle(action: Action, outcome: zbus::Result<()>) -> Result<(), NetworkError>
             Err(NetworkError::Failed(failure))
         }
     }
+}
+
+fn taken<T>(action: Action, outcome: zbus::Result<T>) -> Result<T, NetworkError> {
+    outcome.map_err(|error| {
+        settle(action, Err(error))
+            .err()
+            .unwrap_or(NetworkError::Failed(Failure::Unknown))
+    })
 }
 
 pub enum Command {
@@ -356,9 +382,22 @@ pub enum Command {
         id: NetworkId,
         reply: Reply,
     },
-    SetAutoconnect {
+    Options {
         id: NetworkId,
-        autoconnect: bool,
+        reply: Reply<Options>,
+    },
+    Edit {
+        id: NetworkId,
+        change: Change,
+        reply: Reply,
+    },
+    Share {
+        id: NetworkId,
+        reply: Reply<Share>,
+    },
+    StartHotspot {
+        name: String,
+        password: String,
         reply: Reply,
     },
     ConnectVpn {
@@ -535,9 +574,41 @@ impl crate::ServiceEndpoint<Network> {
         autoconnect: bool,
     ) -> Result<(), NetworkError> {
         self.call("network stopped before completing the command", |reply| {
-            Command::SetAutoconnect {
+            Command::Edit {
                 id,
-                autoconnect,
+                change: Change::Autoconnect(autoconnect),
+                reply,
+            }
+        })
+        .await?
+    }
+
+    pub async fn options(&self, id: NetworkId) -> Result<Options, NetworkError> {
+        self.call("network stopped before completing the command", |reply| {
+            Command::Options { id, reply }
+        })
+        .await?
+    }
+
+    pub async fn edit(&self, id: NetworkId, change: Change) -> Result<(), NetworkError> {
+        self.call("network stopped before completing the command", |reply| {
+            Command::Edit { id, change, reply }
+        })
+        .await?
+    }
+
+    pub async fn share(&self, id: NetworkId) -> Result<Share, NetworkError> {
+        self.call("network stopped before completing the command", |reply| {
+            Command::Share { id, reply }
+        })
+        .await?
+    }
+
+    pub async fn start_hotspot(&self, name: String, password: String) -> Result<(), NetworkError> {
+        self.call("network stopped before completing the command", |reply| {
+            Command::StartHotspot {
+                name,
+                password,
                 reply,
             }
         })
@@ -1101,13 +1172,11 @@ impl Network {
         let hotspots = self.profiles.iter().filter(|(_, one)| one.hotspot);
         hotspots
             .map(|(path, one)| {
-                let mut running = self.actives.values();
-                let running = running.find(|active| active.connection.as_ref() == Some(path));
-                let device = running.and_then(|active| active.devices.first());
                 let found = Hotspot {
                     profile: NetworkId::new(path.clone()),
                     name: one.ssid.clone().unwrap_or_default(),
-                    device: device.map(|device| NetworkId::new(device.clone())),
+                    device: self.device_of(path).map(NetworkId::new),
+                    failure: self.failures.get(path).copied(),
                 };
                 (one.timestamp, found)
             })
@@ -1285,6 +1354,12 @@ impl Network {
         }
     }
 
+    fn device_of(&self, profile: &str) -> Option<String> {
+        let mut actives = self.actives.values();
+        let active = actives.find(|active| active.connection.as_deref() == Some(profile))?;
+        active.devices.first().cloned()
+    }
+
     fn attempted(&self, device: &str) -> Option<String> {
         let current = self.devices.get(device)?.properties.active.as_ref();
         let current = current.and_then(|path| self.actives.get(path));
@@ -1354,10 +1429,16 @@ impl Network {
         self.busy.insert(key.to_owned(), busy);
     }
 
-    fn dispatch<F, Fut>(&mut self, ctx: &Ctx<Self>, key: Option<String>, reply: Reply, work: F)
-    where
+    fn dispatch<T, F, Fut>(
+        &mut self,
+        ctx: &Ctx<Self>,
+        key: Option<String>,
+        reply: Reply<T>,
+        work: F,
+    ) where
+        T: Send + 'static,
         F: FnOnce(zbus::Connection) -> Fut + Send + 'static,
-        Fut: std::future::Future<Output = Result<(), NetworkError>> + Send + 'static,
+        Fut: std::future::Future<Output = Result<T, NetworkError>> + Send + 'static,
     {
         let connection = match Self::bus(ctx) {
             Ok(connection) => connection,
@@ -1525,20 +1606,54 @@ impl Network {
                     settle(Action::Forget, call::forget(&connection, &saved).await)
                 });
             }
-            Command::SetAutoconnect {
-                id,
-                autoconnect,
-                reply,
-            } => {
+            Command::Options { id, reply } => {
                 let Some(saved) = self.profile_of(&id) else {
-                    let _ = reply.send(Err(NetworkError::Failed(Failure::NotFound)));
+                    let _ = reply.send(Err(NetworkError::Failed(Failure::Removed)));
                     return;
                 };
                 self.dispatch(ctx, None, reply, move |connection| async move {
-                    settle(
-                        Action::Autoconnect,
-                        call::set_autoconnect(&connection, &saved, autoconnect).await,
-                    )
+                    taken(Action::Edit, call::options(&connection, &saved).await)
+                });
+            }
+            Command::Edit { id, change, reply } => {
+                let Some(saved) = self.profile_of(&id) else {
+                    let _ = reply.send(Err(NetworkError::Failed(Failure::Removed)));
+                    return;
+                };
+                let device = self.device_of(&saved);
+                self.dispatch(ctx, None, reply, move |connection| async move {
+                    let edited = call::edit(&connection, &saved, device.as_deref(), &change);
+                    settle(Action::Edit, edited.await)
+                });
+            }
+            Command::Share { id, reply } => {
+                let Some(saved) = self.profile_of(&id) else {
+                    let _ = reply.send(Err(NetworkError::Failed(Failure::Removed)));
+                    return;
+                };
+                self.dispatch(ctx, None, reply, move |connection| async move {
+                    taken(Action::Edit, call::share(&connection, &saved).await)?
+                        .ok_or(NetworkError::Failed(Failure::NeedSecrets))
+                });
+            }
+            Command::StartHotspot {
+                name,
+                password,
+                reply,
+            } => {
+                let Some(device) = self.wireless_device().map(|(path, _)| path.clone()) else {
+                    let _ = reply.send(Err(NetworkError::Failed(Failure::NoDevice)));
+                    return;
+                };
+                let saved = self.hotspot().map(|hotspot| hotspot.profile.0);
+                if let Some(saved) = &saved {
+                    self.failures.remove(saved);
+                }
+                self.dispatch(ctx, None, reply, move |connection| async move {
+                    let saved = saved.as_deref();
+                    let started =
+                        call::start_hotspot(&connection, saved, &device, &name, &password);
+                    settle(Action::Hotspot, started.await)
                 });
             }
             Command::StartScan { reply } => {

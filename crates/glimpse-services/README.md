@@ -139,7 +139,10 @@ is on its way, and the radio would keep scanning.
 
 **network** — enumerate once per generation. **Only a device a user can act on reaches the model** —
 `Managed` and a user-facing `DeviceType`, since `Devices` and `AllDevices` both return bridges too.
-**The connected beacon wins** an access-point row regardless of signal.
+**The connected beacon wins** an access-point row regardless of signal. **An edited connection never goes
+back with `addresses`, `routes` or `dns`**: `GetSettings` returns them beside their `-data` forms, and
+NetworkManager then takes the old values without an error. **It carries all its secrets or none**, since
+one of them alone deletes the others.
 
 **audio** — the libpulse bridge (`services/audio/pulse.rs`) owns one OS thread: lock, create the
 `Operation`, unlock, await the oneshot its callback completes, since a Pulse callback runs under that

@@ -621,6 +621,12 @@ pub trait NetworkManager {
 )]
 pub trait Device {
     fn disconnect(&self) -> zbus::Result<()>;
+    fn reapply(
+        &self,
+        connection: HashMap<&str, HashMap<&str, Value<'_>>>,
+        version_id: u64,
+        flags: u32,
+    ) -> zbus::Result<()>;
 }
 
 #[zbus::proxy(
@@ -637,6 +643,7 @@ pub trait DeviceWireless {
 )]
 pub trait SettingsConnection {
     fn get_settings(&self) -> zbus::Result<Settings>;
+    fn get_secrets(&self, setting_name: &str) -> zbus::Result<Settings>;
     fn update2(
         &self,
         settings: HashMap<&str, HashMap<&str, Value<'_>>>,

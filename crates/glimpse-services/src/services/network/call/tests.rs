@@ -15,6 +15,14 @@ fn a_secured_network_carries_a_key_management_setting_and_no_secret() {
 }
 
 #[test]
+fn a_new_hotspot_never_starts_by_itself() {
+    let settings = hotspot_settings("Birch", "battery staple");
+    let connection = &settings["connection"];
+    assert_eq!(connection.get("autoconnect"), Some(&Value::from(false)));
+    assert_eq!(settings[WIRELESS].get("mode"), Some(&Value::from("ap")));
+}
+
+#[test]
 fn an_open_network_carries_no_security_setting_at_all() {
     let settings = wifi_settings(b"Kaffeehaus", nm::Security::Open, false);
     assert!(!settings.contains_key("802-11-wireless-security"));
@@ -133,4 +141,148 @@ fn an_ssid_goes_on_the_wire_as_bytes_and_not_as_a_string() {
         settings["802-11-wireless"].get("ssid"),
         Some(&Value::from(raw))
     );
+}
+
+type Sent = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
+
+struct Fake(Sent);
+
+impl Fake {
+    fn note(&self, text: String) {
+        self.0.lock().expect("the notes").push(text);
+    }
+}
+
+#[zbus::interface(name = "org.freedesktop.NetworkManager.Settings.Connection")]
+impl Fake {
+    fn get_settings(&self) -> HashMap<String, HashMap<String, zbus::zvariant::OwnedValue>> {
+        let owned = |value: Value<'_>| value.try_into().expect("a value");
+        let group = |entries: Vec<(&str, Value<'_>)>| -> HashMap<_, _> {
+            let entries = entries.into_iter();
+            entries
+                .map(|(key, value)| (key.to_owned(), owned(value)))
+                .collect()
+        };
+        HashMap::from([
+            (
+                "connection".to_owned(),
+                group(vec![("type", WIRELESS.into())]),
+            ),
+            (
+                "ipv4".to_owned(),
+                group(vec![
+                    ("dns-data", vec!["9.9.9.9"].into()),
+                    ("dns", vec![1u32].into()),
+                ]),
+            ),
+        ])
+    }
+
+    fn update2(
+        &self,
+        settings: HashMap<String, HashMap<String, zbus::zvariant::OwnedValue>>,
+        flags: u32,
+        _args: HashMap<String, zbus::zvariant::OwnedValue>,
+    ) -> HashMap<String, zbus::zvariant::OwnedValue> {
+        let mut keys: Vec<String> = settings
+            .iter()
+            .flat_map(|(group, entries)| entries.keys().map(move |key| format!("{group}.{key}")))
+            .collect();
+        keys.sort();
+        self.note(format!("update2 {flags} {}", keys.join(" ")));
+        HashMap::new()
+    }
+}
+
+struct FakeDevice(Fake);
+
+#[zbus::interface(name = "org.freedesktop.NetworkManager.Device")]
+impl FakeDevice {
+    fn reapply(
+        &self,
+        settings: HashMap<String, HashMap<String, zbus::zvariant::OwnedValue>>,
+        _version: u64,
+        flags: u32,
+    ) -> Result<(), Refused> {
+        self.0.note(format!("reapply {} {flags}", settings.len()));
+        Err(Refused::IncompatibleConnection("a new address".to_owned()))
+    }
+}
+
+#[derive(Debug, zbus::DBusError)]
+#[zbus(prefix = "org.freedesktop.NetworkManager.Device")]
+enum Refused {
+    #[zbus(error)]
+    ZBus(zbus::Error),
+    IncompatibleConnection(String),
+}
+
+struct FakeManager(Fake);
+
+#[zbus::interface(name = "org.freedesktop.NetworkManager")]
+impl FakeManager {
+    fn activate_connection(
+        &self,
+        saved: ObjectPath<'_>,
+        device: ObjectPath<'_>,
+        _specific: ObjectPath<'_>,
+    ) -> zbus::zvariant::OwnedObjectPath {
+        self.0.note(format!("activate {saved} {device}"));
+        saved.into()
+    }
+}
+
+#[tokio::test]
+async fn an_edit_goes_to_disk_without_a_secret_and_reconnects_only_when_it_must() {
+    let bus = glimpse_dbus::testing::PrivateBus::start();
+    let served = bus.connection().await;
+    let sent = Sent::default();
+    let fake = || Fake(sent.clone());
+    let server = served.object_server();
+    server.at("/s/1", fake()).await.expect("a profile");
+    let device = FakeDevice(fake());
+    server.at("/d/1", device).await.expect("a device");
+    let manager = FakeManager(fake());
+    server.at(nm::MANAGER, manager).await.expect("a manager");
+    glimpse_dbus::own_name(&served, nm::SERVICE)
+        .await
+        .expect("the name");
+
+    let ours = bus.connection().await;
+    let from = options(&ours, "/s/1").await.expect("the options");
+    let to = Options {
+        mac: super::options::Mac::Random,
+        ..from.clone()
+    };
+    for (device, change) in [
+        (Some("/d/1"), Change::Autoconnect(false)),
+        (Some("/d/1"), Change::Metered(true)),
+        (None, Change::Addresses { from, to }),
+    ] {
+        let edited = edit(&ours, "/s/1", device, &change).await;
+        edited.expect("an edit");
+    }
+    let from = Options::default();
+    let to = Options {
+        mac: super::options::Mac::Random,
+        ..Options::default()
+    };
+    let change = Change::Addresses { from, to };
+    let edited = edit(&ours, "/s/1", Some("/d/1"), &change).await;
+    edited.expect("an edit");
+
+    let again = "reapply 0 0";
+    let automatic = "update2 1 connection.autoconnect connection.type ipv4.dns-data";
+    let metered = "update2 1 connection.metered connection.type ipv4.dns-data";
+    let mac = "update2 1 802-11-wireless.assigned-mac-address connection.type ipv4.dns-data";
+    let expected = [
+        automatic,
+        metered,
+        again,
+        mac,
+        mac,
+        again,
+        "activate /s/1 /d/1",
+    ];
+    assert_eq!(*sent.lock().expect("the notes"), expected);
 }
