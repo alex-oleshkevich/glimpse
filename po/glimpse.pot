@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-24 10:14+0100\n"
+"POT-Creation-Date: 2026-12-24 10:15+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2944,7 +2944,7 @@ msgstr ""
 #: crates/glimpse-settings/blueprints/network.blp:278
 #: crates/glimpse-settings/blueprints/wifi.blp:197
 #: crates/glimpse-settings/blueprints/wifi.blp:244
-#: crates/glimpse-settings/src/pages/displays.rs:804
+#: crates/glimpse-settings/src/pages/displays.rs:805
 #: crates/glimpse-settings/src/pages/network.rs:248
 #: crates/glimpse-settings/src/pages/power.rs:96
 #: crates/glimpse-settings/src/pages/power.rs:645
@@ -4073,7 +4073,7 @@ msgid "Permissions"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/privacy.blp:25
-#: crates/glimpse-settings/src/pages/displays.rs:803
+#: crates/glimpse-settings/src/pages/displays.rs:804
 #: crates/glimpse-settings/src/pages/services.rs:475
 #: crates/glimpse-settings/src/pages/wallpaper.rs:425
 msgid "On"
@@ -4874,7 +4874,7 @@ msgid "Show Notifications"
 msgstr ""
 
 #: crates/glimpse-settings/src/app.rs:147
-#: crates/glimpse-settings/src/compositor.rs:321
+#: crates/glimpse-settings/src/compositor.rs:325
 #: crates/glimpse-settings/src/pages/power.rs:635
 msgid "The setting was not saved"
 msgstr ""
@@ -4916,47 +4916,53 @@ msgstr ""
 msgid "Choose a Picture"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:382
-msgid "The compositor service is not running"
-msgstr ""
-
-#: crates/glimpse-settings/src/compositor.rs:384
-msgid "Not available on Hyprland yet"
+#: crates/glimpse-settings/src/compositor.rs:88
+msgid ""
+"The compositor service is older than this app. Log out and in again to "
+"update it"
 msgstr ""
 
 #: crates/glimpse-settings/src/compositor.rs:386
+msgid "The compositor service is not running"
+msgstr ""
+
+#: crates/glimpse-settings/src/compositor.rs:388
+msgid "Not available on Hyprland yet"
+msgstr ""
+
+#: crates/glimpse-settings/src/compositor.rs:391
 msgid "Not available with this compositor"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:387
+#: crates/glimpse-settings/src/compositor.rs:392
 msgid "niri’s configuration has an error"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:389
+#: crates/glimpse-settings/src/compositor.rs:394
 msgid "Add a line to config.kdl to change these settings"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:404
+#: crates/glimpse-settings/src/compositor.rs:409
 #: crates/glimpse-settings/src/pages/displays.rs:228
 msgid "Set Up…"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:421
+#: crates/glimpse-settings/src/compositor.rs:426
 #: crates/glimpse-settings/src/pages/about.rs:158
 #: crates/glimpse-shot/src/gui/overlay.rs:1979
 msgid "Copied"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:436
-#: crates/glimpse-settings/src/compositor.rs:440
+#: crates/glimpse-settings/src/compositor.rs:441
+#: crates/glimpse-settings/src/compositor.rs:445
 msgid "Found"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:437
+#: crates/glimpse-settings/src/compositor.rs:442
 msgid "Not found at the start of the file"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:441
+#: crates/glimpse-settings/src/compositor.rs:446
 msgid "Not found at the end of the file"
 msgstr ""
 
@@ -5112,23 +5118,23 @@ msgstr ""
 msgid "Display settings are not available on Hyprland yet"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/displays.rs:835
+#: crates/glimpse-settings/src/pages/displays.rs:836
 msgid "Landscape"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/displays.rs:836
+#: crates/glimpse-settings/src/pages/displays.rs:837
 msgid "Portrait Right"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/displays.rs:837
+#: crates/glimpse-settings/src/pages/displays.rs:838
 msgid "Portrait Left"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/displays.rs:838
+#: crates/glimpse-settings/src/pages/displays.rs:839
 msgid "Landscape Flipped"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/displays.rs:839
+#: crates/glimpse-settings/src/pages/displays.rs:840
 msgid "Mirrored"
 msgstr ""
 

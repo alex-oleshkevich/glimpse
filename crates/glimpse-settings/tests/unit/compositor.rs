@@ -34,6 +34,8 @@ fn the_state_of_the_provider_decides_what_a_page_says() {
     assert!(compositor.notice().is_some_and(|(_, set_up)| set_up));
     compositor.state.borrow_mut().reading = Reading::Broken;
     assert!(compositor.notice().is_some_and(|(_, set_up)| !set_up));
+    compositor.state.borrow_mut().reading = link("niri", false, None);
+    assert_eq!(compositor.notice(), Some((outdated(), false)));
 }
 
 #[test]

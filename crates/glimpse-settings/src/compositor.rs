@@ -84,6 +84,10 @@ impl Link {
     }
 }
 
+pub fn outdated() -> String {
+    gettext("The compositor service is older than this app. Log out and in again to update it")
+}
+
 pub async fn follow<T: PartialEq>(
     view: impl Fn(CompositorState) -> T,
     mut changed: impl FnMut(&Handle, &T) -> bool,
@@ -383,6 +387,7 @@ impl Compositor {
             Reading::Unsupported(name) if name == "hyprland" => {
                 gettext("Not available on Hyprland yet")
             }
+            Reading::Unsupported(name) if name == "niri" => outdated(),
             Reading::Unsupported(_) => gettext("Not available with this compositor"),
             Reading::Broken => gettext("niri’s configuration has an error"),
             Reading::Ready if state.settings.included => return None,

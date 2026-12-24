@@ -463,6 +463,7 @@ impl Displays {
             None if self.state.compositor == "hyprland" => Some(gettext(
                 "Display settings are not available on Hyprland yet",
             )),
+            None if self.state.compositor == "niri" => Some(crate::compositor::outdated()),
             None => None,
         }
     }
