@@ -1,0 +1,46 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      Gtk.SearchEntry search {
+        placeholder-text: _("Search shortcuts");
+      }
+    }
+
+    Adw.PreferencesGroup builtin {
+      title: _("Glimpse");
+    }
+
+    Adw.PreferencesGroup custom {
+      title: _("Apps and Commands");
+
+      [header-suffix]
+      $FlatButton add {
+        icon-name: "list-add-symbolic";
+        tooltip-text: _("Add Shortcut");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      $DialogRow niri_count {
+        title: _("niri Shortcuts");
+        subtitle: _("Set in config.kdl, shown for reference");
+        dialog: "niri_dialog";
+      }
+    }
+  };
+}
+
+$SettingsDialog niri_dialog {
+  title: _("niri Shortcuts");
+  content-width: 480;
+
+  Adw.PreferencesGroup niri {
+    description: _("Change these in config.kdl");
+  }
+}

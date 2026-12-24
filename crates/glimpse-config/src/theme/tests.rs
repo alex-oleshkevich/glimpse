@@ -271,3 +271,17 @@ async fn a_different_theme_than_the_one_held_arrives_without_a_file_event() {
         "an equal theme waits for a change"
     );
 }
+
+#[test]
+fn themes_are_listed_once_from_every_root() {
+    let base = tempfile::tempdir().expect("a temporary directory");
+    let base = base.path();
+    write(&base.join("user/themes/nord/panel.css"), "");
+    write(&base.join("etc/themes/nord/panel.css"), "");
+    write(&base.join("data/themes/adwaita/panel.css"), "");
+    write(&base.join("user/themes/notes.txt"), "");
+
+    let listed = themes_in(&theme_roots(&roots(base), &base.join("data"), None));
+
+    assert_eq!(listed, ["adwaita", "nord"]);
+}

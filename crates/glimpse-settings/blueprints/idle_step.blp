@@ -1,0 +1,50 @@
+using Gtk 4.0;
+using Adw 1;
+
+$SettingsDialog root {
+  title: _("Add Step");
+  accept-label: _("Add");
+  content-width: 460;
+
+  Adw.PreferencesGroup {
+    Adw.ComboRow action {
+      title: _("Action");
+
+      model: Gtk.StringList {
+        strings [
+          _("Turn Off the Screen"),
+          _("Lock"),
+          _("Suspend"),
+          _("Run a Command"),
+        ]
+      };
+
+      selected: 0;
+    }
+
+    Adw.SpinRow minutes {
+      title: _("After (Minutes)");
+      subtitle: _("0 turns the step off");
+
+      adjustment: Gtk.Adjustment {
+        lower: 0;
+        upper: 240;
+        value: 10;
+        step-increment: 1;
+        page-increment: 5;
+      };
+    }
+  }
+
+  Adw.PreferencesGroup custom {
+    visible: false;
+
+    Adw.EntryRow command {
+      title: _("Command");
+    }
+
+    Adw.EntryRow resume {
+      title: _("When Active Again");
+    }
+  }
+}

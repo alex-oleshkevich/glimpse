@@ -44,6 +44,8 @@ fn raw_device(index: u32, pa_name: &str, is_monitor: bool) -> RawDevice {
         volume: 100,
         muted: false,
         is_monitor,
+        card: None,
+        balance: None,
     }
 }
 
@@ -169,4 +171,20 @@ async fn a_live_snapshot_matches_pactl() {
         .find(|device| device.default)
         .expect("a default sink flagged");
     assert_eq!(default.id, DeviceId::new(expected_default));
+}
+
+#[test]
+fn balance_moves_one_side_and_keeps_the_loudest_channel() {
+    let mut map = Map::default();
+    map.init_stereo();
+    let mut volume = ChannelVolumes::default();
+    volume.set(2, percent_to_volume(80));
+    volume.set_balance(&map, -0.5).expect("balances");
+    assert_eq!(balance(&volume, &map), Some(-50));
+    assert_eq!(volume_to_percent(volume.max()), 80);
+
+    map.init_mono();
+    let mut mono = ChannelVolumes::default();
+    mono.set(1, percent_to_volume(80));
+    assert_eq!(balance(&mono, &map), None);
 }

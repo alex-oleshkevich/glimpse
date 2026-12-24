@@ -26,6 +26,8 @@ fn device(id: &str) -> Device {
         volume: 100,
         muted: false,
         default: true,
+        card: None,
+        balance: None,
     }
 }
 

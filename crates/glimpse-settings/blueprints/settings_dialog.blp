@@ -1,0 +1,32 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $SettingsDialog: Adw.Dialog {
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar header {
+      show-start-title-buttons: bind cancel.visible inverted;
+      show-end-title-buttons: bind cancel.visible inverted;
+
+      [start]
+      Gtk.Button cancel {
+        label: _("Cancel");
+        visible: false;
+        clicked => $cancel() swapped;
+      }
+
+      [end]
+      Gtk.Button accept {
+        label: "";
+        visible: bind cancel.visible;
+        clicked => $accept() swapped;
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+
+    content: Adw.PreferencesPage page {};
+  };
+}

@@ -114,6 +114,37 @@ fn load_theme_in(
     }
 }
 
+fn theme_roots(roots: &[PathBuf], data: &Path, themes: Option<PathBuf>) -> Vec<PathBuf> {
+    match themes {
+        Some(dir) => vec![dir],
+        None => roots
+            .iter()
+            .map(|root| root.join(THEMES_DIR))
+            .chain([data.join(THEMES_DIR)])
+            .collect(),
+    }
+}
+
+pub fn themes() -> Vec<String> {
+    themes_in(&theme_roots(
+        &roots(),
+        Path::new(DATA_DIR),
+        themes_dir_from_env(),
+    ))
+}
+
+fn themes_in(theme_roots: &[PathBuf]) -> Vec<String> {
+    let found: std::collections::BTreeSet<String> = theme_roots
+        .iter()
+        .filter_map(|root| std::fs::read_dir(root).ok())
+        .flatten()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect();
+    found.into_iter().collect()
+}
+
 fn read_theme(
     roots: &[PathBuf],
     data: &Path,
@@ -121,14 +152,7 @@ fn read_theme(
     name: &str,
     sheet: &str,
 ) -> Result<(Theme, Option<ConfigError>), ConfigError> {
-    let theme_roots = match themes {
-        Some(dir) => vec![dir],
-        None => roots
-            .iter()
-            .map(|root| root.join(THEMES_DIR))
-            .chain([data.join(THEMES_DIR)])
-            .collect(),
-    };
+    let theme_roots = theme_roots(roots, data, themes);
     let dir = theme_dir_in(&theme_roots, name);
     let themed = |file: &str| dir.as_ref().map(|dir| dir.join(file));
     let mut failure = None;

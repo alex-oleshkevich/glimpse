@@ -38,6 +38,8 @@ fn device(id: &str, index: u32, default: bool) -> Device {
         volume: 100,
         muted: false,
         default,
+        card: None,
+        balance: None,
     }
 }
 
@@ -72,6 +74,7 @@ fn snapshot(outputs: Vec<Device>, apps: Vec<App>) -> pulse::Snapshot {
         outputs,
         inputs: Vec::new(),
         apps,
+        cards: Vec::new(),
     }
 }
 
@@ -131,6 +134,7 @@ async fn device_index_is_none_for_a_device_absent_from_the_current_snapshot() {
         outputs: vec![device("headset", 1, true)],
         inputs: Vec::new(),
         apps: Vec::new(),
+        cards: Vec::new(),
     };
 
     assert_eq!(
@@ -146,6 +150,7 @@ async fn app_role_is_none_for_an_app_absent_from_the_current_snapshot() {
         outputs: Vec::new(),
         inputs: Vec::new(),
         apps: vec![app("firefox", vec![(10, 50)])],
+        cards: Vec::new(),
     };
 
     assert!(
@@ -225,6 +230,7 @@ async fn ready_stores_the_client_and_a_subsequent_command_is_not_unavailable() {
         outputs: vec![device("headset", 1, true)],
         inputs: Vec::new(),
         apps: Vec::new(),
+        cards: Vec::new(),
     };
 
     let (reply, result) = oneshot::channel();
@@ -260,6 +266,7 @@ async fn set_app_volume_sends_the_scaled_fan_out_as_one_set_stream_volume_reques
         outputs: Vec::new(),
         inputs: Vec::new(),
         apps: vec![app("firefox", vec![(1, 20), (2, 80)])],
+        cards: Vec::new(),
     };
 
     let (reply, result) = oneshot::channel();
@@ -298,6 +305,7 @@ async fn set_device_muted_dispatches_a_set_device_muted_request() {
         outputs: vec![device("headset", 1, true)],
         inputs: Vec::new(),
         apps: Vec::new(),
+        cards: Vec::new(),
     };
 
     let (reply, result) = oneshot::channel();
@@ -338,6 +346,7 @@ async fn set_default_dispatches_a_set_default_request() {
         outputs: vec![device("headset", 1, true)],
         inputs: Vec::new(),
         apps: Vec::new(),
+        cards: Vec::new(),
     };
 
     let (reply, result) = oneshot::channel();
@@ -375,6 +384,7 @@ async fn set_app_muted_dispatches_a_set_stream_muted_request_for_every_stream() 
         outputs: Vec::new(),
         inputs: Vec::new(),
         apps: vec![app("firefox", vec![(1, 20), (2, 80)])],
+        cards: Vec::new(),
     };
 
     let (reply, result) = oneshot::channel();
@@ -415,6 +425,7 @@ async fn move_app_dispatches_a_move_streams_request_to_the_target_device() {
         outputs: vec![device("hdmi", 3, false)],
         inputs: Vec::new(),
         apps: vec![app("firefox", vec![(1, 20), (2, 80)])],
+        cards: Vec::new(),
     };
 
     let (reply, result) = oneshot::channel();
@@ -544,4 +555,76 @@ async fn volume_steps_reach_pulse_in_the_order_they_were_issued() {
         seen.push(percent);
     }
     assert_eq!(seen, [10, 20, 30]);
+}
+
+#[tokio::test]
+async fn only_a_listed_card_profile_reaches_pulse() {
+    let (mut service, ctx, _state, _health) = harness().await;
+    let mut rx = ready(&mut service, &ctx).await;
+    service.current.cards = vec![Card {
+        index: 7,
+        active: Some("stereo".to_owned()),
+        profiles: vec![CardProfile {
+            id: "stereo".to_owned(),
+            name: "Stereo".to_owned(),
+        }],
+    }];
+
+    for (card, profile) in [(7, "surround"), (8, "stereo")] {
+        let (reply, result) = oneshot::channel();
+        let profile = profile.to_owned();
+        let command = Command::SetCardProfile {
+            card,
+            profile,
+            reply,
+        };
+        service.handle(&ctx, Input::Command(command)).await;
+        assert!(matches!(result.await, Ok(Err(AudioError::Refused(_)))));
+    }
+    assert!(rx.try_recv().is_err());
+
+    let (reply, _result) = oneshot::channel();
+    let command = Command::SetCardProfile {
+        card: 7,
+        profile: "stereo".to_owned(),
+        reply,
+    };
+    service.handle(&ctx, Input::Command(command)).await;
+    assert!(matches!(
+        rx.recv().await,
+        Some(pulse::Request::SetCardProfile { card: 7, .. })
+    ));
+}
+
+#[tokio::test]
+async fn balance_meter_and_test_tone_need_a_device_of_the_right_direction() {
+    let (mut service, ctx, _state, _health) = harness().await;
+    let mut rx = ready(&mut service, &ctx).await;
+    for id in ["headset", "missing"] {
+        let id = DeviceId::new(id);
+        let (reply, balance) = oneshot::channel();
+        let command = Command::SetBalance {
+            id: id.clone(),
+            balance: 10,
+            reply,
+        };
+        service.handle(&ctx, Input::Command(command)).await;
+        let (reply, meter) = oneshot::channel();
+        let command = Command::Meter {
+            id: id.clone(),
+            reply,
+        };
+        service.handle(&ctx, Input::Command(command)).await;
+        let (reply, tone) = oneshot::channel();
+        let command = Command::PlayTest {
+            id,
+            side: Side::Left,
+            reply,
+        };
+        service.handle(&ctx, Input::Command(command)).await;
+        assert!(matches!(balance.await, Ok(Err(AudioError::Refused(_)))));
+        assert!(matches!(meter.await, Ok(Err(AudioError::Refused(_)))));
+        assert!(matches!(tone.await, Ok(Err(AudioError::Refused(_)))));
+    }
+    assert!(rx.try_recv().is_err());
 }

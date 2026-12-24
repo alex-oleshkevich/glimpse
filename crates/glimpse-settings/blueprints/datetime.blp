@@ -1,0 +1,55 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  [top]
+  Adw.Banner unavailable {
+    title: _("Date and time can’t be changed here");
+  }
+
+  content: Adw.PreferencesPage content {
+    Adw.PreferencesGroup {
+      Gtk.Box {
+        orientation: vertical;
+        spacing: 6;
+
+        Gtk.Label clock {
+          styles [
+            "title-1",
+            "numeric",
+          ]
+        }
+
+        Gtk.Label date {
+          styles [
+            "dimmed",
+          ]
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Time");
+
+      Adw.SwitchRow auto {
+        title: _("Automatic Date and Time");
+        subtitle: _("Uses network time");
+      }
+
+      Adw.ActionRow set_clock {
+        title: _("Set Date & Time…");
+        use-markup: false;
+        activatable: true;
+      }
+    }
+
+    Adw.PreferencesGroup {
+      $DialogRow zone_row {
+        title: _("Time Zone");
+      }
+    }
+  };
+}

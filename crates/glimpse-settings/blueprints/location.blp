@@ -1,0 +1,22 @@
+using Gtk 4.0;
+using Adw 1;
+
+$SettingsDialog root {
+  title: _("Your Location");
+  accept-label: _("Save");
+  content-width: 420;
+
+  Adw.PreferencesGroup {
+    description: _("Used for the weather and for sunset and sunrise");
+
+    Adw.EntryRow latitude {
+      title: _("Latitude, −90 to 90");
+      input-purpose: number;
+    }
+
+    Adw.EntryRow longitude {
+      title: _("Longitude, −180 to 180");
+      input-purpose: number;
+    }
+  }
+}

@@ -64,8 +64,9 @@ mod weather;
 
 pub use audio::{
     App as AudioApp, AppId as AudioAppId, Audio, AudioError, AudioHandle, AudioState,
-    Device as AudioDevice, DeviceId as AudioDeviceId, Direction as AudioDirection,
-    NAME_CAP as AUDIO_NAME_CAP, Role as AudioRole, StreamRef as AudioStreamRef,
+    Card as AudioCard, CardProfile as AudioCardProfile, Device as AudioDevice,
+    DeviceId as AudioDeviceId, Direction as AudioDirection, NAME_CAP as AUDIO_NAME_CAP,
+    Role as AudioRole, Side as AudioSide, StreamRef as AudioStreamRef,
 };
 pub use battery::{
     Battery, BatteryHandle, BatteryState, Charge, Dependencies as BatteryDependencies,
@@ -123,6 +124,9 @@ pub use kdeconnect::{
     batteries as kdeconnect_batteries,
 };
 pub use keyboard::{Dependencies as KeyboardDependencies, Keyboard, KeyboardHandle};
+pub use keyboard::{
+    badge as keyboard_badge, label_key as keyboard_label_key, load_codes as keyboard_codes,
+};
 pub use mpris::{Mpris, MprisHandle};
 pub use network::{
     Access, Busy as NetworkBusy, Failure as NetworkFailure, Network, NetworkError, NetworkHandle,
