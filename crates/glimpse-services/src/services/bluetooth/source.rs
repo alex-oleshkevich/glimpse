@@ -4,9 +4,8 @@ use std::time::Duration;
 
 use futures_util::{Stream, StreamExt, future, stream};
 use zbus::fdo::{DBusProxy, ObjectManagerProxy};
-use zbus::message::Type;
 use zbus::zvariant::OwnedObjectPath;
-use zbus::{Connection, MatchRule, Message, MessageStream};
+use zbus::{Connection, Message};
 
 use glimpse_dbus::bluez::{self, DisconnectReason};
 
@@ -28,18 +27,8 @@ fn unavailable(reason: impl Into<String>) -> Events {
 }
 
 pub(super) async fn signals(connection: &Connection) -> zbus::Result<Events> {
-    let bus = DBusProxy::new(connection).await?;
-    let owner = bus.get_name_owner(bluez::SERVICE.try_into()?).await?;
-    let rule = MatchRule::builder()
-        .msg_type(Type::Signal)
-        .sender(owner.into_inner())?
-        .build();
-    let queued = glimpse_dbus::events(
-        MessageStream::for_match_rule(rule, connection, None)
-            .await?
-            .filter_map(|message| future::ready(message.ok())),
-    );
-    Ok(Box::pin(queued.filter_map(|delivery| {
+    let signals = glimpse_dbus::signals_of(connection, bluez::SERVICE).await?;
+    Ok(Box::pin(signals.filter_map(|delivery| {
         future::ready(match delivery {
             glimpse_dbus::Delivery::Item(message) => decode(&message),
             glimpse_dbus::Delivery::Missed => Some(Event::OwnerMissed),

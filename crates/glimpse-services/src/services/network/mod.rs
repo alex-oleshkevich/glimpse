@@ -253,10 +253,6 @@ impl From<&glimpse_config::Config> for Config {
 pub enum Watch {
     NameOwner,
     Objects(u64),
-    Properties(u64),
-    ActiveStates(u64),
-    DeviceStates(u64),
-    ProfileUpdates(u64),
     ScanDeadline(u64),
 }
 
@@ -583,13 +579,6 @@ impl Service for Network {
         let mut subs = vec![
             Sub::stream(Watch::NameOwner, source::name_owner),
             Sub::stream(Watch::Objects(self.generation), source::objects),
-            Sub::stream(Watch::Properties(self.generation), source::properties),
-            Sub::stream(Watch::ActiveStates(self.generation), source::active_states),
-            Sub::stream(Watch::DeviceStates(self.generation), source::device_states),
-            Sub::stream(
-                Watch::ProfileUpdates(self.generation),
-                source::profile_updates,
-            ),
         ];
         if let (Some(scan), Some(at)) = (self.scan, self.deadline) {
             subs.push(Sub::deadline(

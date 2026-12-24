@@ -1,10 +1,12 @@
 use std::pin::pin;
 
+use futures_util::future;
 use futures_util::stream::{self, BoxStream, Stream, StreamExt};
 use tokio::sync::{broadcast, mpsc};
 use tokio_util::sync::CancellationToken;
-use zbus::Connection;
-use zbus::fdo::RequestNameFlags;
+use zbus::fdo::{DBusProxy, RequestNameFlags};
+use zbus::message::Type;
+use zbus::{Connection, MatchRule, Message, MessageStream};
 
 /// The session and system buses, each carrying either a connection or the reason there is none.
 ///
@@ -146,6 +148,23 @@ where
         }
     })
     .boxed()
+}
+
+pub async fn signals_of(
+    connection: &Connection,
+    service: &str,
+) -> zbus::Result<BoxStream<'static, Delivery<Message>>> {
+    let bus = DBusProxy::new(connection).await?;
+    let owner = bus.get_name_owner(service.try_into()?).await?;
+    let rule = MatchRule::builder()
+        .msg_type(Type::Signal)
+        .sender(owner.into_inner())?
+        .build();
+    Ok(events(
+        MessageStream::for_match_rule(rule, connection, None)
+            .await?
+            .filter_map(|message| future::ready(message.ok())),
+    ))
 }
 
 #[cfg(test)]

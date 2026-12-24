@@ -129,9 +129,7 @@ would race the signal that recovers a lost name. **A fresh owner sweeps, because
 and never learn they were forgotten**: it announces itself first, then sweeps `ListNames`.
 
 **bluetooth** — enumerate once per generation and never poll. **BlueZ's `ObjectManager` is at `/`, not
-`/org/bluez`.** **One stream takes all its signals**, because a change handled after the removal that
-followed it brings the object back. It asks for BlueZ's unique name: zbus does not check a well-known
-sender, and any program can send a signal straight to us. **Match a device path by shape, not by
+`/org/bluez`.** **Match a device path by shape, not by
 prefix** — connecting adds `dev_XX/fd0` and `sep1`…`sep6` as children a prefix match would count as
 phantom devices. **`busy` is cleared by its own command's completion, never by the property moving** —
 `Connect()` on an already-connected device returns `AlreadyConnected` with no state change, which would

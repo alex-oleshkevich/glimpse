@@ -216,10 +216,6 @@ async fn networkmanager_coming_back_bumps_the_generation_so_every_source_restart
         .map(|sub| match sub.key() {
             Watch::NameOwner => Watch::NameOwner,
             Watch::Objects(n) => Watch::Objects(*n),
-            Watch::Properties(n) => Watch::Properties(*n),
-            Watch::ActiveStates(n) => Watch::ActiveStates(*n),
-            Watch::DeviceStates(n) => Watch::DeviceStates(*n),
-            Watch::ProfileUpdates(n) => Watch::ProfileUpdates(*n),
             Watch::ScanDeadline(n) => Watch::ScanDeadline(*n),
         })
         .collect();
@@ -227,10 +223,68 @@ async fn networkmanager_coming_back_bumps_the_generation_so_every_source_restart
         keys.contains(&Watch::Objects(harness.service.generation)),
         "the object source is keyed on the new generation, so the runtime restarts it"
     );
-    assert!(
-        keys.contains(&Watch::ProfileUpdates(harness.service.generation)),
-        "a profile edited in place announces itself only through Settings.Connection.Updated,              so that source has to be declared and to restart with the generation"
-    );
+}
+
+#[tokio::test]
+async fn every_kind_of_signal_arrives_in_order_and_only_from_networkmanager() {
+    use futures_util::StreamExt;
+    use zbus::zvariant::ObjectPath;
+
+    let bus = glimpse_dbus::testing::PrivateBus::start();
+    let manager = bus.connection().await;
+    glimpse_dbus::own_name(&manager, nm::SERVICE)
+        .await
+        .expect("the name");
+    let stranger = bus.connection().await;
+    let ours = bus.connection().await;
+    let mut events = source::signals(&ours).await.expect("a subscription");
+
+    let device = ObjectPath::try_from("/org/freedesktop/NetworkManager/Devices/1").expect("a path");
+    let changed = HashMap::from([("State", zbus::zvariant::Value::from(30u32))]);
+    let changed = (nm::DEVICE1, changed, Vec::<String>::new());
+    let gone = (device.clone(), vec![nm::DEVICE1]);
+    let nobody = None::<&str>;
+    let sent = "sent";
+    for _ in 0..10 {
+        let state = (120u32, 50u32, 53u32);
+        let faked = stranger.emit_signal(nobody, &device, nm::DEVICE1, "StateChanged", &state);
+        faked.await.expect(sent);
+        let failed = manager.emit_signal(nobody, &device, nm::DEVICE1, "StateChanged", &state);
+        failed.await.expect(sent);
+        let ended =
+            manager.emit_signal(nobody, &device, nm::ACTIVE1, "StateChanged", &(4u32, 3u32));
+        ended.await.expect(sent);
+        let settings = nm::SETTINGS_CONNECTION1;
+        let saved = manager.emit_signal(nobody, &device, settings, "Updated", &());
+        saved.await.expect(sent);
+        let properties = "org.freedesktop.DBus.Properties";
+        let moved = manager.emit_signal(nobody, &device, properties, "PropertiesChanged", &changed);
+        moved.await.expect(sent);
+        let objects = "org.freedesktop.DBus.ObjectManager";
+        let removed = manager.emit_signal(nobody, nm::OBJECTS, objects, "InterfacesRemoved", &gone);
+        removed.await.expect(sent);
+    }
+
+    for _ in 0..10 {
+        let next = events.next().await;
+        assert!(matches!(
+            next,
+            Some(Event::DeviceStateChanged { reason: 53, .. })
+        ));
+        let next = events.next().await;
+        assert!(matches!(
+            next,
+            Some(Event::ActiveStateChanged { reason: 3, .. })
+        ));
+        assert!(matches!(
+            events.next().await,
+            Some(Event::ProfilesChanged(_))
+        ));
+        let next = events.next().await;
+        assert!(matches!(next, Some(Event::PropertiesChanged { .. })));
+        let next = events.next().await;
+        assert!(matches!(next, Some(Event::InterfacesRemoved { .. })));
+    }
 }
 
 fn activated(path: &str, settings: &str, device: &str) -> nm::ActiveProperties {
