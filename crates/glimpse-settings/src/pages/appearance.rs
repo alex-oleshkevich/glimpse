@@ -1,4 +1,3 @@
-use std::cell::RefCell;
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -12,7 +11,7 @@ use relm4::prelude::*;
 use toml_edit::value;
 
 use super::{Kept, Output, Restore};
-use crate::bind::{Bindings, name};
+use crate::bind::{Bindings, Choices, name};
 use crate::store::Key;
 use crate::themes;
 use crate::ui::ui;
@@ -85,7 +84,7 @@ impl SimpleComponent for Appearance {
             .map(|theme| glimpse_utils::clean(theme, 80))
             .collect();
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        root.theme.set_model(Some(&super::choices(&names)));
+        root.theme.set_model(Some(&gtk::StringList::new(&names)));
         root.theme.set_use_markup(false);
         bindings.choice(&root.theme, &["appearance", "theme"], &themes, |config| {
             config.appearance.theme.clone()
@@ -338,8 +337,8 @@ fn pick(
     row.set_sensitive(settings.is_writable(key));
     let (names, values): (Vec<_>, Vec<_>) = choices.into_iter().unzip();
     let names: Vec<_> = names.iter().map(String::as_str).collect();
-    let (names, values) = (super::choices(&names), Rc::new(RefCell::new(values)));
-    row.set_model(Some(&names));
+    row.set_model(Some(&gtk::StringList::new(&names)));
+    let choices = Choices::new(row, values);
 
     let compositor = Rc::clone(bindings.compositor());
     let held = settings.clone();
@@ -353,19 +352,13 @@ fn pick(
         }
     });
 
-    let (shown, now, held) = (row.clone(), Rc::clone(&current), Rc::clone(&values));
+    let (shown, now) = (choices.clone(), Rc::clone(&current));
     let show = Rc::new(move || {
         let value = now();
-        let at = held.borrow().iter().position(|held| *held == value);
-        let at = at.unwrap_or_else(|| {
-            names.append(&match value.get::<f64>() {
-                Some(scale) => format!("{:.0} %", scale * 100.0),
-                None => glimpse_utils::clean(value.str().unwrap_or(&value.print(false)), 80),
-            });
-            held.borrow_mut().push(value);
-            held.borrow().len() - 1
+        shown.show(&value, || match value.get::<f64>() {
+            Some(scale) => format!("{:.0} %", scale * 100.0),
+            None => value.str().unwrap_or(&value.print(false)).to_owned(),
         });
-        shown.set_selected(at as u32);
     });
     show();
     let again = Rc::clone(&show);
@@ -375,9 +368,8 @@ fn pick(
     }
 
     let (compositor, settings) = (Rc::clone(bindings.compositor()), settings.clone());
-    row.connect_selected_notify(move |row| {
-        let value = values.borrow().get(row.selected() as usize).cloned();
-        let Some(value) = value.filter(|value| *value != current()) else {
+    row.connect_selected_notify(move |_| {
+        let Some(value) = choices.picked().filter(|value| *value != current()) else {
             return;
         };
         if let Some(name) = pointer {

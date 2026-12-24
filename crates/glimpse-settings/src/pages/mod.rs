@@ -270,7 +270,7 @@ fn reveal(combo: &adw::ComboRow, target: &impl IsA<gtk4::Widget>, shown: fn(u32)
 }
 
 fn pick_from(row: &adw::ComboRow, names: &[&str]) {
-    row.set_model(Some(&choices(names)));
+    row.set_model(Some(&gtk4::StringList::new(names)));
     row.set_visible(names.len() > 1);
 }
 
@@ -290,7 +290,7 @@ fn offer(row: &adw::ComboRow, names: &[String], selected: Option<usize>) {
             row.set_list_factory(Some(&whole_names(row)));
         }
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        row.set_model(Some(&choices(&names)));
+        row.set_model(Some(&gtk4::StringList::new(&names)));
     }
     row.set_selected(selected.map_or(gtk4::INVALID_LIST_POSITION, |at| at as u32));
 }
@@ -337,10 +337,6 @@ fn whole_names(row: &adw::ComboRow) -> gtk4::SignalListItemFactory {
         }
     });
     factory
-}
-
-fn choices(names: &[&str]) -> gtk4::StringList {
-    gtk4::StringList::new(names)
 }
 
 fn choose_file(row: &adw::ComboRow, at: u32, title: String) {

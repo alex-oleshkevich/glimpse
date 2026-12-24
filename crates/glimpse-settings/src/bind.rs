@@ -44,6 +44,38 @@ pub fn fill(row: &adw::EntryRow, text: &str) {
     row.set_show_apply_button(true);
 }
 
+#[derive(Clone)]
+pub struct Choices<V> {
+    row: adw::ComboRow,
+    values: Rc<RefCell<Vec<V>>>,
+}
+
+impl<V: Clone + PartialEq> Choices<V> {
+    pub fn new(row: &adw::ComboRow, values: Vec<V>) -> Self {
+        Self {
+            row: row.clone(),
+            values: Rc::new(RefCell::new(values)),
+        }
+    }
+
+    pub fn show(&self, wanted: &V, name: impl FnOnce() -> String) {
+        let at = self.values.borrow().iter().position(|held| held == wanted);
+        let at = at.unwrap_or_else(|| {
+            if let Some(names) = self.row.model().and_downcast::<gtk4::StringList>() {
+                names.append(&glimpse_utils::clean(&name(), 80));
+            }
+            self.values.borrow_mut().push(wanted.clone());
+            self.values.borrow().len() - 1
+        });
+        self.row.set_selected(at as u32);
+    }
+
+    pub fn picked(&self) -> Option<V> {
+        let values = self.values.borrow();
+        values.get(self.row.selected() as usize).cloned()
+    }
+}
+
 impl Bindings {
     pub fn new(store: &Rc<Store>, compositor: &Rc<Compositor>) -> Self {
         Self {
@@ -209,33 +241,18 @@ impl Bindings {
         values: &[impl ToString],
         get: impl Fn(&Config) -> String + 'static,
     ) {
-        let values: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(
-            values.iter().map(ToString::to_string).collect(),
-        ));
-        let (shown, held) = (row.clone(), Rc::clone(&values));
-        let read = row.clone();
+        let values = values.iter().map(ToString::to_string).collect();
+        let choices = Choices::new(row, values);
+        let shown = choices.clone();
         let changed = self.bind_now(
             row,
             &row.title(),
             key,
             move |config| {
                 let wanted = get(config);
-                let at = held.borrow().iter().position(|value| *value == wanted);
-                let at = at.unwrap_or_else(|| {
-                    if let Some(names) = shown.model().and_downcast::<gtk4::StringList>() {
-                        names.append(&glimpse_utils::clean(&wanted, 80));
-                    }
-                    held.borrow_mut().push(wanted);
-                    held.borrow().len() - 1
-                });
-                shown.set_selected(at as u32);
+                shown.show(&wanted, || wanted.clone());
             },
-            move || {
-                let values = values.borrow();
-                values
-                    .get(read.selected() as usize)
-                    .map(|name| value(name.as_str()))
-            },
+            move || choices.picked().map(value),
         );
         row.connect_selected_notify(move |_| {
             changed();

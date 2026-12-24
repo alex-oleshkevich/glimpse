@@ -124,7 +124,8 @@ impl SimpleComponent for Lock {
         );
         let examples = DATES.map(now);
         let examples: Vec<&str> = examples.iter().map(String::as_str).collect();
-        root.date_format.set_model(Some(&super::choices(&examples)));
+        root.date_format
+            .set_model(Some(&gtk::StringList::new(&examples)));
         bindings.choice(
             &root.date_format,
             &["lock", "clock", "date-format"],

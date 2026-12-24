@@ -258,7 +258,7 @@ impl SimpleComponent for Wallpaper {
         let mut labels = vec![gettext("All Displays")];
         labels.extend(displays.iter().map(|(_, label)| label.clone()));
         let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
-        root.display.set_model(Some(&super::choices(&labels)));
+        root.display.set_model(Some(&gtk::StringList::new(&labels)));
         root.display.set_visible(displays.len() > 1);
 
         let model = Wallpaper {

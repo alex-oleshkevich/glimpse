@@ -1,4 +1,3 @@
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -15,7 +14,7 @@ use relm4::prelude::*;
 use toml_edit::value;
 
 use super::{Output, SHOWN, undo};
-use crate::bind::{Bindings, fill, name};
+use crate::bind::{Bindings, Choices, fill, name};
 use crate::item::{Act, Event, Item, List, reposition, shift};
 use crate::store::Key;
 use crate::ui::ui;
@@ -268,34 +267,26 @@ fn bind(bindings: &Rc<Bindings>, ui: &View) {
 }
 
 fn option(bindings: &Bindings, row: &adw::ComboRow, known: &[&str], owned: fn(&str) -> bool) {
-    let values: Vec<String> = known.iter().map(|option| (*option).to_owned()).collect();
-    let values = Rc::new(RefCell::new(values));
-    let (shown, held) = (row.clone(), Rc::clone(&values));
+    let values = known.iter().map(|option| (*option).to_owned()).collect();
+    let choices = Choices::new(row, values);
+    let (shown, combo) = (choices.clone(), row.clone());
     bindings.compositor().connect_changed(move |compositor| {
         let fixed = compositor.fixed(KEYBOARD_OPTIONS);
-        shown.set_sensitive(compositor.ready() && !fixed);
-        shown.set_subtitle(&match fixed {
+        combo.set_sensitive(compositor.ready() && !fixed);
+        combo.set_subtitle(&match fixed {
             true => gettext("Set by a keymap file in config.kdl"),
             false => String::new(),
         });
         let options = compositor.text(KEYBOARD_OPTIONS);
         let mut options = options.split(',').map(str::trim);
         let wanted = options.find(|option| owned(option)).unwrap_or_default();
-        let at = held.borrow().iter().position(|option| option == wanted);
-        let at = at.unwrap_or_else(|| {
-            if let Some(names) = shown.model().and_downcast::<gtk::StringList>() {
-                names.append(&glimpse_utils::clean(&xkb::option(wanted), 80));
-            }
-            held.borrow_mut().push(wanted.to_owned());
-            held.borrow().len() - 1
-        });
-        shown.set_selected(at as u32);
+        shown.show(&wanted.to_owned(), || xkb::option(wanted));
     });
     let compositor = Rc::clone(bindings.compositor());
-    row.connect_selected_notify(move |row| {
-        if let Some(picked) = values.borrow().get(row.selected() as usize) {
+    row.connect_selected_notify(move |_| {
+        if let Some(picked) = choices.picked() {
             let options = compositor.text(KEYBOARD_OPTIONS);
-            let options = replaced(&options, owned, picked);
+            let options = replaced(&options, owned, &picked);
             compositor.set(KEYBOARD_OPTIONS, Some(Setting::Text(options)));
         }
     });

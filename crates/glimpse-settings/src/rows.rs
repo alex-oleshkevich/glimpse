@@ -1,11 +1,10 @@
-use std::cell::RefCell;
 use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::gettext;
 use glimpse_compositors::model::Setting;
 
-use crate::bind::Bindings;
+use crate::bind::{Bindings, Choices};
 use crate::pages::{Kept, Restore};
 
 impl Bindings {
@@ -85,26 +84,19 @@ impl Bindings {
     }
 
     pub fn setting_choice(&self, row: &adw::ComboRow, name: &'static str, values: Vec<Setting>) {
-        let values = Rc::new(RefCell::new(values));
-        let (shown, held) = (row.clone(), Rc::clone(&values));
+        let choices = Choices::new(row, values);
+        let shown = choices.clone();
         self.setting(row, &row.title(), name, move |value| {
-            let at = held.borrow().iter().position(|held| held == value);
-            let at = at.unwrap_or_else(|| {
-                if let (Setting::Text(text), Some(names)) =
-                    (value, shown.model().and_downcast::<gtk4::StringList>())
-                {
-                    names.append(&glimpse_utils::clean(text, 80));
-                }
-                held.borrow_mut().push(value.clone());
-                held.borrow().len() - 1
+            shown.show(value, || match value {
+                Setting::Text(text) => text.clone(),
+                Setting::Number(number) => number.to_string(),
+                Setting::Flag(on) => on.to_string(),
             });
-            shown.set_selected(at as u32);
         });
         let compositor = Rc::clone(self.compositor());
-        row.connect_selected_notify(move |row| {
-            let value = values.borrow().get(row.selected() as usize).cloned();
-            if value.is_some() {
-                compositor.set(name, value);
+        row.connect_selected_notify(move |_| {
+            if let Some(value) = choices.picked() {
+                compositor.set(name, Some(value));
             }
         });
     }
