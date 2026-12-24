@@ -1,0 +1,13 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.AlertDialog root {
+  heading: _("Forget This Device?");
+  default-response: "cancel";
+  close-response: "cancel";
+
+  responses [
+    cancel: _("Cancel"),
+    forget: _("Forget") destructive,
+  ]
+}

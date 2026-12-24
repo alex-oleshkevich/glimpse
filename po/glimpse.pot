@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-24 14:30+0100\n"
+"POT-Creation-Date: 2026-12-24 13:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -44,6 +44,7 @@ msgstr ""
 #: crates/glimpse-agents/src/app/view.rs:40
 #: crates/glimpse-agents/src/session.rs:73 crates/glimpse-panel/src/app.rs:478
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:99
+#: crates/glimpse-settings/blueprints/bluetooth_forget.blp:10
 #: crates/glimpse-settings/blueprints/displays.blp:9
 #: crates/glimpse-settings/blueprints/settings_dialog.blp:13
 #: crates/glimpse-shot/src/gui/result.rs:980
@@ -106,10 +107,10 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:248
 #: crates/glimpse-panel/src/applets/network/indicator.rs:192
 #: crates/glimpse-panel/src/applets/network/render.rs:250
-#: crates/glimpse-settings/blueprints/bluetooth.blp:164
+#: crates/glimpse-settings/blueprints/bluetooth.blp:112
 #: crates/glimpse-settings/blueprints/wifi.blp:114
 #: crates/glimpse-settings/blueprints/wifi_hidden.blp:6
-#: crates/glimpse-settings/src/pages/bluetooth.rs:174
+#: crates/glimpse-settings/src/pages/bluetooth.rs:362
 #: crates/glimpse-settings/src/pages/wifi.rs:262
 #: crates/glimpse-widgets/blueprints/network_popover.blp:164
 msgid "Connect"
@@ -620,6 +621,7 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/display/indicator.rs:399
 #: crates/glimpse-panel/src/applets/network/indicator.rs:372
 #: crates/glimpse-panel/src/applets/privacy/indicator.rs:105
+#: crates/glimpse-settings/src/pages/bluetooth.rs:722
 msgid "Could not change that setting"
 msgstr ""
 
@@ -698,6 +700,7 @@ msgid "Unknown application"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:79
+#: crates/glimpse-settings/src/pages/bluetooth.rs:721
 msgid "Could not switch Bluetooth"
 msgstr ""
 
@@ -723,10 +726,10 @@ msgstr ""
 msgid "Could not remove the device"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:271
-#: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:296
+#: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:274
+#: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:299
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:61
-#: crates/glimpse-settings/blueprints/bluetooth.blp:19
+#: crates/glimpse-settings/blueprints/bluetooth.blp:22
 #: crates/glimpse-settings/blueprints/window.blp:82
 #: crates/glimpse-settings/src/pages/panel.rs:135
 #: crates/glimpse-widgets/blueprints/bluetooth_popover.blp:16
@@ -782,6 +785,7 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:97
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:291
+#: crates/glimpse-settings/blueprints/bluetooth_forget.blp:11
 msgid "Forget"
 msgstr ""
 
@@ -821,7 +825,7 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:232
 #: crates/glimpse-panel/src/applets/power/render.rs:111
-#: crates/glimpse-settings/blueprints/bluetooth.blp:116
+#: crates/glimpse-settings/blueprints/bluetooth.blp:77
 #: crates/glimpse-settings/blueprints/power.blp:10
 #: crates/glimpse-settings/blueprints/power.blp:14
 #: crates/glimpse-widgets/blueprints/power_popover.blp:41
@@ -834,7 +838,7 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:246
 #: crates/glimpse-panel/src/applets/network/render.rs:242
-#: crates/glimpse-settings/src/pages/bluetooth.rs:173
+#: crates/glimpse-settings/src/pages/bluetooth.rs:361
 #: crates/glimpse-settings/src/pages/wifi.rs:261
 msgid "Disconnect"
 msgstr ""
@@ -844,72 +848,18 @@ msgid "Forget this device"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:286
-msgid "The device is switched off or out of range."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:287
-msgid "The device refused the connection."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:288
-msgid "The device offers nothing this computer can connect to."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:289
-msgid "The PIN or passkey did not match."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:291
-msgid "The device rejected the pairing. Put it in pairing mode and try again."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:293
-msgid "The pairing timed out."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:294
-msgid "The pairing was cancelled."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:295
-msgid "The device is busy, possibly connected to another device."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:296
-msgid "Bluetooth is switched off."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:297
-msgid "The device disconnected."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:298
-msgid "The pairing with this device is no longer valid."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:300
-msgid ""
-"This computer could not open a connection to the device. Try again, or "
-"switch Bluetooth off and on."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:302
-msgid "Bluetooth could not complete that."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:325
 msgid "Headset"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:326
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:287
 msgid "Headphones"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:327
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:288
 msgid "Speaker"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:328
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:289
 #: crates/glimpse-panel/src/applets/display/render.rs:78
 #: crates/glimpse-panel/src/applets/display/render/tests.rs:194
 #: crates/glimpse-panel/src/applets/keyboard/indicator.rs:101
@@ -918,28 +868,28 @@ msgstr ""
 msgid "Keyboard"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:329
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:290
 #: crates/glimpse-settings/blueprints/mouse.blp:15
 msgid "Mouse"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:330
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:291
 msgid "Gamepad"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:331
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:292
 msgid "Tablet"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:332
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:293
 msgid "Phone"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:333
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:294
 msgid "Computer"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:334
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:295
 #: crates/glimpse-settings/blueprints/color.blp:38
 #: crates/glimpse-settings/blueprints/displays.blp:61
 #: crates/glimpse-settings/blueprints/wallpaper.blp:38
@@ -948,17 +898,17 @@ msgstr ""
 msgid "Display"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:335
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:296
 #: crates/glimpse-panel/src/applets/printing/render.rs:130
 msgid "Printer"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:336
-#: crates/glimpse-settings/blueprints/bluetooth.blp:103
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:297
+#: crates/glimpse-settings/blueprints/bluetooth.blp:56
 msgid "Device"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/bluetooth/render.rs:351
+#: crates/glimpse-panel/src/applets/bluetooth/render.rs:312
 msgid "Vendor codec"
 msgstr ""
 
@@ -1547,7 +1497,7 @@ msgstr[1] ""
 #: crates/glimpse-panel/src/applets/printing/render.rs:133
 #: crates/glimpse-panel/src/applets/printing/render.rs:332
 #: crates/glimpse-panel/src/applets/printing/render/tests.rs:374
-#: crates/glimpse-settings/blueprints/bluetooth.blp:112
+#: crates/glimpse-settings/blueprints/bluetooth.blp:65
 #: crates/glimpse-settings/blueprints/network.blp:123
 #: crates/glimpse-settings/blueprints/wifi.blp:96
 #: crates/glimpse-widgets/src/display_list/mod.rs:157
@@ -2492,6 +2442,60 @@ msgstr ""
 msgid "Glimpse configuration has errors"
 msgstr ""
 
+#: crates/glimpse-services/src/services/bluetooth/failure.rs:37
+msgid "The device is switched off or out of range."
+msgstr ""
+
+#: crates/glimpse-services/src/services/bluetooth/failure.rs:38
+msgid "The device refused the connection."
+msgstr ""
+
+#: crates/glimpse-services/src/services/bluetooth/failure.rs:39
+msgid "The device offers nothing this computer can connect to."
+msgstr ""
+
+#: crates/glimpse-services/src/services/bluetooth/failure.rs:40
+msgid "The PIN or passkey did not match."
+msgstr ""
+
+#: crates/glimpse-services/src/services/bluetooth/failure.rs:42
+msgid "The device rejected the pairing. Put it in pairing mode and try again."
+msgstr ""
+
+#: crates/glimpse-services/src/services/bluetooth/failure.rs:44
+msgid "The pairing timed out."
+msgstr ""
+
+#: crates/glimpse-services/src/services/bluetooth/failure.rs:45
+msgid "The pairing was cancelled."
+msgstr ""
+
+#: crates/glimpse-services/src/services/bluetooth/failure.rs:46
+msgid "The device is busy, possibly connected to another device."
+msgstr ""
+
+#: crates/glimpse-services/src/services/bluetooth/failure.rs:47
+msgid "Bluetooth is switched off."
+msgstr ""
+
+#: crates/glimpse-services/src/services/bluetooth/failure.rs:48
+msgid "The device disconnected."
+msgstr ""
+
+#: crates/glimpse-services/src/services/bluetooth/failure.rs:49
+msgid "The pairing with this device is no longer valid."
+msgstr ""
+
+#: crates/glimpse-services/src/services/bluetooth/failure.rs:51
+msgid ""
+"This computer could not open a connection to the device. Try again, or "
+"switch Bluetooth off and on."
+msgstr ""
+
+#: crates/glimpse-services/src/services/bluetooth/failure.rs:53
+msgid "Bluetooth could not complete that."
+msgstr ""
+
 #: crates/glimpse-settings/blueprints/about.blp:38
 msgid "Device Name"
 msgstr ""
@@ -2776,112 +2780,67 @@ msgstr ""
 msgid "Add App"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/bluetooth.blp:11
+#: crates/glimpse-settings/blueprints/bluetooth.blp:14
 #: crates/glimpse-settings/blueprints/wifi.blp:16
 msgid "Adapter"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/bluetooth.blp:24
+#: crates/glimpse-settings/blueprints/bluetooth.blp:26
+msgid "Bluetooth Name"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/bluetooth.blp:31
 msgid "Visible to Other Devices"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/bluetooth.blp:30
+#: crates/glimpse-settings/blueprints/bluetooth.blp:36
 msgid "My Devices"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/bluetooth.blp:34
+#: crates/glimpse-settings/blueprints/bluetooth.blp:40
 msgid "Nearby"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/bluetooth.blp:35
+#: crates/glimpse-settings/blueprints/bluetooth.blp:41
 msgid "Put the device in pairing mode to see it here"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/bluetooth.blp:42
+#: crates/glimpse-settings/blueprints/bluetooth.blp:48
+#: crates/glimpse-settings/blueprints/bluetooth.blp:71
 #: crates/glimpse-settings/blueprints/wifi.blp:42
 msgid "Working"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/bluetooth.blp:49
-#: crates/glimpse-settings/blueprints/bluetooth.blp:57
-msgid "Bluetooth Options"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/bluetooth.blp:62
-msgid "Name of This Computer"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/bluetooth.blp:70
-msgid "Turn On at Login"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/bluetooth.blp:75
-msgid "Reconnect Devices at Login"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/bluetooth.blp:81
-msgid "File Transfer"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/bluetooth.blp:84
-msgid "Accept Files"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/bluetooth.blp:85
-msgid "Ask before each transfer"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/bluetooth.blp:90
-#: crates/glimpse-settings/src/pages/bluetooth.rs:252
-msgid "Save Files To"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/bluetooth.blp:91
-msgid "Downloads"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/bluetooth.blp:133
+#: crates/glimpse-settings/blueprints/bluetooth.blp:94
 #: crates/glimpse-settings/blueprints/network.blp:170
 #: crates/glimpse-settings/blueprints/vpn.blp:25
 #: crates/glimpse-settings/blueprints/wifi.blp:157
 msgid "Address"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/bluetooth.blp:139
+#: crates/glimpse-settings/blueprints/bluetooth.blp:100
 #: crates/glimpse-settings/blueprints/shortcut.blp:11
 #: crates/glimpse-settings/blueprints/vpn.blp:21
 #: crates/glimpse-settings/blueprints/workspace.blp:11
 msgid "Name"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/bluetooth.blp:144
+#: crates/glimpse-settings/blueprints/bluetooth.blp:105
 #: crates/glimpse-settings/blueprints/network.blp:141
 #: crates/glimpse-settings/blueprints/wifi.blp:120
 msgid "Connect Automatically"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/bluetooth.blp:145
+#: crates/glimpse-settings/blueprints/bluetooth.blp:106
 msgid "Trust this device"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/bluetooth.blp:150
-msgid "Audio Quality"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/bluetooth.blp:154
-msgid "High (LDAC)"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/bluetooth.blp:155
-msgid "Standard (SBC)"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/bluetooth.blp:156
-msgid "Calls (mSBC)"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/bluetooth.blp:170
+#: crates/glimpse-settings/blueprints/bluetooth.blp:118
 msgid "Forget Device"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/bluetooth_forget.blp:5
+msgid "Forget This Device?"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/changed.blp:5
@@ -4496,7 +4455,7 @@ msgid "Use a Different Wallpaper Here"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/wallpaper.blp:52
-#: crates/glimpse-settings/src/pages/mod.rs:422
+#: crates/glimpse-settings/src/pages/mod.rs:423
 msgid "Pictures"
 msgstr ""
 
@@ -5050,29 +5009,56 @@ msgstr ""
 msgid "No apps start at login"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:300
-#: crates/glimpse-settings/src/pages/wifi.rs:374
-msgid "Forgot {name}"
+#: crates/glimpse-settings/src/pages/bluetooth.rs:215
+msgid "Turns off after {minutes} minute"
+msgid_plural "Turns off after {minutes} minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/glimpse-settings/src/pages/bluetooth.rs:543
+msgid "The Bluetooth service isn't running"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:321
+#: crates/glimpse-settings/src/pages/bluetooth.rs:546
+msgid "No Bluetooth adapter found"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/bluetooth.rs:548
+msgid "Bluetooth is blocked by airplane mode or a switch on this computer"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/bluetooth.rs:573
 #: crates/glimpse-settings/src/pages/network.rs:246
 #: crates/glimpse-settings/src/pages/wifi.rs:459
 #: crates/glimpse-settings/src/pages/wifi.rs:494
 msgid "Connected"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:322
+#: crates/glimpse-settings/src/pages/bluetooth.rs:577
 #: crates/glimpse-settings/src/pages/wifi.rs:461
 msgid "Not Connected"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:398
+#: crates/glimpse-settings/src/pages/bluetooth.rs:755
+msgid "Could not change the name"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/bluetooth.rs:810
+msgid ""
+"To use “{name}” again, you will have to pair it, with the device in pairing "
+"mode."
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/bluetooth.rs:866
 msgid "No paired devices"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:399
+#: crates/glimpse-settings/src/pages/bluetooth.rs:870
 msgid "Looking for devices…"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/bluetooth.rs:871
+msgid "No devices found"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/color.rs:85
@@ -5175,16 +5161,16 @@ msgstr ""
 msgid "The screen could not be locked"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:178
+#: crates/glimpse-settings/src/pages/mod.rs:179
 msgid "Your configuration has an error"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:179
+#: crates/glimpse-settings/src/pages/mod.rs:180
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:10
 msgid "Open File"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:182
+#: crates/glimpse-settings/src/pages/mod.rs:183
 msgid "Your configuration is read-only"
 msgstr ""
 
@@ -5652,6 +5638,10 @@ msgstr ""
 
 #: crates/glimpse-settings/src/pages/wifi.rs:155
 msgid "Hotspot “{name}” is on"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:374
+msgid "Forgot {name}"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/wifi.rs:422

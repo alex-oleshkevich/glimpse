@@ -5,7 +5,10 @@ Adw.ToolbarView root {
   [top]
   Adw.HeaderBar {}
 
-  content: Adw.PreferencesPage {
+  [top]
+  Adw.Banner notice {}
+
+  content: Adw.PreferencesPage content {
     Adw.PreferencesGroup {
       Adw.ComboRow adapter {
         title: _("Adapter");
@@ -17,12 +20,15 @@ Adw.ToolbarView root {
 
       Adw.SwitchRow enabled {
         title: _("Bluetooth");
-        active: true;
+      }
+
+      Adw.EntryRow name {
+        title: _("Bluetooth Name");
+        show-apply-button: true;
       }
 
       Adw.SwitchRow visible {
         title: _("Visible to Other Devices");
-        active: true;
       }
     }
 
@@ -43,60 +49,7 @@ Adw.ToolbarView root {
         }
       }
     }
-
-    Adw.PreferencesGroup {
-      $DialogRow {
-        title: _("Bluetooth Options");
-        dialog: "options_dialog";
-      }
-    }
   };
-}
-
-$SettingsDialog options_dialog {
-  title: _("Bluetooth Options");
-  content-width: 480;
-
-  Adw.PreferencesGroup {
-    Adw.EntryRow {
-      title: _("Name of This Computer");
-      text: "glimpse";
-      show-apply-button: true;
-    }
-  }
-
-  Adw.PreferencesGroup {
-    Adw.SwitchRow {
-      title: _("Turn On at Login");
-      active: true;
-    }
-
-    Adw.SwitchRow {
-      title: _("Reconnect Devices at Login");
-      active: true;
-    }
-  }
-
-  Adw.PreferencesGroup {
-    title: _("File Transfer");
-
-    Adw.SwitchRow {
-      title: _("Accept Files");
-      subtitle: _("Ask before each transfer");
-      active: true;
-    }
-
-    Adw.ActionRow folder {
-      title: _("Save Files To");
-      subtitle: _("Downloads");
-      activatable: true;
-
-      Gtk.Image {
-        icon-name: "folder-open-symbolic";
-        accessible-role: presentation;
-      }
-    }
-  }
 }
 
 $SettingsDialog detail {
@@ -110,6 +63,14 @@ $SettingsDialog detail {
   Adw.PreferencesGroup {
     $PropertyRow status {
       title: _("Status");
+
+      Adw.Spinner busy {
+        visible: false;
+
+        accessibility {
+          label: _("Working");
+        }
+      }
     }
 
     Adw.ActionRow battery_row {
@@ -135,7 +96,7 @@ $SettingsDialog detail {
   }
 
   Adw.PreferencesGroup {
-    Adw.EntryRow name {
+    Adw.EntryRow device_name {
       title: _("Name");
       show-apply-button: true;
     }
@@ -143,19 +104,6 @@ $SettingsDialog detail {
     Adw.SwitchRow trusted {
       title: _("Connect Automatically");
       subtitle: _("Trust this device");
-      active: true;
-    }
-
-    Adw.ComboRow codec {
-      title: _("Audio Quality");
-
-      model: Gtk.StringList {
-        strings [
-          _("High (LDAC)"),
-          _("Standard (SBC)"),
-          _("Calls (mSBC)"),
-        ]
-      };
     }
   }
 

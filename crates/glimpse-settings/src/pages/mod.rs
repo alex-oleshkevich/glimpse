@@ -74,7 +74,8 @@ impl Page {
     pub fn ready(self) -> bool {
         matches!(
             self,
-            Self::Displays
+            Self::Bluetooth
+                | Self::Displays
                 | Self::Sound
                 | Self::Power
                 | Self::Appearance
@@ -232,7 +233,7 @@ pub fn load(
     match page {
         Page::Wifi => launch::<wifi::Wifi>(sample.adapters, sender),
         Page::Network => launch::<network::Network>((), sender),
-        Page::Bluetooth => launch::<bluetooth::Bluetooth>(sample.adapters, sender),
+        Page::Bluetooth => launch_bound::<bluetooth::Bluetooth>(live, sender),
         Page::Displays => launch_bound::<displays::Displays>(live, sender),
         Page::Sound => launch_bound::<sound::Sound>(live, sender),
         Page::Power => launch_bound::<power::Power>(live, sender),
@@ -428,25 +429,6 @@ pub fn pick_picture(
         .open(window.as_ref(), gio::Cancellable::NONE, move |file| {
             picked(file.ok().and_then(|file| file.path()));
         });
-}
-
-fn choose_folder(row: &adw::ActionRow, title: String) {
-    row.set_use_markup(false);
-    row.set_subtitle_lines(1);
-    row.connect_activated(move |row| {
-        let window = row.root().and_downcast::<gtk4::Window>();
-        let weak = row.downgrade();
-        gtk4::FileDialog::builder()
-            .title(&title)
-            .build()
-            .select_folder(window.as_ref(), gio::Cancellable::NONE, move |folder| {
-                if let Some(row) = weak.upgrade()
-                    && let Some(name) = folder.ok().and_then(|folder| folder.basename())
-                {
-                    row.set_subtitle(&name.to_string_lossy());
-                }
-            });
-    });
 }
 
 fn require(entries: &[&adw::EntryRow], accept: &gtk4::Button) {

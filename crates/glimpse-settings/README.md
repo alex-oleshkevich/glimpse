@@ -37,6 +37,8 @@ and show only with `--sample`, which saves nothing.
 - **Building a page touches nothing.** Search and Changed Settings build every page, so a page starts its
   sources in `on_first_map`, on the two bus connections that `live` shares. Only `Compositor` starts with the window,
   for Changed Settings. The input level runs only while Sound is mapped.
+- **Bluetooth runs a service of its own**, so the adapter picked here never moves the panel. It scans while the page is mapped,
+  and a row shows only failures of the page's own commands, because BlueZ also reports one when a device is switched off.
 - **A slider sends through `Latest`**: one command in flight, then the newest value. The service replies before it
   publishes, so the sent value stays on screen until the new state arrives.
 - **A value set from code never sends**: the row blocks the signal, or `quiet` is on.

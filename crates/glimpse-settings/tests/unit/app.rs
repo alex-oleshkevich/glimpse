@@ -395,11 +395,9 @@ fn an_applet_moves_to_another_lane_from_its_menu() {
 fn the_adapter_choice_shows_only_with_two_adapters() {
     let one = Harness::new();
     let two = Harness::with_adapters(2);
-    for page in [Page::Wifi, Page::Bluetooth] {
-        for (harness, shown) in [(&one, false), (&two, true)] {
-            harness.send(Input::Open(page, None));
-            assert_eq!(harness.row::<adw::ComboRow>("Adapter").is_mapped(), shown);
-        }
+    for (harness, shown) in [(&one, false), (&two, true)] {
+        harness.send(Input::Open(Page::Wifi, None));
+        assert_eq!(harness.row::<adw::ComboRow>("Adapter").is_mapped(), shown);
     }
 }
 
@@ -426,6 +424,69 @@ fn a_network_opens_in_a_dialog_and_forgetting_it_closes_the_dialog() {
         .emit_by_name::<()>("activated", &[]);
     wait(600);
     assert!(harness.dialog().is_none());
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn picking_an_adapter_shows_its_own_name_and_devices() {
+    let harness = Harness::new();
+    harness.send(Input::Open(Page::Bluetooth, None));
+    for (at, name, device) in [(1, "USB Dongle", "Gamepad"), (0, "Built-in", "Mouse")] {
+        let adapter: adw::ComboRow = harness.row("Adapter");
+        adapter.set_selected(at);
+        wait(100);
+        assert_eq!(adapter.selected(), at);
+        assert_eq!(harness.row::<adw::EntryRow>("Bluetooth Name").text(), name);
+        assert!(harness.row::<adw::ActionRow>(device).is_mapped());
+    }
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_nearby_device_is_paired_and_forgetting_it_asks_first() {
+    let harness = Harness::new();
+    harness.send(Input::Open(Page::Bluetooth, None));
+    let phone = || harness.row::<adw::ActionRow>("Phone");
+    adw::prelude::ActionRowExt::activate(&phone());
+    wait(250);
+    assert_eq!(phone().subtitle().as_deref(), Some(""));
+    assert!(harness.dialog().is_none());
+    wait(1800);
+    assert_eq!(phone().subtitle().as_deref(), Some("Connected"));
+
+    adw::prelude::ActionRowExt::activate(&phone());
+    wait(400);
+    assert_eq!(harness.dialog().expect("a dialog").title(), "Phone");
+    for response in ["Cancel", "Forget"] {
+        let forget: adw::ButtonRow = harness.row("Forget Device");
+        forget.emit_by_name::<()>("activated", &[]);
+        wait(400);
+        let question = harness.dialog().and_downcast::<adw::AlertDialog>();
+        let question = question.expect("a question");
+        assert!(question.body().contains("“Phone”"), "{}", question.body());
+        let mut button = None;
+        descend(question.upcast_ref(), &mut |widget| {
+            let found = widget.downcast_ref::<gtk::Button>();
+            let found = found.filter(|button| button.label().is_some_and(|text| text == response));
+            button = found.cloned().or(button.take());
+            true
+        });
+        button.expect(response).emit_clicked();
+        wait(400);
+        assert!(harness.dialog().is_some());
+    }
+    assert!(
+        !harness
+            .row::<adw::ButtonRow>("Forget Device")
+            .is_sensitive()
+    );
+    wait(2200);
+    assert!(harness.dialog().is_none());
+    assert!(
+        harness
+            .find(|row: &adw::ActionRow| row.title() == "Phone")
+            .is_none()
+    );
 }
 
 #[test]
@@ -740,6 +801,7 @@ fn refusing_to_give_a_location_turns_the_switch_back_on() {
 fn only_finished_pages_are_listed_and_searched() {
     let live = live(CONFIG, "");
     let ready = [
+        Page::Bluetooth,
         Page::Displays,
         Page::Sound,
         Page::Power,
