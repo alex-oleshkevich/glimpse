@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-24 11:25+0100\n"
+"POT-Creation-Date: 2026-12-24 14:30+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2544,8 +2544,8 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:43
 #: crates/glimpse-settings/blueprints/accessibility.blp:53
-#: crates/glimpse-settings/src/pages/appearance.rs:244
-#: crates/glimpse-settings/src/pages/appearance.rs:273
+#: crates/glimpse-settings/src/pages/appearance.rs:248
+#: crates/glimpse-settings/src/pages/appearance.rs:277
 msgid "Default"
 msgstr ""
 
@@ -2555,20 +2555,20 @@ msgid "Pointer Size"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:54
-#: crates/glimpse-settings/src/pages/appearance.rs:274
+#: crates/glimpse-settings/src/pages/appearance.rs:278
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:238
 msgid "Medium"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:55
-#: crates/glimpse-settings/src/pages/appearance.rs:245
-#: crates/glimpse-settings/src/pages/appearance.rs:275
+#: crates/glimpse-settings/src/pages/appearance.rs:249
+#: crates/glimpse-settings/src/pages/appearance.rs:279
 msgid "Large"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:56
-#: crates/glimpse-settings/src/pages/appearance.rs:247
-#: crates/glimpse-settings/src/pages/appearance.rs:277
+#: crates/glimpse-settings/src/pages/appearance.rs:251
+#: crates/glimpse-settings/src/pages/appearance.rs:281
 msgid "Largest"
 msgstr ""
 
@@ -2933,7 +2933,7 @@ msgstr ""
 #: crates/glimpse-settings/blueprints/network.blp:207
 #: crates/glimpse-settings/blueprints/wifi.blp:147
 #: crates/glimpse-settings/blueprints/wifi.blp:194
-#: crates/glimpse-settings/src/pages/displays.rs:662
+#: crates/glimpse-settings/src/pages/displays.rs:661
 #: crates/glimpse-settings/src/pages/network.rs:247
 #: crates/glimpse-settings/src/pages/power.rs:96
 #: crates/glimpse-settings/src/pages/power.rs:619
@@ -4039,7 +4039,7 @@ msgid "Permissions"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/privacy.blp:15
-#: crates/glimpse-settings/src/pages/displays.rs:661
+#: crates/glimpse-settings/src/pages/displays.rs:660
 #: crates/glimpse-settings/src/pages/services.rs:380
 #: crates/glimpse-settings/src/pages/wallpaper.rs:426
 msgid "On"
@@ -4916,7 +4916,7 @@ msgid "Display changes last until you log out"
 msgstr ""
 
 #: crates/glimpse-settings/src/compositor.rs:446
-#: crates/glimpse-settings/src/pages/displays.rs:182
+#: crates/glimpse-settings/src/pages/displays.rs:181
 msgid "Set Up…"
 msgstr ""
 
@@ -5001,16 +5001,16 @@ msgstr ""
 msgid "Set by the GLIMPSE_THEME variable"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/appearance.rs:243
+#: crates/glimpse-settings/src/pages/appearance.rs:247
 msgid "Small"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/appearance.rs:246
-#: crates/glimpse-settings/src/pages/appearance.rs:276
+#: crates/glimpse-settings/src/pages/appearance.rs:250
+#: crates/glimpse-settings/src/pages/appearance.rs:280
 msgid "Larger"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/appearance.rs:285
+#: crates/glimpse-settings/src/pages/appearance.rs:289
 msgid "Windows change. The compositor keeps its own pointer"
 msgstr ""
 
@@ -5105,35 +5105,35 @@ msgid_plural "The previous settings return in {seconds} seconds."
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/glimpse-settings/src/pages/displays.rs:304
+#: crates/glimpse-settings/src/pages/displays.rs:303
 msgid "The display settings were not changed"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/displays.rs:320
+#: crates/glimpse-settings/src/pages/displays.rs:319
 msgid "The display settings were not saved and last until you log out"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/displays.rs:372
+#: crates/glimpse-settings/src/pages/displays.rs:371
 msgid "Previous display settings restored"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/displays.rs:695
+#: crates/glimpse-settings/src/pages/displays.rs:694
 msgid "Landscape"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/displays.rs:696
+#: crates/glimpse-settings/src/pages/displays.rs:695
 msgid "Portrait Right"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/displays.rs:697
+#: crates/glimpse-settings/src/pages/displays.rs:696
 msgid "Portrait Left"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/displays.rs:698
+#: crates/glimpse-settings/src/pages/displays.rs:697
 msgid "Landscape Flipped"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/displays.rs:699
+#: crates/glimpse-settings/src/pages/displays.rs:698
 msgid "Mirrored"
 msgstr ""
 
