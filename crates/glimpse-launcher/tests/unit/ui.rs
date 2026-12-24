@@ -23,7 +23,6 @@ fn view(kind: PageKind, rows: Vec<RowSpec>, selected: &str) -> View {
             plugin: "test",
             title: Some("Quick settings".into()),
             rows,
-            loading: false,
         }],
         selected: Some(RowKey {
             plugin: "test",

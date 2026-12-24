@@ -6,7 +6,7 @@ use glimpse_widgets::{ActionRow, Row, RowTone, Swatch, ToggleRow, rgba};
 use gtk4::{gdk, gio, glib, prelude::*, subclass::prelude::*};
 
 use super::answer_row::AnswerRow;
-use crate::host::{Kind, PluginId, RowKey, RowSpec, SectionView, Tone, View};
+use crate::host::{Kind, RowKey, RowSpec, Tone, View};
 
 const SELECTED: &str = "row--selected";
 const TITLE_CHARS: i32 = 56;
@@ -16,13 +16,11 @@ const AHEAD: usize = 16;
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Item {
     Row(RowKey, char),
-    Loading(PluginId),
     Header(usize),
 }
 
 enum Line<'a> {
     Row(&'a RowSpec),
-    Loading(&'a SectionView),
     Header(&'a str),
 }
 
@@ -258,31 +256,16 @@ impl ListPage {
                 callback(key);
             }
         };
-        let key = match item {
-            Item::Row(key, _) => Some(key.clone()),
-            _ => None,
-        };
-        let widget = match (line, key) {
-            (Line::Header(_), _) => {
-                let label = gtk4::Label::new(None);
-                label.set_xalign(0.0);
-                label.add_css_class(HEADER);
-                label.add_css_class("section__title");
-                label.upcast()
-            }
-            (Line::Loading(_), _) => {
-                let row = Row::new();
-                row.set_busy(true);
-                row.add_css_class("launcher-loading");
-                row.upcast()
-            }
-            (Line::Row(spec), Some(key)) => match &spec.kind {
+        let widget = match (item, line) {
+            (Item::Row(key, _), Line::Row(spec)) => match &spec.kind {
                 Kind::Toggle { .. } => {
+                    let key = key.clone();
                     let row = ToggleRow::new();
                     row.connect_toggled(move |_, _| activate(key.clone()));
                     row.upcast()
                 }
                 Kind::Answer { .. } => {
+                    let key = key.clone();
                     let row = AnswerRow::new();
                     let click = gtk4::GestureClick::new();
                     click.connect_released(move |_, _, _, _| activate(key.clone()));
@@ -290,6 +273,7 @@ impl ListPage {
                     row.upcast()
                 }
                 Kind::Menu | Kind::Status { .. } => {
+                    let key = key.clone();
                     let row = ActionRow::new();
                     show_start(row.upcast_ref(), spec);
                     row.connect_activated(move |_| activate(key.clone()));
@@ -302,7 +286,13 @@ impl ListPage {
                     row.upcast()
                 }
             },
-            (Line::Row(_), None) => gtk4::Label::new(None).upcast(),
+            _ => {
+                let label = gtk4::Label::new(None);
+                label.set_xalign(0.0);
+                label.add_css_class(HEADER);
+                label.add_css_class("section__title");
+                label.upcast()
+            }
         };
         widen_title(&widget);
         widget
@@ -326,10 +316,6 @@ fn lines(view: &View) -> Vec<(Item, Line<'_>)> {
     let mut lines = Vec::new();
     let mut headers = 0;
     for section in &view.sections {
-        if section.loading {
-            lines.push((Item::Loading(section.plugin), Line::Loading(section)));
-            continue;
-        }
         if let Some(title) = &section.title {
             lines.push((Item::Header(headers), Line::Header(title)));
             headers += 1;
@@ -355,11 +341,6 @@ fn lines(view: &View) -> Vec<(Item, Line<'_>)> {
 
 fn apply(widget: &gtk4::Widget, line: &Line) {
     match line {
-        Line::Loading(section) => {
-            if let Some(row) = widget.downcast_ref::<Row>() {
-                row.set_title(section.title.as_deref());
-            }
-        }
         Line::Row(spec) => apply_row(widget, spec),
         Line::Header(title) => {
             if let Some(label) = widget.downcast_ref::<gtk4::Label>() {

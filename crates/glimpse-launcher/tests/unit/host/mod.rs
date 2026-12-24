@@ -670,7 +670,7 @@ async fn a_silent_plugin_spins_then_times_out_into_a_retry_row() {
     assert_eq!(tick.kind, TickKind::Spinner);
     assert!(asked.elapsed() >= crate::builtin::READY);
     let view = rig.host.tick(tick).map(|()| rig.host.view()).expect("view");
-    assert!(view.busy && view.sections[0].loading);
+    assert!(view.busy && view.sections.is_empty());
     tokio::time::sleep(Duration::from_secs(2)).await;
     let tick = rig.ticks.recv().await.expect("tick");
     let view = rig.host.tick(tick).map(|()| rig.host.view()).expect("view");

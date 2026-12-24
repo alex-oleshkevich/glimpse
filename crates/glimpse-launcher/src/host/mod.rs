@@ -78,7 +78,6 @@ pub struct SectionView {
     pub plugin: PluginId,
     pub title: Option<String>,
     pub rows: Vec<RowSpec>,
-    pub loading: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -528,7 +527,6 @@ impl Host {
         let start = level.page.is_none() && text.is_empty();
         let typed = level.page.is_none() && !text.is_empty();
         let mut chunks: Vec<(u32, Vec<(RowKey, RowSpec)>)> = Vec::new();
-        let mut loading = Vec::new();
         for plugin in &self.plugins {
             let id = plugin.manifest.id;
             let held = bucket(&self.start_rows, level, id);
@@ -552,14 +550,6 @@ impl Host {
             if filter != Some(Filter::Plugin) {
                 rows.sort_by(|(score, row), (other_score, other)| {
                     rank::order((*score, row.relevance), (*other_score, other.relevance))
-                });
-            }
-            if rows.is_empty() && level.spinning && level.pending.contains(id) {
-                loading.push(SectionView {
-                    plugin: id,
-                    title: Some(plugin.manifest.title.clone()),
-                    rows: Vec::new(),
-                    loading: true,
                 });
             }
             let best = rows.first().map_or(0, |(score, _)| *score);
@@ -661,13 +651,12 @@ impl Host {
                         plugin: row_key.plugin,
                         title: header.clone().filter(|_| !continued),
                         rows: vec![row],
-                        loading: false,
                     });
                 }
             }
             last = header;
         }
-        let empty = match (sections.is_empty() && loading.is_empty(), text.is_empty()) {
+        let empty = match (sections.is_empty(), text.is_empty()) {
             (false, _) => Empty::None,
             _ if !level.pending.is_empty() => Empty::None,
             (true, true)
@@ -691,7 +680,6 @@ impl Host {
             }
             (true, false) => Empty::NoResults,
         };
-        sections.extend(loading);
         let view = View {
             scope: level.scope,
             query: level.query,

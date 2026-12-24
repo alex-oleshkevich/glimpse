@@ -25,7 +25,7 @@ name, or for a built-in row an absolute png, svg or xpm path; only `http`, `http
 grid. Once the user has moved the selection, late rows land after the rows already shown and the
 selection keeps its key; a removed selection passes to its nearest survivor. A plugin's previous
 rows stay until its answer to the new query replaces them, even an empty one. Deadlines are tokio
-timers for one query: the spinners after 1 s, a retry row after 3 s; they stop once every plugin has answered. Hiding aborts every plugin query, activation and toggle
+timers for one query: the spinner after 1 s, a retry row after 3 s; they stop once every plugin has answered. Hiding aborts every plugin query, activation and toggle
 task and every deadline, drops pages and typed rows, empties the entry, the footer and the actions
 menu, and takes focus off the entry; it keeps the start list, which updates keep fresh. Input that
 arrives while hidden is ignored.
