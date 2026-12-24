@@ -37,6 +37,7 @@ const WATCHED: &[&str] = &[
     "Flags",
     "Frequency",
     "Id",
+    "Ip4Connectivity",
     "Managed",
     "Metered",
     "NetworkingEnabled",
@@ -139,15 +140,32 @@ impl Access {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Adapter {
+    pub id: NetworkId,
+    pub interface: String,
+    pub usb: bool,
+    pub hotspot: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hotspot {
+    pub profile: NetworkId,
+    pub name: String,
+    pub device: Option<NetworkId>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Saved {
     pub id: NetworkId,
     pub name: Option<String>,
     pub kind: String,
     pub uuid: Option<String>,
+    pub security: nm::Security,
     pub autoconnect: bool,
     pub in_range: bool,
     pub active: bool,
     pub busy: Option<Busy>,
+    pub failure: Option<Failure>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -180,6 +198,10 @@ pub struct NetworkState {
     pub connectivity: nm::Connectivity,
     pub metered: nm::Metered,
     pub primary: Option<String>,
+    pub adapters: Vec<Adapter>,
+    pub adapter: Option<NetworkId>,
+    pub hotspot: Option<Hotspot>,
+    pub sign_in: Option<String>,
     pub networks: Vec<Access>,
     pub known: Vec<Saved>,
     pub wired: Vec<Wired>,
@@ -291,6 +313,10 @@ fn settle(action: Action, outcome: zbus::Result<()>) -> Result<(), NetworkError>
 }
 
 pub enum Command {
+    Follow {
+        id: NetworkId,
+        reply: Reply,
+    },
     SetNetworkingEnabled {
         enabled: bool,
         reply: Reply,
@@ -398,6 +424,7 @@ pub struct Network {
     config: Config,
     generation: u64,
     adopted: bool,
+    followed: Option<String>,
     manager: nm::ManagerProperties,
     devices: BTreeMap<String, DeviceRecord>,
     access_points: BTreeMap<String, nm::AccessPointProperties>,
@@ -417,6 +444,13 @@ pub struct Network {
 pub type NetworkHandle = crate::ServiceEndpoint<Network>;
 
 impl crate::ServiceEndpoint<Network> {
+    pub async fn follow(&self, id: NetworkId) -> Result<(), NetworkError> {
+        self.call("network stopped before completing the command", |reply| {
+            Command::Follow { id, reply }
+        })
+        .await?
+    }
+
     pub async fn set_networking_enabled(&self, enabled: bool) -> Result<(), NetworkError> {
         self.call("network stopped before completing the command", |reply| {
             Command::SetNetworkingEnabled { enabled, reply }
@@ -600,6 +634,7 @@ impl Service for Network {
             config,
             generation: 0,
             adopted: false,
+            followed: None,
             manager: nm::ManagerProperties::default(),
             devices: BTreeMap::new(),
             access_points: BTreeMap::new(),
@@ -689,6 +724,7 @@ impl Service for Network {
                 if settings {
                     self.profiles.remove(&path);
                     self.settings.remove(&path);
+                    self.failures.remove(&path);
                 }
                 self.publish();
             }
@@ -712,7 +748,10 @@ impl Service for Network {
                 state,
                 reason,
             }) => {
-                let name = self.active_ssid(&path);
+                let profile = self
+                    .actives
+                    .get(&path)
+                    .and_then(|one| one.connection.clone());
                 match state {
                     nm::ActiveState::Deactivated => {
                         let carried = failure::from_active(reason).err().or_else(|| {
@@ -721,16 +760,16 @@ impl Service for Network {
                                 .copied()
                                 .and_then(|earlier| failure::from_active(earlier).err())
                         });
-                        if let (Some(name), Some(failure)) = (name, carried) {
-                            self.failures.insert(name, failure);
+                        if let (Some(profile), Some(failure)) = (profile, carried) {
+                            self.failures.insert(profile, failure);
                         }
                         self.reasons.remove(&path);
                         self.actives.remove(&path);
                     }
                     _ => {
                         self.reasons.insert(path.clone(), reason);
-                        if let (Some(name), nm::ActiveState::Activated) = (&name, state) {
-                            self.failures.remove(name);
+                        if let (Some(profile), nm::ActiveState::Activated) = (&profile, state) {
+                            self.failures.remove(profile);
                         }
                         if let Some(active) = self.actives.get_mut(&path) {
                             active.state = state;
@@ -754,14 +793,14 @@ impl Service for Network {
                 }
                 if state == nm::DeviceState::Failed
                     && let Err(failure) = failure::from_device(reason, wireless)
-                    && let Some(ssid) = self.attempted_ssid(&path)
+                    && let Some(profile) = self.attempted(&path)
                 {
-                    self.failures.insert(ssid, failure);
+                    self.failures.insert(profile, failure);
                 }
                 if state == nm::DeviceState::Activated
-                    && let Some(ssid) = self.attempted_ssid(&path)
+                    && let Some(profile) = self.attempted(&path)
                 {
-                    self.failures.remove(&ssid);
+                    self.failures.remove(&profile);
                 }
                 self.publish();
             }
@@ -955,6 +994,9 @@ impl Network {
                     if changed.contains_key("ActiveConnection") {
                         device.properties.active = merged.active;
                     }
+                    if changed.contains_key("Ip4Connectivity") {
+                        device.properties.connectivity = merged.connectivity;
+                    }
                 }
             }
             nm::WIRELESS1 => {
@@ -1028,14 +1070,56 @@ impl Network {
     }
 
     fn wireless_device(&self) -> Option<(&String, &DeviceRecord)> {
-        let wireless = || {
-            self.devices.iter().filter(|(_, record)| {
-                wanted(&record.properties) && record.properties.kind == nm::DeviceKind::Wifi
+        let followed = self.followed.as_ref();
+        let activated = nm::DeviceState::Activated;
+        self.adapters()
+            .find(|(path, _)| Some(*path) == followed)
+            .or_else(|| {
+                self.adapters()
+                    .find(|(_, record)| record.properties.state == activated)
             })
-        };
-        wireless()
-            .find(|(_, record)| record.properties.state == nm::DeviceState::Activated)
-            .or_else(|| wireless().next())
+            .or_else(|| self.adapters().next())
+    }
+
+    fn adapters(&self) -> impl Iterator<Item = (&String, &DeviceRecord)> {
+        self.devices.iter().filter(|(_, record)| {
+            wanted(&record.properties) && record.properties.kind == nm::DeviceKind::Wifi
+        })
+    }
+
+    fn usable_profiles(&self) -> impl Iterator<Item = (&String, &nm::Profile)> {
+        let here = self
+            .wireless_device()
+            .and_then(|(_, record)| record.properties.interface.as_deref());
+        self.profiles.iter().filter(move |(_, profile)| {
+            let bound = profile.interface.as_deref();
+            !profile.hotspot && (bound.is_none() || here.is_none() || bound == here)
+        })
+    }
+
+    fn hotspot(&self) -> Option<Hotspot> {
+        let hotspots = self.profiles.iter().filter(|(_, one)| one.hotspot);
+        hotspots
+            .map(|(path, one)| {
+                let mut running = self.actives.values();
+                let running = running.find(|active| active.connection.as_ref() == Some(path));
+                let device = running.and_then(|active| active.devices.first());
+                let found = Hotspot {
+                    profile: NetworkId::new(path.clone()),
+                    name: one.ssid.clone().unwrap_or_default(),
+                    device: device.map(|device| NetworkId::new(device.clone())),
+                };
+                (one.timestamp, found)
+            })
+            .max_by_key(|(used, found)| (found.device.is_some(), *used))
+            .map(|(_, found)| found)
+    }
+
+    fn sign_in(&self) -> Option<String> {
+        let (_, record) = self.wireless_device()?;
+        (record.properties.connectivity == nm::Connectivity::Portal)
+            .then(|| self.manager.check_uri.clone())
+            .flatten()
     }
 
     fn build(&self) -> NetworkState {
@@ -1076,6 +1160,7 @@ impl Network {
             if self.config.hide_unnamed && point.ssid.is_none() {
                 return None;
             }
+            let saved = self.profile_matching(point.ssid.as_deref(), Some(point));
             Some(Access {
                 id: NetworkId::new(path.clone()),
                 ssid: point.ssid.clone(),
@@ -1084,7 +1169,6 @@ impl Network {
                 band: point.band(),
                 security: point.security(),
                 active: active_point.as_deref() == Some(path.as_str()),
-                saved: self.profile_matching(point.ssid.as_deref(), Some(point)),
                 address: match active_point.as_deref() == Some(path.as_str()) {
                     true => wireless_address.clone(),
                     false => None,
@@ -1092,10 +1176,10 @@ impl Network {
                 busy: self.busy.get(path).copied().or_else(|| {
                     (connecting_point.as_deref() == Some(path.as_str())).then_some(Busy::Connecting)
                 }),
-                failure: point
-                    .ssid
-                    .as_deref()
-                    .and_then(|ssid| self.failures.get(ssid).copied()),
+                failure: saved
+                    .as_ref()
+                    .and_then(|saved| self.failures.get(saved.as_str()).copied()),
+                saved,
             })
         }));
 
@@ -1144,7 +1228,9 @@ impl Network {
                         || active
                             .is_some_and(|(_, active)| active.state == nm::ActiveState::Activated),
                     address: self.address_at(active.and_then(|(_, active)| active.ip4.as_deref())),
-                    failure: failure::from_vpn(state).err(),
+                    failure: failure::from_vpn(state)
+                        .err()
+                        .or_else(|| self.failures.get(path).copied()),
                     busy: self.busy.get(path).copied(),
                 }
             })
@@ -1152,14 +1238,14 @@ impl Network {
 
         let seen: Vec<Option<String>> = networks.iter().map(|one| one.ssid.clone()).collect();
         let known = self
-            .profiles
-            .iter()
+            .usable_profiles()
             .filter(|(_, profile)| profile.kind.as_deref() == Some("802-11-wireless"))
             .map(|(path, profile)| Saved {
                 id: NetworkId::new(path.clone()),
                 name: profile.id.clone(),
                 kind: profile.kind.clone().unwrap_or_default(),
                 uuid: profile.uuid.clone(),
+                security: nm::Security::of_profile(profile.key_mgmt.as_deref()),
                 autoconnect: profile.autoconnect,
                 in_range: seen.iter().any(|ssid| ssid == &profile.ssid),
                 active: self
@@ -1167,6 +1253,7 @@ impl Network {
                     .values()
                     .any(|active| active.connection.as_deref() == Some(path.as_str())),
                 busy: self.busy.get(path).copied(),
+                failure: self.failures.get(path).copied(),
             })
             .collect();
 
@@ -1176,6 +1263,20 @@ impl Network {
             connectivity: self.manager.connectivity,
             metered: self.manager.metered,
             primary: self.manager.primary.clone(),
+            adapters: self
+                .adapters()
+                .map(|(path, record)| Adapter {
+                    id: NetworkId::new(path.clone()),
+                    interface: record.properties.interface.clone().unwrap_or_default(),
+                    usb: record.properties.usb,
+                    hotspot: record.wireless.hotspot,
+                })
+                .collect(),
+            adapter: self
+                .wireless_device()
+                .map(|(path, _)| NetworkId::new(path.clone())),
+            hotspot: self.hotspot(),
+            sign_in: self.sign_in(),
             networks,
             known,
             wired,
@@ -1184,14 +1285,14 @@ impl Network {
         }
     }
 
-    fn attempted_ssid(&self, device: &str) -> Option<String> {
-        let record = self.devices.get(device)?;
-        record
-            .wireless
-            .active_access_point
-            .as_ref()
-            .and_then(|path| self.access_points.get(path))
-            .and_then(|point| point.ssid.clone())
+    fn attempted(&self, device: &str) -> Option<String> {
+        let current = self.devices.get(device)?.properties.active.as_ref();
+        let current = current.and_then(|path| self.actives.get(path));
+        let mut others = self.actives.values();
+        current
+            .or_else(|| others.find(|active| active.devices.iter().any(|one| one == device)))?
+            .connection
+            .clone()
     }
 
     fn address_at(&self, config: Option<&str>) -> Option<String> {
@@ -1200,12 +1301,6 @@ impl Network {
 
     fn address_of(&self, device: &str) -> Option<String> {
         self.address_at(self.devices.get(device)?.properties.ip4.as_deref())
-    }
-
-    fn active_ssid(&self, path: &str) -> Option<String> {
-        let active = self.actives.get(path)?;
-        let settings = active.connection.as_deref()?;
-        self.profiles.get(settings)?.ssid.clone()
     }
 
     fn profile_of(&self, id: &NetworkId) -> Option<String> {
@@ -1224,8 +1319,7 @@ impl Network {
         point: Option<&nm::AccessPointProperties>,
     ) -> Option<NetworkId> {
         let ssid = ssid?;
-        self.profiles
-            .iter()
+        self.usable_profiles()
             .filter(|(_, profile)| profile.ssid.as_deref() == Some(ssid))
             .filter(|(_, profile)| point.is_none_or(|point| call::fits(profile, point)))
             .max_by_key(|(path, profile)| {
@@ -1286,6 +1380,15 @@ impl Network {
 
     async fn run(&mut self, ctx: &Ctx<Self>, command: Command) {
         match command {
+            Command::Follow { id, reply } => {
+                let known = self.adapters().any(|(path, _)| path == id.as_str());
+                if known {
+                    self.followed = Some(id.0);
+                    self.publish();
+                }
+                let refused = NetworkError::Failed(Failure::NoDevice);
+                let _ = reply.send(known.then_some(()).ok_or(refused));
+            }
             Command::SetNetworkingEnabled { enabled, reply } => {
                 self.dispatch(ctx, None, reply, move |connection| async move {
                     settle(
@@ -1316,8 +1419,8 @@ impl Network {
                     return;
                 }
                 let specific = id.as_str().to_owned();
-                if let Some(ssid) = point.ssid.clone() {
-                    self.failures.remove(&ssid);
+                if let Some(saved) = &saved {
+                    self.failures.remove(saved);
                 }
                 self.mark(id.as_str(), Busy::Connecting);
                 self.publish();
@@ -1368,6 +1471,7 @@ impl Network {
                     .map(|(path, _)| path.clone())
                     .unwrap_or_else(|| "/".to_owned());
                 let saved = id.as_str().to_owned();
+                self.failures.remove(&saved);
                 self.mark(id.as_str(), Busy::Connecting);
                 self.publish();
                 let key = id.as_str().to_owned();
@@ -1466,6 +1570,7 @@ impl Network {
             }
             Command::ConnectVpn { id, reply } => {
                 let saved = id.as_str().to_owned();
+                self.failures.remove(&saved);
                 self.mark(id.as_str(), Busy::Connecting);
                 self.publish();
                 let key = id.as_str().to_owned();

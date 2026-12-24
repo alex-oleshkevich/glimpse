@@ -78,6 +78,8 @@ fn a_row_is_activated_by_the_command_its_own_id_belongs_to() {
         autoconnect: true,
         in_range: false,
         active: false,
+        security: nm::Security::Wpa2,
+        failure: None,
         busy: None,
     }];
     state.vpn = vec![glimpse_services::Vpn {

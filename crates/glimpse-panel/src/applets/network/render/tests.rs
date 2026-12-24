@@ -308,6 +308,8 @@ fn a_saved_network_carries_the_settings_that_only_a_profile_has() {
         autoconnect: true,
         in_range: true,
         active: false,
+        security: nm::Security::Wpa2,
+        failure: None,
         busy: None,
     }];
 
@@ -349,6 +351,8 @@ fn a_known_network_in_range_collapses_the_strangers() {
         autoconnect: true,
         in_range: false,
         active: false,
+        security: nm::Security::Wpa2,
+        failure: None,
         busy: None,
     }];
 

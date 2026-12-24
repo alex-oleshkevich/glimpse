@@ -298,18 +298,12 @@ fn activated(path: &str, settings: &str, device: &str) -> nm::ActiveProperties {
 }
 
 #[tokio::test]
-async fn a_failure_is_filed_under_the_name_the_beacon_row_looks_it_up_by() {
+async fn a_failure_is_filed_under_the_profile_that_failed() {
     let mut harness = harness().await;
     enumerate(&mut harness, measured_objects()).await;
     let path = "/org/freedesktop/NetworkManager/ActiveConnection/16";
     let settings = "/org/freedesktop/NetworkManager/Settings/5";
 
-    let mut named = nm::Profile {
-        ssid: Some("Skylink".to_owned()),
-        ..nm::Profile::default()
-    };
-    named.id = Some("Home Wi-Fi".to_owned());
-    harness.service.profiles.insert(settings.to_owned(), named);
     harness
         .service
         .actives
@@ -327,11 +321,10 @@ async fn a_failure_is_filed_under_the_name_the_beacon_row_looks_it_up_by() {
         )
         .await;
 
-    assert!(
-        harness.service.failures.contains_key("Skylink"),
-        "a profile named for anything but its SSID would file the failure where no row reads it"
+    assert_eq!(
+        harness.service.failures.get(settings),
+        Some(&Failure::WrongKey)
     );
-    assert!(!harness.service.failures.contains_key("Home Wi-Fi"));
 }
 
 #[tokio::test]
@@ -341,13 +334,6 @@ async fn a_neutral_reason_at_teardown_falls_back_to_the_one_that_arrived_before_
     let path = "/org/freedesktop/NetworkManager/ActiveConnection/16";
     let settings = "/org/freedesktop/NetworkManager/Settings/5";
 
-    harness.service.profiles.insert(
-        settings.to_owned(),
-        nm::Profile {
-            ssid: Some("Skylink".to_owned()),
-            ..nm::Profile::default()
-        },
-    );
     harness
         .service
         .actives
@@ -371,7 +357,7 @@ async fn a_neutral_reason_at_teardown_falls_back_to_the_one_that_arrived_before_
     }
 
     assert!(
-        harness.service.failures.contains_key("Skylink"),
+        harness.service.failures.contains_key(settings),
         "NetworkManager carries the useful reason before state 4 and a neutral one with it; \
          without the cache the failure is dropped on the floor"
     );
