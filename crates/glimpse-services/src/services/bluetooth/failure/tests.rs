@@ -35,7 +35,7 @@ fn method(name: &str, detail: Option<&str>) -> zbus::Error {
 }
 
 #[test]
-fn the_five_non_failures_are_not_failures() {
+fn the_three_non_failures_are_not_failures() {
     assert_eq!(
         classify(Action::Connect, &method("AlreadyConnected", None)),
         Ok(())
@@ -44,20 +44,18 @@ fn the_five_non_failures_are_not_failures() {
         classify(Action::Pair, &method("AlreadyExists", None)),
         Ok(())
     );
-    assert_eq!(classify(Action::Scan, &method("InProgress", None)), Ok(()));
     assert_eq!(
         classify(Action::Forget, &method("DoesNotExist", None)),
         Ok(())
     );
-    assert_eq!(
-        classify(Action::Scan, &method("Failed", Some(NO_DISCOVERY))),
-        Ok(()),
-        "the deadline stops the scan first, and the popover closing stops it again"
-    );
 }
 
 #[test]
-fn a_failed_scan_that_names_no_stopped_discovery_is_still_a_failure() {
+fn a_scan_that_did_not_start_is_a_failure() {
+    assert_eq!(
+        classify(Action::Scan, &method("InProgress", None)),
+        Err(Failure::Busy)
+    );
     assert_eq!(
         classify(Action::Scan, &method("Failed", Some("br-connection-busy"))),
         Err(Failure::Busy)
@@ -73,14 +71,13 @@ fn a_non_failure_for_one_action_is_still_a_failure_for_another() {
 }
 
 #[test]
-fn a_page_timeout_says_the_device_is_away_rather_than_naming_the_token() {
-    assert_eq!(
-        classify(
-            Action::Connect,
-            &method("Failed", Some("br-connection-page-timeout"))
-        ),
-        Err(Failure::Unreachable)
-    );
+fn an_attempt_that_times_out_says_the_device_is_away_rather_than_naming_the_token() {
+    for token in ["br-connection-page-timeout", "le-connection-abort-by-local"] {
+        assert_eq!(
+            classify(Action::Connect, &method("Failed", Some(token))),
+            Err(Failure::Unreachable)
+        );
+    }
 }
 
 #[test]

@@ -1,0 +1,232 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.BreakpointBin root {
+  width-request: 360;
+  height-request: 400;
+
+  Adw.Breakpoint {
+    condition ("max-width: 680sp")
+
+    setters {
+      split.collapsed: true;
+    }
+  }
+
+  child: Adw.ToastOverlay toasts {
+    child: Adw.NavigationSplitView split {
+      min-sidebar-width: 250;
+      max-sidebar-width: 300;
+
+      sidebar: Adw.NavigationPage {
+        title: _("Settings");
+        tag: "sidebar";
+
+        child: Adw.ToolbarView {
+          [top]
+          Adw.HeaderBar {
+            [start]
+            Gtk.ToggleButton search_button {
+              icon-name: "system-search-symbolic";
+              tooltip-text: _("Search");
+            }
+
+            [end]
+            Gtk.MenuButton {
+              icon-name: "open-menu-symbolic";
+              tooltip-text: _("Main Menu");
+              menu-model: menu;
+              primary: true;
+            }
+          }
+
+          [top]
+          Gtk.SearchBar search_bar {
+            search-mode-enabled: bind search_button.active bidirectional;
+            key-capture-widget: split;
+
+            child: Gtk.SearchEntry search {
+              hexpand: true;
+              placeholder-text: _("Search settings");
+            };
+          }
+
+          content: Adw.Sidebar sidebar {
+            filter: Gtk.StringFilter {
+              expression: expr item as <Adw.SidebarItem>.title;
+              search: bind search.text;
+            };
+
+            placeholder: Adw.StatusPage {
+              icon-name: "edit-find-symbolic";
+              title: _("No Results");
+              description: _("Try a different search");
+
+              styles [
+                "compact",
+              ]
+            };
+
+            Adw.SidebarSection {
+              Adw.SidebarItem {
+                title: _("Wi-Fi");
+                icon-name: "network-wireless-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Network");
+                icon-name: "network-wired-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Bluetooth");
+                icon-name: "bluetooth-active-symbolic";
+              }
+            }
+
+            Adw.SidebarSection {
+              Adw.SidebarItem {
+                title: _("Displays");
+                icon-name: "video-display-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Sound");
+                icon-name: "audio-volume-high-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Power");
+                icon-name: "battery-good-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Color");
+                icon-name: "preferences-color-symbolic";
+              }
+            }
+
+            Adw.SidebarSection {
+              Adw.SidebarItem {
+                title: _("Appearance");
+                icon-name: "preferences-desktop-appearance-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Wallpaper");
+                icon-name: "preferences-desktop-wallpaper-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Lock Screen");
+                icon-name: "system-lock-screen-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Panel");
+                icon-name: "view-continuous-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Notifications");
+                icon-name: "preferences-system-notifications-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Desktop Services");
+                icon-name: "emblem-system-symbolic";
+              }
+            }
+
+            Adw.SidebarSection {
+              Adw.SidebarItem {
+                title: _("Keyboard");
+                icon-name: "input-keyboard-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Mouse & Touchpad");
+                icon-name: "input-mouse-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Shortcuts");
+                icon-name: "preferences-desktop-keyboard-shortcuts-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Windows & Workspaces");
+                icon-name: "preferences-desktop-multitasking-symbolic";
+              }
+            }
+
+            Adw.SidebarSection {
+              Adw.SidebarItem {
+                title: _("Apps");
+                icon-name: "preferences-desktop-apps-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Privacy");
+                icon-name: "preferences-system-privacy-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Accessibility");
+                icon-name: "preferences-desktop-accessibility-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Date & Time");
+                icon-name: "preferences-system-time-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("Region & Formats");
+                icon-name: "preferences-desktop-locale-symbolic";
+              }
+
+              Adw.SidebarItem {
+                title: _("About");
+                icon-name: "help-about-symbolic";
+              }
+            }
+
+            Adw.SidebarSection results {}
+          };
+        };
+      };
+
+      content: Adw.NavigationPage content {
+        title: _("Page");
+        tag: "content";
+
+        child: Gtk.Stack stack {
+          hhomogeneous: false;
+          vhomogeneous: false;
+        };
+      };
+    };
+  };
+}
+
+menu menu {
+  section {
+    item {
+      label: _("Changed Settings…");
+      action: "win.changed";
+    }
+
+    item {
+      label: _("Reset This Page");
+      action: "win.reset";
+    }
+  }
+
+  section {
+    item {
+      label: _("About Glimpse");
+      action: "win.about";
+    }
+  }
+}

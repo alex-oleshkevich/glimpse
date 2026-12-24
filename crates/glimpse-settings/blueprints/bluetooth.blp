@@ -1,0 +1,125 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  [top]
+  Adw.Banner notice {}
+
+  content: Adw.PreferencesPage content {
+    Adw.PreferencesGroup {
+      Adw.ComboRow adapter {
+        title: _("Adapter");
+
+        model: Gtk.StringList {
+          strings []
+        };
+      }
+
+      Adw.SwitchRow enabled {
+        title: _("Bluetooth");
+      }
+
+      Adw.EntryRow name {
+        title: _("Bluetooth Name");
+        show-apply-button: true;
+      }
+
+      Adw.SwitchRow visible {
+        title: _("Visible to Other Devices");
+      }
+    }
+
+    Adw.PreferencesGroup paired {
+      title: _("My Devices");
+    }
+
+    Adw.PreferencesGroup nearby {
+      title: _("Nearby");
+      description: _("Put the device in pairing mode to see it here");
+
+      [header-suffix]
+      Adw.Spinner scanning {
+        visible: false;
+
+        accessibility {
+          label: _("Working");
+        }
+      }
+    }
+  };
+}
+
+$SettingsDialog detail {
+  title: _("Device");
+  content-width: 480;
+
+  styles [
+    "item",
+  ]
+
+  Adw.PreferencesGroup {
+    $PropertyRow status {
+      title: _("Status");
+
+      Adw.Spinner busy {
+        visible: false;
+
+        accessibility {
+          label: _("Working");
+        }
+      }
+    }
+
+    Adw.ActionRow battery_row {
+      title: _("Battery");
+
+      Gtk.LevelBar battery {
+        width-request: 160;
+        valign: center;
+        max-value: 100;
+      }
+
+      Gtk.Label battery_value {
+        styles [
+          "dimmed",
+          "numeric",
+        ]
+      }
+    }
+
+    $PropertyRow address {
+      title: _("Address");
+    }
+  }
+
+  Adw.PreferencesGroup {
+    Adw.EntryRow device_name {
+      title: _("Name");
+      show-apply-button: true;
+    }
+
+    Adw.SwitchRow trusted {
+      title: _("Connect Automatically");
+      subtitle: _("Trust this device");
+    }
+  }
+
+  Adw.PreferencesGroup {
+    Adw.ButtonRow toggle {
+      title: _("Connect");
+    }
+  }
+
+  Adw.PreferencesGroup {
+    Adw.ButtonRow forget {
+      title: _("Forget Device");
+
+      styles [
+        "destructive-action",
+      ]
+    }
+  }
+}

@@ -1,0 +1,224 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup wired {
+      title: _("Wired");
+    }
+
+    Adw.PreferencesGroup vpn {
+      title: _("VPN");
+
+      [header-suffix]
+      $FlatButton add_vpn {
+        icon-name: "list-add-symbolic";
+        tooltip-text: _("Add VPN");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      $DialogRow proxy_value {
+        title: _("Proxy");
+        dialog: "proxy_dialog";
+        value: _("Off");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      $DialogRow {
+        title: _("Managed by Other Apps");
+        subtitle: _("Tunnels and bridges glimpse leaves alone");
+        dialog: "managed_dialog";
+      }
+    }
+  };
+}
+
+$SettingsDialog proxy_dialog {
+  title: _("Proxy");
+  content-width: 480;
+
+  Adw.PreferencesGroup {
+    Adw.ComboRow proxy {
+      title: _("Configuration");
+
+      model: Gtk.StringList {
+        strings [
+          _("Off"),
+          _("Automatic"),
+          _("Manual"),
+        ]
+      };
+    }
+  }
+
+  Adw.PreferencesGroup proxy_auto {
+    visible: false;
+
+    Adw.EntryRow proxy_url {
+      title: _("Configuration URL");
+    }
+  }
+
+  Adw.PreferencesGroup proxy_manual {
+    visible: false;
+
+    Adw.EntryRow {
+      title: _("HTTP Proxy");
+    }
+
+    Adw.EntryRow {
+      title: _("HTTPS Proxy");
+    }
+
+    Adw.EntryRow {
+      title: _("SOCKS Host");
+    }
+
+    Adw.EntryRow {
+      title: _("Ignored Hosts");
+      text: "localhost, 127.0.0.0/8";
+    }
+  }
+}
+
+$SettingsDialog managed_dialog {
+  title: _("Managed by Other Apps");
+  content-width: 480;
+
+  Adw.PreferencesGroup {
+    description: _("Change these in the app that created them");
+
+    $PropertyRow {
+      title: _("tailscale0");
+      subtitle: _("Tunnel, connected");
+    }
+  }
+}
+
+$SettingsDialog wired_dialog {
+  title: _("Wired");
+  content-width: 480;
+
+  styles [
+    "item",
+  ]
+
+  [end]
+  Gtk.Button ip_apply {
+    label: _("Apply");
+    sensitive: false;
+
+    styles [
+      "suggested-action",
+    ]
+  }
+
+  Adw.PreferencesGroup {
+    $PropertyRow status {
+      title: _("Status");
+    }
+
+    $PropertyRow speed {
+      title: _("Speed");
+    }
+
+    $PropertyRow address {
+      title: _("IP Address");
+    }
+
+    $PropertyRow mac {
+      title: _("Hardware Address");
+    }
+  }
+
+  Adw.PreferencesGroup {
+    Adw.SwitchRow {
+      title: _("Connect Automatically");
+      active: true;
+    }
+
+    Adw.SwitchRow {
+      title: _("Metered Connection");
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("IP Address");
+
+    Adw.ComboRow ip_method {
+      title: _("IPv4");
+
+      model: Gtk.StringList {
+        strings [
+          _("Automatic (DHCP)"),
+          _("Manual"),
+          _("Off"),
+        ]
+      };
+    }
+  }
+
+  Adw.PreferencesGroup ip_manual {
+    visible: false;
+
+    Adw.EntryRow ip_address {
+      title: _("Address");
+    }
+
+    Adw.EntryRow ip_netmask {
+      title: _("Netmask");
+    }
+
+    Adw.EntryRow ip_gateway {
+      title: _("Gateway");
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("DNS");
+    description: _("Separate several servers with commas");
+
+    Adw.SwitchRow ip_auto_dns {
+      title: _("Automatic DNS");
+      active: true;
+    }
+
+    Adw.EntryRow ip_dns {
+      title: _("DNS Servers");
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("Advanced");
+
+    Adw.ComboRow ip_ipv6 {
+      title: _("IPv6");
+
+      model: Gtk.StringList {
+        strings [
+          _("Automatic"),
+          _("Off"),
+        ]
+      };
+    }
+
+    Adw.ComboRow ip_mac {
+      title: _("MAC Address");
+      subtitle: _("A random address makes the device harder to track");
+
+      model: Gtk.StringList {
+        strings [
+          _("Default"),
+          _("Permanent"),
+          _("Random"),
+          _("Stable per Network"),
+        ]
+      };
+    }
+  }
+}

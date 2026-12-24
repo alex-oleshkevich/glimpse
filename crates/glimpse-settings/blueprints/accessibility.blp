@@ -1,0 +1,102 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      title: _("Seeing");
+
+      Adw.SwitchRow contrast {
+        title: _("High Contrast");
+      }
+
+      Adw.SwitchRow motion {
+        title: _("Reduce Motion");
+      }
+
+      Adw.SwitchRow {
+        title: _("Reduce Transparency");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Size");
+
+      Adw.ActionRow {
+        title: _("Text Size");
+
+        $Slider text {
+          digits: 2;
+
+          adjustment: Gtk.Adjustment {
+            lower: 0.8;
+            upper: 1.5;
+            value: 1;
+            step-increment: 0.05;
+            page-increment: 0.5;
+          };
+
+          marks [
+            mark (1, bottom, _("Default")),
+          ]
+        }
+      }
+
+      Adw.ComboRow pointer {
+        title: _("Pointer Size");
+
+        model: Gtk.StringList {
+          strings [
+            _("Default"),
+            _("Medium"),
+            _("Large"),
+            _("Largest"),
+          ]
+        };
+      }
+
+      Adw.SwitchRow scrollbars {
+        title: _("Always Show Scrollbars");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Hearing");
+
+      Adw.SwitchRow {
+        title: _("Flash the Screen for Alerts");
+      }
+
+      Adw.SwitchRow {
+        title: _("Mono Audio");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Typing and Pointing");
+
+      Adw.SwitchRow {
+        title: _("Sticky Keys");
+        subtitle: _("Press shortcuts one key at a time");
+      }
+
+      Adw.SwitchRow {
+        title: _("Slow Keys");
+        subtitle: _("Ignore short presses");
+      }
+
+      Adw.SwitchRow {
+        title: _("Bounce Keys");
+        subtitle: _("Ignore repeated presses");
+      }
+
+      Adw.SwitchRow {
+        title: _("Mouse Keys");
+        subtitle: _("Move the pointer with the number pad");
+      }
+    }
+  };
+}

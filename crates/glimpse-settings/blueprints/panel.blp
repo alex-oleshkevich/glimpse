@@ -1,0 +1,269 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {
+    [end]
+    $FlatButton add_panel {
+      icon-name: "list-add-symbolic";
+      tooltip-text: _("Add Panel");
+    }
+  }
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      Gtk.ScrolledWindow {
+        hscrollbar-policy: external;
+        vscrollbar-policy: never;
+
+        child: Gtk.CenterBox preview {
+          height-request: 40;
+
+          styles [
+            "card",
+            "panel-preview",
+          ]
+
+          start-widget: Gtk.Box preview_start {
+            spacing: 9;
+          };
+
+          center-widget: Gtk.Box preview_center {
+            spacing: 9;
+          };
+
+          end-widget: Gtk.Box preview_end {
+            spacing: 9;
+          };
+        };
+      }
+    }
+
+    Adw.PreferencesGroup chooser {
+      Adw.ComboRow panel {
+        title: _("Panel");
+
+        model: Gtk.StringList {
+          strings []
+        };
+      }
+    }
+
+    Adw.PreferencesGroup start {
+      [header-suffix]
+      $FlatButton add_start {
+        icon-name: "list-add-symbolic";
+        tooltip-text: _("Add Applet");
+      }
+    }
+
+    Adw.PreferencesGroup center {
+      [header-suffix]
+      $FlatButton add_center {
+        icon-name: "list-add-symbolic";
+        tooltip-text: _("Add Applet");
+      }
+    }
+
+    Adw.PreferencesGroup end {
+      [header-suffix]
+      $FlatButton add_end {
+        icon-name: "list-add-symbolic";
+        tooltip-text: _("Add Applet");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Position");
+
+      Adw.ComboRow display {
+        title: _("Show On");
+
+        model: Gtk.StringList {
+          strings [
+            _("All Displays"),
+            _("Desk Display"),
+            _("Built-in Display"),
+          ]
+        };
+      }
+
+      Adw.ComboRow edge {
+        title: _("Edge");
+
+        model: Gtk.StringList {
+          strings [
+            _("Top"),
+            _("Bottom"),
+            _("Left"),
+            _("Right"),
+          ]
+        };
+      }
+
+      Adw.SpinRow size {
+        title: _("Size");
+        subtitle: _("Pixels");
+
+        adjustment: Gtk.Adjustment {
+          lower: 20;
+          upper: 96;
+          value: 36;
+          step-increment: 1;
+          page-increment: 5;
+        };
+      }
+
+      $DialogRow {
+        title: _("Margins");
+        dialog: "margins_dialog";
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Visibility");
+
+      Adw.SwitchRow {
+        title: _("Show at Startup");
+        active: true;
+      }
+
+      Adw.SwitchRow reveal {
+        title: _("Reveal at the Screen Edge");
+        subtitle: _("Slides a hidden panel in when the pointer touches the edge");
+      }
+
+      Adw.SpinRow delay {
+        title: _("Hide After");
+        subtitle: _("Milliseconds");
+
+        adjustment: Gtk.Adjustment {
+          lower: 0;
+          upper: 60000;
+          value: 1000;
+          step-increment: 250;
+          page-increment: 1250;
+        };
+      }
+    }
+
+    Adw.PreferencesGroup {
+      Adw.ButtonRow remove {
+        title: _("Remove Panel");
+
+        styles [
+          "destructive-action",
+        ]
+      }
+    }
+  };
+}
+
+$SettingsDialog margins_dialog {
+  title: _("Margins");
+  content-width: 480;
+
+  Adw.PreferencesGroup {
+    description: _("Pixels between the panel and the screen");
+
+    Adw.SpinRow {
+      title: _("Top");
+
+      adjustment: Gtk.Adjustment {
+        lower: 0;
+        upper: 200;
+        value: 0;
+        step-increment: 1;
+        page-increment: 5;
+      };
+    }
+
+    Adw.SpinRow {
+      title: _("Bottom");
+
+      adjustment: Gtk.Adjustment {
+        lower: 0;
+        upper: 200;
+        value: 0;
+        step-increment: 1;
+        page-increment: 5;
+      };
+    }
+
+    Adw.SpinRow {
+      title: _("Left");
+
+      adjustment: Gtk.Adjustment {
+        lower: 0;
+        upper: 200;
+        value: 0;
+        step-increment: 1;
+        page-increment: 5;
+      };
+    }
+
+    Adw.SpinRow {
+      title: _("Right");
+
+      adjustment: Gtk.Adjustment {
+        lower: 0;
+        upper: 200;
+        value: 0;
+        step-increment: 1;
+        page-increment: 5;
+      };
+    }
+  }
+}
+
+$SettingsDialog applet_dialog {
+  title: _("Applet");
+  content-width: 480;
+
+  styles [
+    "item",
+  ]
+
+  Adw.PreferencesGroup {
+    title: _("Indicator");
+
+    Adw.SwitchRow {
+      title: _("Show Label");
+      active: true;
+    }
+
+    Adw.EntryRow {
+      title: _("Label Format");
+      text: "{label}";
+    }
+
+    Adw.EntryRow {
+      title: _("Tooltip Format");
+      text: "{tooltip}";
+    }
+  }
+
+  Adw.PreferencesGroup {
+    Adw.SwitchRow {
+      title: _("Hide When Inactive");
+    }
+
+    Adw.ComboRow {
+      title: _("Scroll");
+
+      model: Gtk.StringList {
+        strings [
+          _("Change Value"),
+          _("Nothing"),
+        ]
+      };
+    }
+  }
+
+  Adw.PreferencesGroup {
+    Adw.ButtonRow reset_applet {
+      title: _("Reset Applet");
+    }
+  }
+}

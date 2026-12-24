@@ -73,11 +73,14 @@ fn a_row_is_activated_by_the_command_its_own_id_belongs_to() {
     state.known = vec![glimpse_services::Saved {
         id: NetworkId::new("/s/1"),
         name: Some("Skylink 2G".to_owned()),
+        ssid: Some("Skylink 2G".to_owned()),
         kind: "802-11-wireless".to_owned(),
         uuid: None,
         autoconnect: true,
         in_range: false,
         active: false,
+        security: nm::Security::Wpa2,
+        failure: None,
         busy: None,
     }];
     state.vpn = vec![glimpse_services::Vpn {

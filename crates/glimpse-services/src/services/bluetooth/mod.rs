@@ -3,6 +3,7 @@ mod failure;
 mod source;
 
 use std::collections::{BTreeMap, HashMap};
+use std::time::Duration;
 
 use tokio::sync::oneshot;
 use zbus::zvariant::OwnedValue;
@@ -39,11 +40,30 @@ impl DeviceId {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct AdapterId(String);
+
+impl AdapterId {
+    pub fn new(path: impl Into<String>) -> Self {
+        Self(path.into())
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    pub fn name(&self) -> &str {
+        self.0.rsplit('/').next().unwrap_or_default()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Adapter {
+    pub id: AdapterId,
     pub alias: String,
     pub power: Power,
     pub discoverable: bool,
+    pub visible_for: Option<Duration>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,6 +123,7 @@ pub fn icon_for(power: Power, discovering: bool, any_connected: bool) -> &'stati
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BluetoothState {
+    pub adapters: Vec<Adapter>,
     pub adapter: Option<Adapter>,
     pub devices: Vec<Device>,
     pub scan: Option<Hold>,
@@ -150,7 +171,7 @@ impl BluetoothState {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
-    scan_timeout: Option<std::time::Duration>,
+    scan_timeout: Option<Duration>,
     hide_unnamed: bool,
 }
 
@@ -158,7 +179,7 @@ impl From<&glimpse_config::Config> for Config {
     fn from(document: &glimpse_config::Config) -> Self {
         Self {
             scan_timeout: (document.bluetooth.scan_timeout > 0)
-                .then(|| std::time::Duration::from_secs(document.bluetooth.scan_timeout)),
+                .then(|| Duration::from_secs(document.bluetooth.scan_timeout)),
             hide_unnamed: document.bluetooth.hide_unnamed,
         }
     }
@@ -168,8 +189,7 @@ impl From<&glimpse_config::Config> for Config {
 pub enum Watch {
     NameOwner,
     Objects(u64),
-    Properties(u64),
-    Disconnects(u64),
+    Scan(u64),
     ScanDeadline(u64),
 }
 
@@ -193,6 +213,14 @@ impl BluetoothError {
 }
 
 pub enum Command {
+    Follow {
+        id: AdapterId,
+        reply: Reply,
+    },
+    SetName {
+        name: String,
+        reply: Reply,
+    },
     SetPowered {
         powered: bool,
         reply: Reply,
@@ -223,6 +251,11 @@ pub enum Command {
     SetTrusted {
         id: DeviceId,
         trusted: bool,
+        reply: Reply,
+    },
+    Rename {
+        id: DeviceId,
+        name: String,
         reply: Reply,
     },
     Forget {
@@ -262,6 +295,10 @@ pub enum Event {
         path: String,
         reason: DisconnectReason,
     },
+    Scanning {
+        generation: u64,
+        outcome: Result<(), Failure>,
+    },
     ScanExpired(u64),
     Unavailable(String),
 }
@@ -274,12 +311,21 @@ struct Record {
     failure: Option<Failure>,
 }
 
+#[derive(Debug)]
+struct Scan {
+    adapter: String,
+    hold: Hold,
+    generation: u64,
+    asked: Option<Vec<Reply>>,
+}
+
 pub struct Bluetooth {
     state: Publisher<BluetoothState>,
     config: Config,
     generation: u64,
     adopted: bool,
-    scan: Option<(u64, Hold)>,
+    followed: Option<AdapterId>,
+    scan: Option<Scan>,
     scans: u64,
     deadline: Option<chrono::DateTime<chrono::Utc>>,
     confirm: Option<Confirmation>,
@@ -291,6 +337,27 @@ pub struct Bluetooth {
 pub type BluetoothHandle = crate::ServiceEndpoint<Bluetooth>;
 
 impl crate::ServiceEndpoint<Bluetooth> {
+    pub async fn follow(&self, id: AdapterId) -> Result<(), BluetoothError> {
+        self.call("bluetooth stopped before completing the command", |reply| {
+            Command::Follow { id, reply }
+        })
+        .await?
+    }
+
+    pub async fn set_name(&self, name: String) -> Result<(), BluetoothError> {
+        self.call("bluetooth stopped before completing the command", |reply| {
+            Command::SetName { name, reply }
+        })
+        .await?
+    }
+
+    pub async fn rename(&self, id: DeviceId, name: String) -> Result<(), BluetoothError> {
+        self.call("bluetooth stopped before completing the command", |reply| {
+            Command::Rename { id, name, reply }
+        })
+        .await?
+    }
+
     pub async fn set_powered(&self, powered: bool) -> Result<(), BluetoothError> {
         self.call("bluetooth stopped before completing the command", |reply| {
             Command::SetPowered { powered, reply }
@@ -406,14 +473,18 @@ impl Service for Bluetooth {
         let mut subs = vec![
             Sub::stream(Watch::NameOwner, source::name_owner),
             Sub::stream(Watch::Objects(self.generation), source::objects),
-            Sub::stream(Watch::Properties(self.generation), source::properties),
-            Sub::stream(Watch::Disconnects(self.generation), source::disconnects),
         ];
-        if let (Some((scan, _)), Some(at)) = (self.scan, self.deadline) {
+        if let Some(scan) = &self.scan {
+            let (adapter, generation) = (scan.adapter.clone(), scan.generation);
+            subs.push(Sub::stream(Watch::Scan(generation), move |_| {
+                source::scan(adapter, generation)
+            }));
+        }
+        if let Some(at) = self.deadline {
             subs.push(Sub::deadline(
-                Watch::ScanDeadline(scan),
+                Watch::ScanDeadline(self.scans),
                 at,
-                Event::ScanExpired(scan),
+                Event::ScanExpired(self.scans),
             ));
         }
         subs
@@ -429,6 +500,7 @@ impl Service for Bluetooth {
             config,
             generation: 0,
             adopted: false,
+            followed: None,
             scan: None,
             scans: 0,
             deadline: None,
@@ -436,15 +508,6 @@ impl Service for Bluetooth {
             adapters: BTreeMap::new(),
             devices: BTreeMap::new(),
             transports: BTreeMap::new(),
-        }
-    }
-
-    async fn stop(self, ctx: &Ctx<Self>) {
-        let Ok(connection) = ctx.system_bus() else {
-            return;
-        };
-        if let (Some(adapter), true) = (self.adapter_path(), self.scan.is_some()) {
-            let _ = call::stop_scan(connection, adapter).await;
         }
     }
 
@@ -459,7 +522,7 @@ impl Service for Bluetooth {
                 self.adopted = true;
                 self.adopt(*objects);
                 ctx.running();
-                self.settle_scan(ctx);
+                self.settle_scan();
                 self.publish();
             }
             Input::Event(Event::OwnerMissed) => {
@@ -470,14 +533,13 @@ impl Service for Bluetooth {
                 Some(_) => {
                     self.generation = self.generation.wrapping_add(1);
                     self.adopted = false;
-                    self.scan = None;
-                    self.deadline = None;
+                    self.end_scan();
                     self.publish();
                 }
                 None => {
+                    self.adopted = false;
                     self.confirm = None;
-                    self.scan = None;
-                    self.deadline = None;
+                    self.end_scan();
                     self.adapters.clear();
                     self.devices.clear();
                     self.transports.clear();
@@ -487,10 +549,12 @@ impl Service for Bluetooth {
             },
             Input::Event(Event::InterfacesAdded { path, interfaces }) if self.adopted => {
                 self.add(&path, interfaces);
+                self.settle_scan();
                 self.publish();
             }
             Input::Event(Event::InterfacesRemoved { path, interfaces }) if self.adopted => {
                 self.remove(&path, &interfaces);
+                self.settle_scan();
                 self.publish();
             }
             Input::Event(Event::PropertiesChanged {
@@ -501,7 +565,7 @@ impl Service for Bluetooth {
             }) if self.adopted => {
                 self.change(&path, &interface, &changed);
                 self.invalidate(&path, &interface, &invalidated);
-                self.settle_scan(ctx);
+                self.settle_scan();
                 self.publish();
             }
             Input::Event(Event::Settled { id, busy, failure }) => {
@@ -524,9 +588,26 @@ impl Service for Bluetooth {
                 }
                 self.publish();
             }
+            Input::Event(Event::Scanning {
+                generation,
+                outcome,
+            }) => {
+                let scan = self.scan.as_mut();
+                let Some(scan) = scan.filter(|scan| scan.generation == generation) else {
+                    return;
+                };
+                for reply in scan.asked.take().into_iter().flatten() {
+                    let _ = reply.send(outcome.map_err(BluetoothError::Failed));
+                }
+                if outcome.is_err() {
+                    self.end_scan();
+                    self.publish();
+                }
+            }
             Input::Event(Event::ScanExpired(generation)) => {
-                if self.scan.is_some_and(|(running, _)| running == generation) {
-                    self.halt(ctx);
+                if self.scans == generation {
+                    self.end_scan();
+                    self.publish();
                 }
             }
             Input::Event(Event::Unavailable(reason)) => ctx.degraded(reason),
@@ -544,6 +625,22 @@ impl Bluetooth {
         match command {
             Command::DismissConfirmation { reply } => {
                 self.confirm = None;
+                self.publish();
+                let _ = reply.send(Ok(()));
+            }
+            Command::StopScan { reply } => {
+                self.end_scan();
+                self.publish();
+                let _ = reply.send(Ok(()));
+            }
+            Command::Follow { id, reply } => {
+                if !self.adapters.contains_key(id.as_str()) {
+                    let unknown = "there is no such bluetooth adapter".to_owned();
+                    let _ = reply.send(Err(CommandError::InvalidArgument(unknown).into()));
+                    return;
+                }
+                self.followed = Some(id);
+                self.settle_scan();
                 self.publish();
                 let _ = reply.send(Ok(()));
             }
@@ -577,7 +674,7 @@ impl Bluetooth {
             Ok(connection) => connection.clone(),
             Err(reason) => return reject(command, reason),
         };
-        let Some(adapter) = self.adapter_path().map(str::to_owned) else {
+        let Some(adapter) = self.adapter().map(|(path, _)| path.clone()) else {
             return reject(command, "there is no bluetooth adapter");
         };
 
@@ -592,29 +689,19 @@ impl Bluetooth {
                     call::set_discoverable(&connection, &adapter, on).await
                 });
             }
-            Command::StartScan { hold, reply } => {
-                self.begin_scan(hold);
-                let generation = self.scans;
-                self.publish();
-                ctx.spawn_detached(move |ctx| async move {
-                    let outcome =
-                        settle(Action::Scan, call::start_scan(&connection, &adapter).await);
-                    if outcome.is_err() {
-                        let _ = ctx
-                            .events()
-                            .send(Input::Event(Event::ScanExpired(generation)))
-                            .await;
-                    }
-                    let _ = reply.send(outcome.map_err(BluetoothError::Failed));
+            Command::SetName { name, reply } => {
+                detached(ctx, Action::Rename, reply, async move {
+                    call::set_name(&connection, &adapter, &name).await
                 });
             }
-            Command::StopScan { reply } => {
-                self.scan = None;
-                self.deadline = None;
-                self.publish();
-                detached(ctx, Action::Scan, reply, async move {
-                    call::stop_scan(&connection, &adapter).await
+            Command::Rename { id, name, reply } => {
+                detached(ctx, Action::Rename, reply, async move {
+                    call::rename(&connection, id.as_str(), &name).await
                 });
+            }
+            Command::StartScan { hold, reply } => {
+                self.begin_scan(adapter, hold, reply);
+                self.publish();
             }
             Command::SetTrusted {
                 id, trusted, reply, ..
@@ -660,10 +747,12 @@ impl Bluetooth {
                     Busy::Forgetting,
                     Action::Forget,
                     reply,
-                    async move { call::forget(&connection, &adapter, &path).await },
+                    async move { call::forget(&connection, &path).await },
                 );
             }
-            Command::DismissConfirmation { reply } => {
+            Command::DismissConfirmation { reply }
+            | Command::StopScan { reply }
+            | Command::Follow { reply, .. } => {
                 let _ = reply.send(Err(CommandError::Internal(
                     "that command is answered locally and never reaches the bus".to_owned(),
                 )
@@ -748,9 +837,8 @@ impl Bluetooth {
         });
     }
 
-    fn begin_scan(&mut self, hold: Hold) {
+    fn begin_scan(&mut self, adapter: String, hold: Hold, reply: Reply) {
         self.scans = self.scans.wrapping_add(1);
-        self.scan = Some((self.scans, hold));
         self.deadline = match hold {
             Hold::Held => None,
             Hold::Timed => self.config.scan_timeout.and_then(|timeout| {
@@ -758,36 +846,50 @@ impl Bluetooth {
                 chrono::Utc::now().checked_add_signed(timeout)
             }),
         };
-    }
-
-    fn halt(&mut self, ctx: &Ctx<Self>) {
-        self.scan = None;
-        self.deadline = None;
-        self.publish();
-        let (Some(adapter), Ok(connection)) = (
-            self.adapter_path().map(str::to_owned),
-            ctx.system_bus().cloned(),
-        ) else {
+        let Some(scan) = &mut self.scan else {
+            self.scan = Some(Scan {
+                adapter,
+                hold,
+                generation: self.scans,
+                asked: Some(vec![reply]),
+            });
             return;
         };
-        ctx.spawn_detached(move |_ctx| async move {
-            let _ = call::stop_scan(&connection, &adapter).await;
-        });
-    }
-
-    fn settle_scan(&mut self, ctx: &Ctx<Self>) {
-        let powered = self
-            .adapters
-            .first_key_value()
-            .is_some_and(|(_, properties)| power(properties).is_on());
-
-        if self.scan.is_some() && !powered {
-            self.halt(ctx);
+        scan.hold = hold;
+        match &mut scan.asked {
+            Some(asked) => asked.push(reply),
+            None => drop(reply.send(Ok(()))),
         }
     }
 
-    fn adapter_path(&self) -> Option<&str> {
-        self.adapters.keys().next().map(String::as_str)
+    fn end_scan(&mut self) {
+        self.deadline = None;
+        let asked = self.scan.take().and_then(|scan| scan.asked);
+        for reply in asked.into_iter().flatten() {
+            let ended = "the scan ended before bluez answered".to_owned();
+            let _ = reply.send(Err(CommandError::Unavailable(ended).into()));
+        }
+    }
+
+    fn settle_scan(&mut self) {
+        let on = self
+            .adapter()
+            .filter(|(_, properties)| power(properties).is_on())
+            .map(|(path, _)| path);
+        if self
+            .scan
+            .as_ref()
+            .is_some_and(|scan| Some(&scan.adapter) != on)
+        {
+            self.end_scan();
+        }
+    }
+
+    fn adapter(&self) -> Option<(&String, &AdapterProperties)> {
+        let followed = self.followed.as_ref();
+        followed
+            .and_then(|id| self.adapters.get_key_value(id.as_str()))
+            .or_else(|| self.adapters.first_key_value())
     }
 
     fn adopt(&mut self, objects: Objects) {
@@ -878,7 +980,7 @@ impl Bluetooth {
     fn publish(&mut self) {
         let confirm = self.confirm.clone();
 
-        let Some((adapter_path, properties)) = self.adapters.first_key_value() else {
+        let Some((followed, _)) = self.adapter() else {
             self.state.set(BluetoothState {
                 confirm,
                 ..Default::default()
@@ -886,16 +988,29 @@ impl Bluetooth {
             return;
         };
 
-        let adapter = Adapter {
-            alias: properties.alias.clone().unwrap_or_default(),
-            power: power(properties),
-            discoverable: properties.discoverable.unwrap_or_default(),
-        };
+        let adapters: Vec<Adapter> = self
+            .adapters
+            .iter()
+            .map(|(path, properties)| Adapter {
+                id: AdapterId::new(path),
+                alias: properties.alias.clone().unwrap_or_default(),
+                power: power(properties),
+                discoverable: properties.discoverable.unwrap_or_default(),
+                visible_for: properties
+                    .discoverable_timeout
+                    .filter(|seconds| *seconds > 0)
+                    .map(|seconds| Duration::from_secs(seconds.into())),
+            })
+            .collect();
+        let adapter = adapters
+            .iter()
+            .find(|adapter| adapter.id.as_str() == followed)
+            .cloned();
 
         let mut devices: Vec<Device> = self
             .devices
             .iter()
-            .filter(|(path, _)| is_device_path(adapter_path, path))
+            .filter(|(path, _)| is_device_path(followed, path))
             .map(|(path, record)| self.project(path, record))
             .filter(|device| {
                 !self.config.hide_unnamed
@@ -906,9 +1021,10 @@ impl Bluetooth {
         devices.sort_by(order);
 
         self.state.set(BluetoothState {
-            adapter: Some(adapter),
+            adapters,
+            adapter,
             devices,
-            scan: self.scan.map(|(_, hold)| hold),
+            scan: self.scan.as_ref().map(|scan| scan.hold),
             confirm,
         });
     }
@@ -966,7 +1082,10 @@ fn reject(command: Command, reason: &str) {
     let refused: Result<(), BluetoothError> =
         Err(CommandError::Unavailable(reason.to_owned()).into());
     match command {
-        Command::SetPowered { reply, .. }
+        Command::Follow { reply, .. }
+        | Command::SetName { reply, .. }
+        | Command::Rename { reply, .. }
+        | Command::SetPowered { reply, .. }
         | Command::SetDiscoverable { reply, .. }
         | Command::StartScan { reply, .. }
         | Command::StopScan { reply }
@@ -1023,6 +1142,7 @@ fn merge_adapter(held: &mut AdapterProperties, from: AdapterProperties) {
     keep(&mut held.powered, from.powered);
     keep(&mut held.power_state, from.power_state);
     keep(&mut held.discoverable, from.discoverable);
+    keep(&mut held.discoverable_timeout, from.discoverable_timeout);
 }
 
 fn merge_device(held: &mut DeviceProperties, from: DeviceProperties) {

@@ -66,6 +66,7 @@ fn wifi_connected(strength: u8) -> NetworkState {
     }
 }
 
+mod adapters;
 mod icon;
 mod model;
 mod profiles;

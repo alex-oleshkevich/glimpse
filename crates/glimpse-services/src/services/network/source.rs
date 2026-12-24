@@ -3,9 +3,8 @@ use std::pin::Pin;
 
 use futures_util::{Stream, StreamExt, future, stream};
 use zbus::fdo::{DBusProxy, ObjectManagerProxy};
-use zbus::message::Type;
 use zbus::zvariant::OwnedObjectPath;
-use zbus::{Connection, MatchRule, Message, MessageStream};
+use zbus::{Connection, Message};
 
 use glimpse_dbus::network_manager as nm;
 
@@ -14,31 +13,6 @@ use crate::context::Ctx;
 use super::{Event, Interfaces, Network, Objects, Properties};
 
 type Events = Pin<Box<dyn Stream<Item = Event> + Send>>;
-type Messages = Pin<Box<dyn Stream<Item = Option<Message>> + Send>>;
-
-const OBJECT_MANAGER: &str = "org.freedesktop.DBus.ObjectManager";
-const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
-
-async fn queued(rule: MatchRule<'static>, connection: &Connection) -> Option<Messages> {
-    let messages = glimpse_dbus::events(
-        MessageStream::for_match_rule(rule, connection, None)
-            .await
-            .ok()?
-            .filter_map(|message| future::ready(message.ok())),
-    );
-    Some(Box::pin(messages.map(|delivery| match delivery {
-        glimpse_dbus::Delivery::Item(message) => Some(message),
-        glimpse_dbus::Delivery::Missed => None,
-    })))
-}
-
-fn resolve(message: Option<Message>, decode: fn(&Message) -> Option<Event>) -> Option<Event> {
-    match message {
-        Some(message) => decode(&message),
-        None => Some(Event::NameOwner(Some(nm::SERVICE.to_owned()))),
-    }
-}
-
 fn nothing() -> Events {
     Box::pin(stream::empty())
 }
@@ -48,47 +22,27 @@ fn unavailable(reason: impl Into<String>) -> Events {
     Box::pin(stream::once(async move { Event::Unavailable(reason) }))
 }
 
-async fn signals(
-    connection: &Connection,
-    interface: &str,
-    member: &str,
-    namespace: &str,
-) -> Option<Messages> {
-    let rule = MatchRule::builder()
-        .msg_type(Type::Signal)
-        .sender(nm::SERVICE)
-        .ok()?
-        .interface(interface)
-        .ok()?
-        .member(member)
-        .ok()?
-        .path_namespace(namespace)
-        .ok()?
-        .build();
-
-    queued(rule.to_owned(), connection).await
+pub(super) async fn signals(connection: &Connection) -> zbus::Result<Events> {
+    let signals = glimpse_dbus::signals_of(connection, nm::SERVICE).await?;
+    Ok(Box::pin(signals.filter_map(|delivery| {
+        future::ready(match delivery {
+            glimpse_dbus::Delivery::Item(message) => decode(&message),
+            glimpse_dbus::Delivery::Missed => Some(Event::OwnerMissed),
+        })
+    })))
 }
 
-fn object_manager_rule(member: &str) -> Option<MatchRule<'static>> {
-    Some(
-        MatchRule::builder()
-            .msg_type(Type::Signal)
-            .sender(nm::SERVICE)
-            .ok()?
-            .interface(OBJECT_MANAGER)
-            .ok()?
-            .member(member)
-            .ok()?
-            .path(nm::OBJECTS)
-            .ok()?
-            .build()
-            .to_owned(),
-    )
-}
-
-async fn object_manager_signals(connection: &Connection, member: &str) -> Option<Messages> {
-    let rule = object_manager_rule(member)?;
-    queued(rule.to_owned(), connection).await
+fn decode(message: &Message) -> Option<Event> {
+    let header = message.header();
+    match (header.interface()?.as_str(), header.member()?.as_str()) {
+        (_, "InterfacesAdded") => interfaces_added(message),
+        (_, "InterfacesRemoved") => interfaces_removed(message),
+        (_, "PropertiesChanged") => properties_changed(message),
+        (nm::ACTIVE1, "StateChanged") => active_state_changed(message),
+        (nm::DEVICE1, "StateChanged") => device_state_changed(message),
+        (nm::SETTINGS_CONNECTION1, "Updated") => profile_changed(message),
+        _ => None,
+    }
 }
 
 pub async fn name_owner(ctx: Ctx<Network>) -> Events {
@@ -120,69 +74,9 @@ pub async fn objects(ctx: Ctx<Network>) -> Events {
         Err(reason) => return unavailable(reason),
     };
 
-    let added = object_manager_signals(&connection, "InterfacesAdded").await;
-    let removed = object_manager_signals(&connection, "InterfacesRemoved").await;
-
-    let mut changes: Vec<Events> = Vec::new();
-    if let Some(added) = added {
-        changes.push(Box::pin(added.filter_map(|message| {
-            future::ready(resolve(message, interfaces_added))
-        })));
-    }
-    if let Some(removed) = removed {
-        changes.push(Box::pin(removed.filter_map(|message| {
-            future::ready(resolve(message, interfaces_removed))
-        })));
-    }
-
+    let changes = signals(&connection).await.unwrap_or_else(|_| nothing());
     let first = stream::once(async move { enumerate(&connection).await });
-    Box::pin(first.chain(stream::select_all(changes)))
-}
-
-pub async fn properties(ctx: Ctx<Network>) -> Events {
-    let Ok(connection) = ctx.system_bus() else {
-        return nothing();
-    };
-    let Some(stream) = signals(connection, PROPERTIES, "PropertiesChanged", nm::MANAGER).await
-    else {
-        return nothing();
-    };
-
-    Box::pin(stream.filter_map(|message| future::ready(resolve(message, properties_changed))))
-}
-
-pub async fn active_states(ctx: Ctx<Network>) -> Events {
-    let Ok(connection) = ctx.system_bus() else {
-        return nothing();
-    };
-    let Some(stream) = signals(connection, nm::ACTIVE1, "StateChanged", nm::MANAGER).await else {
-        return nothing();
-    };
-
-    Box::pin(stream.filter_map(|message| future::ready(resolve(message, active_state_changed))))
-}
-
-pub async fn device_states(ctx: Ctx<Network>) -> Events {
-    let Ok(connection) = ctx.system_bus() else {
-        return nothing();
-    };
-    let Some(stream) = signals(connection, nm::DEVICE1, "StateChanged", nm::MANAGER).await else {
-        return nothing();
-    };
-
-    Box::pin(stream.filter_map(|message| future::ready(resolve(message, device_state_changed))))
-}
-
-pub async fn profile_updates(ctx: Ctx<Network>) -> Events {
-    let Ok(connection) = ctx.system_bus() else {
-        return nothing();
-    };
-    let Some(stream) = signals(connection, nm::SETTINGS_CONNECTION1, "Updated", nm::MANAGER).await
-    else {
-        return nothing();
-    };
-
-    Box::pin(stream.filter_map(|message| future::ready(resolve(message, profile_changed))))
+    Box::pin(first.chain(changes))
 }
 
 async fn enumerate(connection: &Connection) -> Event {
@@ -279,6 +173,3 @@ fn properties_changed(message: &Message) -> Option<Event> {
         invalidated,
     })
 }
-
-#[cfg(test)]
-mod tests;

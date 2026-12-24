@@ -1,0 +1,129 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      $DialogRow {
+        title: _("Color Tint");
+        subtitle: _("A constant warm or cool shift, apart from Night Light");
+        dialog: "tint_dialog";
+        value: _("Off");
+      }
+    }
+
+    Adw.PreferencesGroup displays {
+      title: _("Displays");
+    }
+
+    Adw.PreferencesGroup unsupported {
+      Adw.ActionRow {
+        title: _("Color Profiles Are Not Available");
+        subtitle: _("niri does not support color profiles or HDR yet");
+
+        [prefix]
+        Gtk.Image {
+          icon-name: "dialog-information-symbolic";
+          accessible-role: presentation;
+        }
+      }
+    }
+  };
+}
+
+$SettingsDialog detail {
+  title: _("Display");
+  content-width: 480;
+
+  styles [
+    "item",
+  ]
+
+  Adw.PreferencesGroup {
+    title: _("Profile");
+
+    Adw.ComboRow profile {
+      title: _("Color Profile");
+
+      model: Gtk.StringList {
+        strings [
+          _("sRGB (Standard)"),
+          _("Display P3"),
+          _("Adobe RGB"),
+          _("From File…"),
+        ]
+      };
+    }
+
+    Adw.SwitchRow {
+      title: _("Use Profile for Full-Screen Apps");
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("HDR");
+
+    Adw.SwitchRow hdr {
+      title: _("HDR");
+    }
+
+    Adw.ActionRow {
+      title: _("SDR Brightness");
+
+      $Slider sdr {
+        adjustment: Gtk.Adjustment {
+          lower: 80;
+          upper: 480;
+          value: 203;
+          step-increment: 1;
+          page-increment: 10;
+        };
+      }
+    }
+
+    Adw.ComboRow {
+      title: _("Color Depth");
+
+      model: Gtk.StringList {
+        strings [
+          _("8 bit"),
+          _("10 bit"),
+        ]
+      };
+
+      selected: 1;
+    }
+  }
+}
+
+$SettingsDialog tint_dialog {
+  title: _("Color Tint");
+  content-width: 480;
+
+  Adw.PreferencesGroup {
+    Adw.SwitchRow {
+      title: _("Color Tint");
+    }
+
+    Adw.ActionRow {
+      title: _("Temperature");
+
+      $Slider {
+        adjustment: Gtk.Adjustment {
+          lower: 4500;
+          upper: 9500;
+          value: 6500;
+          step-increment: 100;
+          page-increment: 1000;
+        };
+
+        marks [
+          mark (6500, bottom, _("Neutral")),
+        ]
+      }
+    }
+  }
+}

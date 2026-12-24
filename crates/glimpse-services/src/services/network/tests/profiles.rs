@@ -134,9 +134,9 @@ async fn autoconnect(harness: &mut Harness, id: &str) -> Result<(), NetworkError
         .service
         .handle(
             &harness.ctx,
-            Input::Command(Command::SetAutoconnect {
+            Input::Command(Command::Edit {
                 id: NetworkId::new(id),
-                autoconnect: false,
+                change: Change::Autoconnect(false),
                 reply,
             }),
         )
@@ -204,7 +204,7 @@ async fn a_profile_setting_reached_from_an_access_point_row_resolves_to_the_prof
                 "/org/freedesktop/NetworkManager/AccessPoint/2"
             )
             .await,
-            Err(NetworkError::Failed(Failure::NotFound))
+            Err(NetworkError::Failed(Failure::Removed))
         ),
         "an access point nothing is saved for has no profile to write"
     );

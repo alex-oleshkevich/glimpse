@@ -1,0 +1,230 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  [top]
+  Adw.Banner banner {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup radio {
+      Adw.ComboRow adapter {
+        title: _("Adapter");
+
+        model: Gtk.StringList {
+          strings []
+        };
+      }
+
+      Adw.SwitchRow enabled {
+        title: _("Wi-Fi");
+      }
+
+      Adw.SwitchRow airplane {
+        title: _("Airplane Mode");
+        subtitle: _("Turns off Wi-Fi and Bluetooth");
+      }
+    }
+
+    Adw.PreferencesGroup networks {
+      title: _("Networks");
+
+      [header-suffix]
+      Adw.Spinner scanning {
+        visible: false;
+
+        accessibility {
+          label: _("Working");
+        }
+      }
+    }
+
+    Adw.PreferencesGroup more {
+      $DialogRow saved_row {
+        title: _("Saved Networks");
+      }
+
+      Adw.ActionRow hidden {
+        title: _("Connect to Hidden Network…");
+        activatable: true;
+      }
+
+      Adw.ActionRow hotspot {
+        title: _("Turn On Hotspot…");
+        activatable: true;
+      }
+
+      Adw.ActionRow share_hotspot {
+        title: _("Share Hotspot…");
+        activatable: true;
+      }
+    }
+  };
+}
+
+$SettingsDialog saved_dialog {
+  title: _("Saved Networks");
+  content-width: 480;
+
+  styles [
+    "item",
+  ]
+
+  Adw.PreferencesGroup saved {}
+}
+
+$SettingsDialog detail {
+  title: _("Network");
+  content-width: 480;
+
+  styles [
+    "item",
+  ]
+
+  [end]
+  Gtk.Button ip_apply {
+    label: _("Apply");
+    sensitive: false;
+
+    styles [
+      "suggested-action",
+    ]
+  }
+
+  Adw.PreferencesGroup {
+    $PropertyRow status {
+      title: _("Status");
+
+      Adw.Spinner busy {
+        visible: false;
+
+        accessibility {
+          label: _("Working");
+        }
+      }
+    }
+
+    $PropertyRow signal {
+      title: _("Signal");
+    }
+
+    $PropertyRow security {
+      title: _("Security");
+    }
+
+    $PropertyRow address {
+      title: _("IP Address");
+    }
+  }
+
+  Adw.PreferencesGroup {
+    Adw.ButtonRow toggle {
+      title: _("Connect");
+    }
+  }
+
+  Adw.PreferencesGroup {
+    Adw.SwitchRow autoconnect {
+      title: _("Connect Automatically");
+    }
+
+    Adw.SwitchRow metered {
+      title: _("Metered Connection");
+      subtitle: _("Apps and updates use less data");
+    }
+  }
+
+  Adw.PreferencesGroup {
+    Adw.ActionRow share {
+      title: _("Share…");
+      activatable: true;
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("IP Address");
+
+    Adw.ComboRow ip_method {
+      title: _("IPv4");
+
+      model: Gtk.StringList {
+        strings [
+          _("Automatic (DHCP)"),
+          _("Manual"),
+          _("Off"),
+        ]
+      };
+    }
+  }
+
+  Adw.PreferencesGroup ip_manual {
+    visible: false;
+
+    Adw.EntryRow ip_address {
+      title: _("Address");
+    }
+
+    Adw.EntryRow ip_netmask {
+      title: _("Netmask");
+    }
+
+    Adw.EntryRow ip_gateway {
+      title: _("Gateway");
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("DNS");
+    description: _("Separate several servers with commas");
+
+    Adw.SwitchRow ip_auto_dns {
+      title: _("Automatic DNS");
+      active: true;
+    }
+
+    Adw.EntryRow ip_dns {
+      title: _("DNS Servers");
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("Advanced");
+
+    Adw.ComboRow ip_ipv6 {
+      title: _("IPv6");
+
+      model: Gtk.StringList {
+        strings [
+          _("Automatic"),
+          _("Off"),
+        ]
+      };
+    }
+
+    Adw.ComboRow ip_mac {
+      title: _("MAC Address");
+      subtitle: _("A random address makes the device harder to track");
+
+      model: Gtk.StringList {
+        strings [
+          _("Default"),
+          _("Permanent"),
+          _("Random"),
+          _("Stable per Network"),
+        ]
+      };
+    }
+  }
+
+  Adw.PreferencesGroup {
+    Adw.ButtonRow forget {
+      title: _("Forget Network");
+
+      styles [
+        "destructive-action",
+      ]
+    }
+  }
+}

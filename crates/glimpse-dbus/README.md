@@ -14,6 +14,10 @@ to the re-read it already has. Filter before `events` wherever most signals are 
 fails any other `receive_<signal>`, `receive_all_signals` or `MessageStream` use that does not feed
 one of the two helpers.
 
+**`signals_of` is how a service follows a backend**: one stream with every signal of it, because a change
+that overtakes the removal that followed it brings the object back. It matches the backend's unique name:
+zbus does not check a well-known sender, and any program can send a signal straight to us.
+
 **`ObjectManager` sits at a different path per service.** BlueZ is at `/`, NetworkManager at
 `/org/freedesktop`, UDisks2 at `/org/freedesktop/UDisks2` — a `path_namespace` copied from one
 service's watcher matches nothing on another.

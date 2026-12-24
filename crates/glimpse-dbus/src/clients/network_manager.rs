@@ -23,6 +23,7 @@ const SSID: usize = 64;
 const SSID_OCTETS: usize = 32;
 const ID: usize = 64;
 const INTERFACE: usize = 32;
+const URI: usize = 256;
 
 pub const SEC_KEY_MGMT_PSK: u32 = 0x100;
 pub const SEC_KEY_MGMT_802_1X: u32 = 0x200;
@@ -32,6 +33,8 @@ pub const SEC_KEY_MGMT_OWE_TM: u32 = 0x1000;
 pub const SEC_KEY_MGMT_EAP_SUITE_B_192: u32 = 0x2000;
 
 pub const AP_FLAG_PRIVACY: u32 = 0x1;
+
+pub const WIFI_CAPABILITY_AP: u32 = 0x40;
 
 pub const AGENT_CAPABILITY_VPN_HINTS: u32 = 0x1;
 
@@ -245,6 +248,17 @@ impl Security {
         Self::Open
     }
 
+    pub fn of_profile(key_mgmt: Option<&str>) -> Self {
+        match key_mgmt {
+            None => Self::Open,
+            Some("owe") => Self::Owe,
+            Some("none") => Self::Wep,
+            Some("wpa-psk") => Self::Wpa2,
+            Some("sae") => Self::Wpa3,
+            Some(_) => Self::Enterprise,
+        }
+    }
+
     pub fn needs_a_secret(self) -> bool {
         !matches!(self, Self::Open | Self::Owe)
     }
@@ -304,6 +318,7 @@ pub struct ManagerProperties {
     pub connectivity: Connectivity,
     pub metered: Metered,
     pub primary: Option<String>,
+    pub check_uri: Option<String>,
     pub devices: Vec<String>,
     pub active: Vec<String>,
 }
@@ -318,6 +333,8 @@ pub struct DeviceProperties {
     pub metered: Metered,
     pub active: Option<String>,
     pub ip4: Option<String>,
+    pub connectivity: Connectivity,
+    pub usb: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -329,6 +346,7 @@ pub struct Ip4ConfigProperties {
 pub struct WirelessProperties {
     pub access_points: Vec<String>,
     pub active_access_point: Option<String>,
+    pub hotspot: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -382,6 +400,7 @@ pub struct Profile {
     pub autoconnect: bool,
     pub ssid: Option<String>,
     pub hidden: bool,
+    pub hotspot: bool,
     pub key_mgmt: Option<String>,
     pub seen_bssids: Vec<String>,
     pub timestamp: u64,
@@ -425,6 +444,7 @@ pub fn decode_manager(properties: &Properties) -> ManagerProperties {
         connectivity: Connectivity::from_code(code(properties, "Connectivity")),
         metered: Metered::from_code(code(properties, "Metered")),
         primary: path(properties, "PrimaryConnection"),
+        check_uri: text(properties, "ConnectivityCheckUri", URI),
         devices: paths(properties, "Devices"),
         active: paths(properties, "ActiveConnections"),
     }
@@ -448,6 +468,11 @@ pub fn decode_device(properties: &Properties) -> DeviceProperties {
         metered: Metered::from_code(code(properties, "Metered")),
         active: path(properties, "ActiveConnection"),
         ip4: path(properties, "Ip4Config"),
+        connectivity: Connectivity::from_code(code(properties, "Ip4Connectivity")),
+        usb: properties
+            .get("Udi")
+            .and_then(|value| <&str>::try_from(value).ok())
+            .is_some_and(|udi| udi.contains("/usb")),
     }
 }
 
@@ -478,6 +503,7 @@ pub fn decode_wireless(properties: &Properties) -> WirelessProperties {
     WirelessProperties {
         access_points: paths(properties, "AccessPoints"),
         active_access_point: path(properties, "ActiveAccessPoint"),
+        hotspot: code(properties, "WirelessCapabilities") & WIFI_CAPABILITY_AP != 0,
     }
 }
 
@@ -548,6 +574,7 @@ pub fn decode_profile(settings: &Settings) -> Profile {
         hidden: setting(settings, "802-11-wireless", "hidden")
             .and_then(|value| bool::try_from(value).ok())
             .unwrap_or_default(),
+        hotspot: setting_text(settings, "802-11-wireless", "mode", ID).as_deref() == Some("ap"),
         key_mgmt: setting_text(settings, "802-11-wireless-security", "key-mgmt", ID),
         seen_bssids: setting(settings, "802-11-wireless", "seen-bssids")
             .and_then(|value| Vec::<String>::try_from(value.clone()).ok())
@@ -594,6 +621,12 @@ pub trait NetworkManager {
 )]
 pub trait Device {
     fn disconnect(&self) -> zbus::Result<()>;
+    fn reapply(
+        &self,
+        connection: HashMap<&str, HashMap<&str, Value<'_>>>,
+        version_id: u64,
+        flags: u32,
+    ) -> zbus::Result<()>;
 }
 
 #[zbus::proxy(
@@ -610,6 +643,7 @@ pub trait DeviceWireless {
 )]
 pub trait SettingsConnection {
     fn get_settings(&self) -> zbus::Result<Settings>;
+    fn get_secrets(&self, setting_name: &str) -> zbus::Result<Settings>;
     fn update2(
         &self,
         settings: HashMap<&str, HashMap<&str, Value<'_>>>,

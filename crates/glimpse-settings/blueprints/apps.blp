@@ -1,0 +1,74 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ToolbarView root {
+  [top]
+  Adw.HeaderBar {}
+
+  content: Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      $DialogRow {
+        title: _("Default Apps");
+        dialog: "defaults_dialog";
+      }
+
+      $DialogRow startup_count {
+        title: _("Start at Login");
+        dialog: "startup_dialog";
+      }
+    }
+  };
+}
+
+$SettingsDialog defaults_dialog {
+  title: _("Default Apps");
+  content-width: 480;
+
+  Adw.PreferencesGroup {
+    Adw.ComboRow web {
+      title: _("Web");
+    }
+
+    Adw.ComboRow mail {
+      title: _("Mail");
+    }
+
+    Adw.ComboRow files {
+      title: _("Files");
+    }
+
+    Adw.ComboRow text {
+      title: _("Text");
+    }
+
+    Adw.ComboRow music {
+      title: _("Music");
+    }
+
+    Adw.ComboRow video {
+      title: _("Video");
+    }
+
+    Adw.ComboRow photos {
+      title: _("Photos");
+    }
+
+    Adw.ComboRow pdf {
+      title: _("PDF");
+    }
+  }
+}
+
+$SettingsDialog startup_dialog {
+  title: _("Start at Login");
+  content-width: 480;
+  content-height: 420;
+
+  Adw.PreferencesGroup startup {
+    [header-suffix]
+    $FlatButton add {
+      icon-name: "list-add-symbolic";
+      tooltip-text: _("Add App");
+    }
+  }
+}

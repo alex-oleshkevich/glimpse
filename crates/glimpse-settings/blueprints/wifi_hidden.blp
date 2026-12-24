@@ -1,0 +1,28 @@
+using Gtk 4.0;
+using Adw 1;
+
+$SettingsDialog root {
+  title: _("Hidden Network");
+  accept-label: _("Connect");
+  content-width: 460;
+
+  Adw.PreferencesGroup {
+    Adw.EntryRow name {
+      title: _("Network Name");
+    }
+
+    Adw.ComboRow security {
+      title: _("Security");
+
+      model: Gtk.StringList {
+        strings [
+          _("None"),
+          _("WPA2 Personal"),
+          _("WPA3 Personal"),
+        ]
+      };
+
+      selected: 1;
+    }
+  }
+}

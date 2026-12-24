@@ -64,8 +64,9 @@ mod weather;
 
 pub use audio::{
     App as AudioApp, AppId as AudioAppId, Audio, AudioError, AudioHandle, AudioState,
-    Device as AudioDevice, DeviceId as AudioDeviceId, Direction as AudioDirection,
-    NAME_CAP as AUDIO_NAME_CAP, Role as AudioRole, StreamRef as AudioStreamRef,
+    Card as AudioCard, CardProfile as AudioCardProfile, Device as AudioDevice,
+    DeviceId as AudioDeviceId, Direction as AudioDirection, NAME_CAP as AUDIO_NAME_CAP,
+    Role as AudioRole, Side as AudioSide, StreamRef as AudioStreamRef,
 };
 pub use battery::{
     Battery, BatteryHandle, BatteryState, Charge, Dependencies as BatteryDependencies,
@@ -74,8 +75,8 @@ pub use battery::{
 };
 pub use bluetooth::BluetoothError;
 pub use bluetooth::{
-    Adapter, Bluetooth, BluetoothHandle, BluetoothState, Busy, Confirmation, Device, DeviceId,
-    Failure, Hold, icon_for,
+    Adapter, AdapterId, Bluetooth, BluetoothHandle, BluetoothState, Busy, Confirmation, Device,
+    DeviceId, Failure, Hold, icon_for,
 };
 pub use brightness::{
     Backlight, Brightness, BrightnessHandle, BrightnessState, CompositeBacklight,
@@ -123,10 +124,14 @@ pub use kdeconnect::{
     batteries as kdeconnect_batteries,
 };
 pub use keyboard::{Dependencies as KeyboardDependencies, Keyboard, KeyboardHandle};
+pub use keyboard::{
+    badge as keyboard_badge, label_key as keyboard_label_key, load_codes as keyboard_codes,
+};
 pub use mpris::{Mpris, MprisHandle};
 pub use network::{
-    Access, Busy as NetworkBusy, Failure as NetworkFailure, Network, NetworkError, NetworkHandle,
-    NetworkId, NetworkState, Radio, Saved, Vpn, Wired,
+    Access, Adapter as WifiAdapter, Busy as NetworkBusy, Change as NetworkChange,
+    Failure as NetworkFailure, Hotspot, Mac, Method, Network, NetworkError, NetworkHandle,
+    NetworkId, NetworkState, Options as NetworkOptions, Radio, Saved, Share, Vpn, Wired,
 };
 pub use night_light::{
     Config as NightLightConfig, DAY as NEUTRAL_KELVIN, Dependencies as NightLightDependencies,

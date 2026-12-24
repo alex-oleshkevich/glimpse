@@ -1,3 +1,4 @@
+use gettextrs::gettext;
 use glimpse_dbus::network_manager as nm;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -7,8 +8,9 @@ pub enum Action {
     Forget,
     Scan,
     Radio,
-    Autoconnect,
     Hidden,
+    Edit,
+    Hotspot,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,6 +25,23 @@ pub enum Failure {
     NoDevice,
     Refused,
     Unknown,
+}
+
+impl Failure {
+    pub fn text(self) -> String {
+        match self {
+            Self::NeedSecrets => gettext("That network needs a password."),
+            Self::WrongKey => gettext("The password was not accepted."),
+            Self::NotFound => gettext("That network is no longer in range."),
+            Self::Timeout => gettext("The connection timed out."),
+            Self::ConfigFailed => gettext("The connection could not be configured."),
+            Self::Dropped => gettext("The connection was dropped."),
+            Self::Removed => gettext("That network has been forgotten."),
+            Self::NoDevice => gettext("There is no network device to use."),
+            Self::Refused => gettext("NetworkManager refused that."),
+            Self::Unknown => gettext("That did not work."),
+        }
+    }
 }
 
 pub fn from_device(reason: u32, wireless: bool) -> Result<(), Failure> {

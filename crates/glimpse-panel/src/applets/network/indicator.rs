@@ -8,7 +8,7 @@ use gtk4::prelude::*;
 use glimpse_config::{Applet as AppletConfig, AppletKind};
 use glimpse_dbus::network_manager as nm;
 use glimpse_dbus::notifications::NotificationsProviderHandle;
-use glimpse_services::{NetworkError, NetworkHandle, NetworkId, NetworkState};
+use glimpse_services::{NetworkError, NetworkFailure, NetworkHandle, NetworkId, NetworkState};
 use glimpse_widgets::{IndicatorSpec, NetworkAsk, NetworkPopover};
 
 use crate::applet::popover::Seat;
@@ -92,7 +92,7 @@ fn tell<T: 'static>(
                 }
             }
             Err(error) => {
-                let wording = error.failure().and_then(render::wording);
+                let wording = error.failure().map(NetworkFailure::text);
                 report_failure(operation, report, wording, error).await;
             }
         }

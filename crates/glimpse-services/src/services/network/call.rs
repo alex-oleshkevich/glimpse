@@ -5,10 +5,16 @@ use zbus::zvariant::{ObjectPath, Value};
 
 use glimpse_dbus::network_manager as nm;
 
+use super::Share;
+use super::options::{self, Change, Options};
+
 type Setting<'a> = HashMap<&'a str, Value<'a>>;
 type Settings<'a> = HashMap<&'a str, Setting<'a>>;
 
 const ROOT: &str = "/";
+const WIRELESS: &str = "802-11-wireless";
+const WIRELESS_SECURITY: &str = "802-11-wireless-security";
+const UPDATE2_TO_DISK: u32 = 0x1;
 
 fn path(value: &str) -> zbus::Result<ObjectPath<'_>> {
     ObjectPath::try_from(value).map_err(zbus::Error::from)
@@ -60,7 +66,7 @@ pub async fn activate(
 
 fn wifi_settings<'a>(ssid: &'a [u8], security: nm::Security, hidden: bool) -> Settings<'a> {
     let mut connection: Setting<'a> = HashMap::new();
-    connection.insert("type", Value::from("802-11-wireless"));
+    connection.insert("type", Value::from(WIRELESS));
 
     let mut wireless: Setting<'a> = HashMap::new();
     wireless.insert("ssid", Value::from(ssid));
@@ -71,12 +77,12 @@ fn wifi_settings<'a>(ssid: &'a [u8], security: nm::Security, hidden: bool) -> Se
 
     let mut settings: Settings<'a> = HashMap::new();
     settings.insert("connection", connection);
-    settings.insert("802-11-wireless", wireless);
+    settings.insert(WIRELESS, wireless);
 
     if let Some(management) = key_mgmt(security) {
         let mut guard: Setting<'a> = HashMap::new();
         guard.insert("key-mgmt", Value::from(management));
-        settings.insert("802-11-wireless-security", guard);
+        settings.insert(WIRELESS_SECURITY, guard);
     }
     settings
 }
@@ -160,28 +166,152 @@ pub async fn forget(connection: &Connection, saved: &str) -> zbus::Result<()> {
     profile(connection, saved).await?.delete().await
 }
 
-pub async fn set_autoconnect(
+fn borrowed(settings: &nm::Settings) -> Settings<'_> {
+    let settings = settings.iter().map(|(group, entries)| {
+        let entries = entries.iter();
+        let entries = entries.map(|(key, value)| (key.as_str(), Value::from(value.clone())));
+        (group.as_str(), entries.collect())
+    });
+    settings.collect()
+}
+
+async fn save(
+    proxy: &nm::SettingsConnectionProxy<'_>,
+    settings: &nm::Settings,
+) -> zbus::Result<()> {
+    proxy
+        .update2(borrowed(settings), UPDATE2_TO_DISK, HashMap::new())
+        .await
+        .map(|_| ())
+}
+
+pub async fn options(connection: &Connection, saved: &str) -> zbus::Result<Options> {
+    let settings = profile(connection, saved).await?.get_settings().await?;
+    Ok(options::read(&settings))
+}
+
+pub async fn edit(
     connection: &Connection,
     saved: &str,
-    autoconnect: bool,
+    device: Option<&str>,
+    change: &Change,
 ) -> zbus::Result<()> {
     let proxy = profile(connection, saved).await?;
-    let current = proxy.get_settings().await?;
-    let mut settings: Settings<'_> = current
-        .iter()
-        .map(|(group, entries)| {
-            let entries: Setting<'_> = entries
-                .iter()
-                .map(|(key, value)| (key.as_str(), Value::from(value.clone())))
-                .collect();
-            (group.as_str(), entries)
-        })
-        .collect();
-    settings
-        .entry("connection")
-        .or_default()
-        .insert("autoconnect", Value::from(autoconnect));
-    proxy.update2(settings, 0, HashMap::new()).await.map(|_| ())
+    let mut settings = proxy.get_settings().await?;
+    options::apply(&mut settings, change);
+    save(&proxy, &settings).await?;
+    let Some(device) = device.filter(|_| !matches!(change, Change::Autoconnect(_))) else {
+        return Ok(());
+    };
+    let running = nm::DeviceProxy::builder(connection)
+        .path(device.to_owned())?
+        .build()
+        .await?;
+    match running.reapply(HashMap::new(), 0, 0).await {
+        Err(zbus::Error::MethodError(name, ..)) if name.ends_with(".IncompatibleConnection") => {
+            match change {
+                Change::Addresses { .. } => activate(connection, saved, device, ROOT).await,
+                _ => Ok(()),
+            }
+        }
+        outcome => outcome,
+    }
+}
+
+pub async fn share(connection: &Connection, saved: &str) -> zbus::Result<Option<Share>> {
+    let proxy = profile(connection, saved).await?;
+    let settings = proxy.get_settings().await?;
+    let found = nm::decode_profile(&settings);
+    let ssid = settings.get(WIRELESS).and_then(|group| group.get("ssid"));
+    let ssid = ssid.and_then(|ssid| Vec::<u8>::try_from(ssid.clone()).ok());
+    let ssid = ssid.and_then(|ssid| String::from_utf8(ssid).ok());
+    let security = nm::Security::of_profile(found.key_mgmt.as_deref());
+    let (Some(ssid), false) = (ssid, security.is_enterprise()) else {
+        return Ok(None);
+    };
+    let password = match security.needs_a_secret() {
+        true => {
+            let secrets = proxy.get_secrets(WIRELESS_SECURITY).await?;
+            let password = secrets
+                .get(WIRELESS_SECURITY)
+                .and_then(|one| one.get("psk"));
+            match password.and_then(|password| <&str>::try_from(password).ok()) {
+                Some(password) => Some(password.to_owned()),
+                None => return Ok(None),
+            }
+        }
+        false => None,
+    };
+    Ok(Some(Share {
+        ssid,
+        password,
+        hidden: found.hidden,
+    }))
+}
+
+fn hotspot_settings<'a>(name: &'a str, password: &'a str) -> Settings<'a> {
+    HashMap::from([
+        (
+            "connection",
+            HashMap::from([
+                ("id", Value::from("Hotspot")),
+                ("type", Value::from(WIRELESS)),
+                ("autoconnect", Value::from(false)),
+            ]),
+        ),
+        (
+            WIRELESS,
+            HashMap::from([
+                ("ssid", Value::from(name.as_bytes())),
+                ("mode", Value::from("ap")),
+            ]),
+        ),
+        (
+            WIRELESS_SECURITY,
+            HashMap::from([
+                ("key-mgmt", Value::from("wpa-psk")),
+                ("proto", Value::from(vec!["rsn"])),
+                ("pairwise", Value::from(vec!["ccmp"])),
+                ("group", Value::from(vec!["ccmp"])),
+                ("psk", Value::from(password)),
+            ]),
+        ),
+        ("ipv4", HashMap::from([("method", Value::from("shared"))])),
+        ("ipv6", HashMap::from([("method", Value::from("ignore"))])),
+    ])
+}
+
+pub async fn start_hotspot(
+    connection: &Connection,
+    saved: Option<&str>,
+    device: &str,
+    name: &str,
+    password: &str,
+) -> zbus::Result<()> {
+    let mut wanted = hotspot_settings(name, password);
+    let Some(saved) = saved else {
+        let manager = manager(connection).await?;
+        return manager
+            .add_and_activate_connection2(wanted, &path(device)?, &path(ROOT)?, HashMap::new())
+            .await
+            .map(|_| ());
+    };
+    let proxy = profile(connection, saved).await?;
+    let mut held = proxy.get_settings().await?;
+    options::drop_legacy(&mut held);
+    if let Some(group) = held.get_mut("connection") {
+        group.remove("interface-name");
+    }
+    held.remove(WIRELESS_SECURITY);
+    let mut settings = borrowed(&held);
+    for group in [WIRELESS, WIRELESS_SECURITY] {
+        let new = wanted.remove(group).unwrap_or_default();
+        settings.entry(group).or_default().extend(new);
+    }
+    proxy
+        .update2(settings, UPDATE2_TO_DISK, HashMap::new())
+        .await?;
+    activate(connection, saved, device, ROOT).await
 }
 
 /// Bring a device up on whichever saved profile NetworkManager judges best, which is what a wired

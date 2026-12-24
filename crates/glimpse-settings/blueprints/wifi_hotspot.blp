@@ -1,0 +1,20 @@
+using Gtk 4.0;
+using Adw 1;
+
+$SettingsDialog root {
+  title: _("Hotspot");
+  accept-label: _("Turn On");
+  content-width: 460;
+
+  Adw.PreferencesGroup {
+    description: _("Wi-Fi disconnects while the hotspot is on. The password needs at least 8 characters.");
+
+    Adw.EntryRow name {
+      title: _("Network Name");
+    }
+
+    Adw.PasswordEntryRow password {
+      title: _("Password");
+    }
+  }
+}

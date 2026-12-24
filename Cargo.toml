@@ -48,6 +48,7 @@ icalendar = { version = "0.17.13", features = ["recurrence"] }
 ipp = { version = "7.0.0", default-features = false, features = ["async-client-rustls"] }
 inotify = "0.11"
 iso8601 = "0.6.5"
+kdl = { version = "4.7.1", default-features = false }
 libc = "0.2.189"
 libpulse-binding = "2.30.1"
 minijinja = { version = "2.24.0", features = ["json"] }
@@ -57,6 +58,7 @@ palette = { version = "0.7.7", default-features = false, features = ["std"] }
 pam-client2 = { version = "0.5.5", default-features = false }
 pipewire = "0.10.1"
 png = "0.18.1"
+qrcode = { version = "0.15.0", default-features = false }
 regex = "1"
 relm4 = { version = "0.11", features = ["gnome_50", "libadwaita"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }

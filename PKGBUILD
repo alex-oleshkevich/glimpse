@@ -9,7 +9,8 @@ depends=('gtk4' 'libadwaita' 'gtk4-layer-shell' 'geoclue' 'libpulse' 'pam' 'glib
 optdepends=(
     'upower: battery level and peripheral charge'
     'power-profiles-daemon: power modes in the battery popover'
-    'networkmanager: the network applet'
+    'networkmanager: the network applet and the Wi-Fi settings'
+    'dnsmasq: the Wi-Fi hotspot'
     'bluez: the bluetooth applet'
     'bluez-obex: receiving files over bluetooth'
     'udisks2: the removable-media applet'

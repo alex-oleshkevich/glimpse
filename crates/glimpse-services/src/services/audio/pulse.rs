@@ -4,8 +4,9 @@ use std::time::{Duration, Instant};
 
 use futures_util::{Stream, stream};
 use libpulse_binding::callbacks::ListResult;
+use libpulse_binding::channelmap::Map;
 use libpulse_binding::context::introspect::{
-    ClientInfo, SinkInfo, SinkInputInfo, SourceInfo, SourceOutputInfo,
+    CardInfo, ClientInfo, SinkInfo, SinkInputInfo, SourceInfo, SourceOutputInfo,
 };
 use libpulse_binding::context::subscribe::InterestMaskSet;
 use libpulse_binding::context::{Context, FlagSet as ContextFlagSet, State as ContextState};
@@ -13,16 +14,20 @@ use libpulse_binding::mainloop::threaded::Mainloop;
 use libpulse_binding::operation::{Operation, State as OperationState};
 use libpulse_binding::proplist::{Proplist, properties};
 use libpulse_binding::volume::{ChannelVolumes, Volume};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::timeout;
 
 use crate::services::cap;
 
 use super::identify::{self, Stream as StreamInfo};
-use super::model::{App, AudioError, Device, DeviceId, Direction, NAME_CAP};
+use super::model::{
+    App, AudioError, Card, CardProfile, Device, DeviceId, Direction, NAME_CAP, Side,
+};
+use super::stream::Streams;
 
 const DEBOUNCE: Duration = Duration::from_millis(75);
 const MAX_DEBOUNCE: Duration = Duration::from_millis(300);
+const LOST: &str = "the pulse connection was lost";
 const OP_TIMEOUT: Duration = Duration::from_secs(5);
 const REQUEST_CAPACITY: usize = 32;
 const EVENTS_CAPACITY: usize = 32;
@@ -35,6 +40,7 @@ pub struct Snapshot {
     pub outputs: Vec<Device>,
     pub inputs: Vec<Device>,
     pub apps: Vec<App>,
+    pub cards: Vec<Card>,
 }
 
 pub enum Event {
@@ -43,7 +49,7 @@ pub enum Event {
     Gone(String),
 }
 
-pub type Reply = oneshot::Sender<Result<(), AudioError>>;
+pub type Reply<T = ()> = oneshot::Sender<Result<T, AudioError>>;
 
 pub enum Request {
     SetDeviceVolume {
@@ -80,6 +86,25 @@ pub enum Request {
         target: u32,
         reply: Reply,
     },
+    SetBalance {
+        index: u32,
+        balance: i8,
+        reply: Reply,
+    },
+    SetCardProfile {
+        card: u32,
+        profile: String,
+        reply: Reply,
+    },
+    Meter {
+        source: String,
+        reply: Reply<watch::Receiver<f32>>,
+    },
+    PlayTest {
+        sink: String,
+        side: Side,
+        reply: Reply,
+    },
 }
 
 #[derive(Clone)]
@@ -88,10 +113,10 @@ pub struct Client {
 }
 
 impl Client {
-    pub fn send(
+    pub fn send<T: Send + 'static>(
         &self,
-        make: impl FnOnce(Reply) -> Request,
-    ) -> impl Future<Output = Result<(), AudioError>> + Send + 'static {
+        make: impl FnOnce(Reply<T>) -> Request,
+    ) -> impl Future<Output = Result<T, AudioError>> + Send + 'static {
         let (reply_tx, reply_rx) = oneshot::channel();
         let queued = self
             .tx
@@ -146,12 +171,12 @@ fn bridge_main(
 }
 
 #[must_use]
-struct MainloopGuard<'a> {
+pub(super) struct MainloopGuard<'a> {
     mainloop: &'a mut Mainloop,
 }
 
 impl<'a> MainloopGuard<'a> {
-    fn new(mainloop: &'a mut Mainloop) -> Self {
+    pub(super) fn new(mainloop: &'a mut Mainloop) -> Self {
         mainloop.lock();
         Self { mainloop }
     }
@@ -256,12 +281,13 @@ async fn run(
         })));
     }
 
-    let subscribed = run_bool_op(&mut mainloop, |cb| {
+    let subscribed = run_bool_op(&mut mainloop, &mut context, |context, cb| {
         context.subscribe(
             InterestMaskSet::SINK
                 | InterestMaskSet::SOURCE
                 | InterestMaskSet::SINK_INPUT
                 | InterestMaskSet::SOURCE_OUTPUT
+                | InterestMaskSet::CARD
                 | InterestMaskSet::SERVER,
             cb,
         )
@@ -305,11 +331,14 @@ async fn run(
         }
     }
 
+    let mut streams = Streams::default();
+
     'pump: loop {
         tokio::select! {
+            () = streams.changed() => streams.advance(&mut mainloop),
             request = request_rx.recv() => {
                 let Some(request) = request else { break 'pump; };
-                if !dispatch(&mut mainloop, &mut context, &events_tx, request).await {
+                if !dispatch(&mut mainloop, &mut context, &mut streams, &events_tx, request).await {
                     break 'pump;
                 }
             }
@@ -328,7 +357,7 @@ async fn run(
                 };
 
                 if state != ContextState::Ready {
-                    let _ = events_tx.send(Event::Gone("the pulse connection was lost".to_owned())).await;
+                    let _ = events_tx.send(Event::Gone(LOST.to_owned())).await;
                     break 'pump;
                 }
 
@@ -347,6 +376,7 @@ async fn run(
         }
     }
 
+    streams.close(&mut mainloop);
     shutdown(&mut mainloop, &mut context);
 }
 
@@ -363,6 +393,7 @@ fn shutdown(mainloop: &mut Mainloop, context: &mut Context) {
 async fn dispatch(
     mainloop: &mut Mainloop,
     context: &mut Context,
+    streams: &mut Streams,
     events_tx: &mpsc::Sender<Event>,
     request: Request,
 ) -> bool {
@@ -415,6 +446,34 @@ async fn dispatch(
             let result = move_streams(mainloop, context, dir, streams, target).await;
             finish_command(mainloop, context, events_tx, reply, result).await
         }
+        Request::SetBalance {
+            index,
+            balance,
+            reply,
+        } => {
+            let result = set_balance(mainloop, context, index, balance).await;
+            finish_command(mainloop, context, events_tx, reply, result).await
+        }
+        Request::SetCardProfile {
+            card,
+            profile,
+            reply,
+        } => {
+            let result = run_bool_op(mainloop, context, |context, cb| {
+                let mut introspector = context.introspect();
+                introspector.set_card_profile_by_index(card, &profile, Some(cb))
+            })
+            .await;
+            finish_command(mainloop, context, events_tx, reply, result).await
+        }
+        Request::Meter { source, reply } => {
+            let _ = reply.send(streams.meter(mainloop, context, &source));
+            true
+        }
+        Request::PlayTest { sink, side, reply } => {
+            streams.play(mainloop, context, &sink, side, reply);
+            true
+        }
     }
 }
 
@@ -433,9 +492,7 @@ async fn finish_command(
     let _ = reply.send(result);
 
     if connection_lost {
-        let _ = events_tx
-            .send(Event::Gone("the pulse connection was lost".to_owned()))
-            .await;
+        let _ = events_tx.send(Event::Gone(LOST.to_owned())).await;
         return false;
     }
     true
@@ -451,6 +508,8 @@ struct RawDevice {
     volume: u32,
     muted: bool,
     is_monitor: bool,
+    card: Option<u32>,
+    balance: Option<i8>,
 }
 
 struct RawStream {
@@ -476,6 +535,7 @@ async fn refresh(mainloop: &mut Mainloop, context: &mut Context) -> Result<Snaps
     let raw_sink_inputs = get_sink_input_list(mainloop, context).await?;
     let raw_source_outputs = get_source_output_list(mainloop, context).await?;
     let clients = get_client_map(mainloop, context).await?;
+    let cards = get_card_list(mainloop, context).await?;
 
     let sink_names: HashMap<u32, String> = raw_sinks
         .iter()
@@ -504,6 +564,7 @@ async fn refresh(mainloop: &mut Mainloop, context: &mut Context) -> Result<Snaps
         outputs,
         inputs,
         apps,
+        cards,
     })
 }
 
@@ -526,6 +587,8 @@ fn finish_device(raw: RawDevice, default_name: Option<&str>) -> Device {
         volume: raw.volume,
         muted: raw.muted,
         default,
+        card: raw.card,
+        balance: raw.balance,
     }
 }
 
@@ -568,6 +631,8 @@ fn sink_to_raw(info: &SinkInfo) -> RawDevice {
         volume: volume_to_percent(info.volume.max()),
         muted: info.mute,
         is_monitor: false,
+        card: info.card,
+        balance: balance(&info.volume, &info.channel_map),
     }
 }
 
@@ -592,6 +657,37 @@ fn source_to_raw(info: &SourceInfo) -> RawDevice {
         volume: volume_to_percent(info.volume.max()),
         muted: info.mute,
         is_monitor: info.monitor_of_sink.is_some(),
+        card: info.card,
+        balance: balance(&info.volume, &info.channel_map),
+    }
+}
+
+fn balance(volume: &ChannelVolumes, map: &Map) -> Option<i8> {
+    map.can_balance()
+        .then(|| (volume.get_balance(map) * 100.0).round() as i8)
+}
+
+fn card_from(info: &CardInfo) -> Card {
+    let active = info
+        .active_profile
+        .as_ref()
+        .and_then(|profile| profile.name.as_deref().map(str::to_owned));
+    let profiles = info
+        .profiles
+        .iter()
+        .filter_map(|profile| {
+            let id = profile.name.as_deref()?.to_owned();
+            let offered = profile.available || active.as_ref() == Some(&id);
+            (profile.n_sinks > 0 && offered).then(|| CardProfile {
+                name: cap(profile.description.as_deref().unwrap_or(&id), NAME_CAP),
+                id,
+            })
+        })
+        .collect();
+    Card {
+        index: info.index,
+        active,
+        profiles,
     }
 }
 
@@ -676,6 +772,9 @@ async fn get_server_info(
 
     let op = {
         let _guard = MainloopGuard::new(mainloop);
+        if context.get_state() != ContextState::Ready {
+            return Err(LOST.to_owned());
+        }
         let introspector = context.introspect();
         let op = introspector.get_server_info(move |info| {
             if let Some(tx) = tx.take() {
@@ -706,6 +805,9 @@ macro_rules! list_op {
 
             let op = {
                 let _guard = MainloopGuard::new(mainloop);
+                if context.get_state() != ContextState::Ready {
+                    return Err(LOST.to_owned());
+                }
                 let introspector = context.introspect();
                 let op = introspector.$method(move |result: ListResult<&$info>| match result {
                     ListResult::Item(info) => items.push($to_item(info)),
@@ -770,6 +872,15 @@ list_op!(
     client_to_raw
 );
 
+list_op!(
+    get_card_list,
+    get_card_info_list,
+    CardInfo,
+    Card,
+    "card",
+    card_from
+);
+
 async fn get_client_map(
     mainloop: &mut Mainloop,
     context: &mut Context,
@@ -785,18 +896,21 @@ macro_rules! channel_volumes_op {
             mainloop: &mut Mainloop,
             context: &mut Context,
             index: u32,
-        ) -> Result<ChannelVolumes, AudioError> {
-            let (tx, rx) = oneshot::channel::<Option<ChannelVolumes>>();
+        ) -> Result<(ChannelVolumes, Map), AudioError> {
+            let (tx, rx) = oneshot::channel::<Option<(ChannelVolumes, Map)>>();
             let mut tx = Some(tx);
 
             let op = {
                 let _guard = MainloopGuard::new(mainloop);
+                if context.get_state() != ContextState::Ready {
+                    return Err(AudioError::Unavailable);
+                }
                 let introspector = context.introspect();
                 let op =
                     introspector.$method(index, move |result: ListResult<&$info>| match result {
                         ListResult::Item(info) => {
                             if let Some(tx) = tx.take() {
-                                let _ = tx.send(Some(info.volume));
+                                let _ = tx.send(Some((info.volume, info.channel_map)));
                             }
                         }
                         ListResult::End | ListResult::Error => {
@@ -836,7 +950,8 @@ channel_volumes_op!(
 
 async fn run_bool_op(
     mainloop: &mut Mainloop,
-    make: impl FnOnce(Box<dyn FnMut(bool)>) -> Operation<dyn FnMut(bool)>,
+    context: &mut Context,
+    make: impl FnOnce(&mut Context, Box<dyn FnMut(bool)>) -> Operation<dyn FnMut(bool)>,
 ) -> Result<(), AudioError> {
     let (tx, rx) = oneshot::channel::<bool>();
     let mut tx = Some(tx);
@@ -848,7 +963,10 @@ async fn run_bool_op(
 
     let op = {
         let _guard = MainloopGuard::new(mainloop);
-        make(callback)
+        if context.get_state() != ContextState::Ready {
+            return Err(AudioError::Unavailable);
+        }
+        make(context, callback)
     };
 
     match timed_recv(mainloop, op, rx).await {
@@ -867,7 +985,7 @@ async fn set_device_volume(
     index: u32,
     percent: u32,
 ) -> Result<(), AudioError> {
-    let mut volume = match dir {
+    let (mut volume, _) = match dir {
         Direction::Output => get_sink_channel_volumes(mainloop, context, index).await?,
         Direction::Input => get_source_channel_volumes(mainloop, context, index).await?,
     };
@@ -877,12 +995,32 @@ async fn set_device_volume(
         ));
     }
 
-    run_bool_op(mainloop, |cb| {
+    run_bool_op(mainloop, context, |context, cb| {
         let mut introspector = context.introspect();
         match dir {
             Direction::Output => introspector.set_sink_volume_by_index(index, &volume, Some(cb)),
             Direction::Input => introspector.set_source_volume_by_index(index, &volume, Some(cb)),
         }
+    })
+    .await
+}
+
+async fn set_balance(
+    mainloop: &mut Mainloop,
+    context: &mut Context,
+    index: u32,
+    balance: i8,
+) -> Result<(), AudioError> {
+    let (mut volume, map) = get_sink_channel_volumes(mainloop, context, index).await?;
+    let target = f32::from(balance.clamp(-100, 100)) / 100.0;
+    if !map.can_balance() || volume.set_balance(&map, target).is_none() {
+        return Err(AudioError::Refused(
+            "the requested balance could not be applied".to_owned(),
+        ));
+    }
+    run_bool_op(mainloop, context, |context, cb| {
+        let mut introspector = context.introspect();
+        introspector.set_sink_volume_by_index(index, &volume, Some(cb))
     })
     .await
 }
@@ -894,7 +1032,7 @@ async fn set_device_muted(
     index: u32,
     muted: bool,
 ) -> Result<(), AudioError> {
-    run_bool_op(mainloop, |cb| {
+    run_bool_op(mainloop, context, |context, cb| {
         let mut introspector = context.introspect();
         match dir {
             Direction::Output => introspector.set_sink_mute_by_index(index, muted, Some(cb)),
@@ -910,7 +1048,7 @@ async fn set_default(
     dir: Direction,
     name: &str,
 ) -> Result<(), AudioError> {
-    run_bool_op(mainloop, |cb| match dir {
+    run_bool_op(mainloop, context, |context, cb| match dir {
         Direction::Output => context.set_default_sink(name, cb),
         Direction::Input => context.set_default_source(name, cb),
     })
@@ -924,7 +1062,7 @@ async fn set_stream_volume(
     streams: Vec<(u32, u32)>,
 ) -> Result<(), AudioError> {
     for (index, percent) in streams {
-        let mut volume = match dir {
+        let (mut volume, _) = match dir {
             Direction::Output => get_sink_input_channel_volumes(mainloop, context, index).await?,
             Direction::Input => get_source_output_channel_volumes(mainloop, context, index).await?,
         };
@@ -934,7 +1072,7 @@ async fn set_stream_volume(
             ));
         }
 
-        run_bool_op(mainloop, |cb| {
+        run_bool_op(mainloop, context, |context, cb| {
             let mut introspector = context.introspect();
             match dir {
                 Direction::Output => introspector.set_sink_input_volume(index, &volume, Some(cb)),
@@ -954,7 +1092,7 @@ async fn set_stream_muted(
     muted: bool,
 ) -> Result<(), AudioError> {
     for index in streams {
-        run_bool_op(mainloop, |cb| {
+        run_bool_op(mainloop, context, |context, cb| {
             let mut introspector = context.introspect();
             match dir {
                 Direction::Output => introspector.set_sink_input_mute(index, muted, Some(cb)),
@@ -974,7 +1112,7 @@ async fn move_streams(
     target: u32,
 ) -> Result<(), AudioError> {
     for index in streams {
-        run_bool_op(mainloop, |cb| {
+        run_bool_op(mainloop, context, |context, cb| {
             let mut introspector = context.introspect();
             match dir {
                 Direction::Output => introspector.move_sink_input_by_index(index, target, Some(cb)),

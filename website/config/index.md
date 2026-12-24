@@ -3,8 +3,9 @@
 Glimpse reads two files in `~/.config/glimpse/`. `config.toml` holds every setting except the panel
 layout: the lock screen, notifications, the wallpaper and the background services each read the
 tables they care about and ignore the rest. `panel.toml` holds the layout of the panels and their
-applets, `[[panels]]` and `[applets]`, and only the panel and `glimpsectl` read it. There is no
-settings app and no hidden state: what the files say is what runs.
+applets, `[[panels]]` and `[applets]`, and only the panel and `glimpsectl` read it. The
+settings app, `glimpse-settings`, edits `config.toml` and keeps your comments and order. There is no
+hidden state: what the files say is what runs.
 
 ## The files glimpse writes for you
 
