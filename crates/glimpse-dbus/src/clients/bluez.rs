@@ -109,6 +109,25 @@ pub enum DeviceIcon {
     Unknown,
 }
 
+impl DeviceIcon {
+    pub fn icon_name(self) -> &'static str {
+        match self {
+            Self::Headset => "audio-headset-symbolic",
+            Self::Headphones => "audio-headphones-symbolic",
+            Self::Speakers => "audio-speakers-symbolic",
+            Self::Keyboard => "input-keyboard-symbolic",
+            Self::Mouse => "input-mouse-symbolic",
+            Self::Gamepad => "input-gaming-symbolic",
+            Self::Tablet => "input-tablet-symbolic",
+            Self::Phone => "phone-symbolic",
+            Self::Computer => "computer-symbolic",
+            Self::Display => "video-display-symbolic",
+            Self::Printer => "printer-symbolic",
+            Self::Unknown => "bluetooth-symbolic",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Profile {
     Audio,

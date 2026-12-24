@@ -1,3 +1,4 @@
+use gettextrs::gettext;
 use glimpse_dbus::bluez::DisconnectReason;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,6 +28,30 @@ pub enum Failure {
     BondBroken,
     LocalSetup,
     Unknown,
+}
+
+impl Failure {
+    pub fn text(self) -> String {
+        match self {
+            Self::Unreachable => gettext("The device is switched off or out of range."),
+            Self::Refused => gettext("The device refused the connection."),
+            Self::NoService => gettext("The device offers nothing this computer can connect to."),
+            Self::WrongKey => gettext("The PIN or passkey did not match."),
+            Self::PairingRejected => {
+                gettext("The device rejected the pairing. Put it in pairing mode and try again.")
+            }
+            Self::PairingTimeout => gettext("The pairing timed out."),
+            Self::PairingCanceled => gettext("The pairing was cancelled."),
+            Self::Busy => gettext("The device is busy, possibly connected to another device."),
+            Self::NotReady => gettext("Bluetooth is switched off."),
+            Self::Dropped => gettext("The device disconnected."),
+            Self::BondBroken => gettext("The pairing with this device is no longer valid."),
+            Self::LocalSetup => gettext(
+                "This computer could not open a connection to the device. Try again, or switch Bluetooth off and on.",
+            ),
+            Self::Unknown => gettext("Bluetooth could not complete that."),
+        }
+    }
 }
 
 const NO_DISCOVERY: &str = "No discovery started";

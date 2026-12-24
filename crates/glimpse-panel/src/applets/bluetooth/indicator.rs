@@ -4,7 +4,7 @@ use std::rc::Rc;
 use gettextrs::gettext;
 use glimpse_config::{Applet as AppletConfig, AppletKind};
 use glimpse_dbus::notifications::NotificationsProviderHandle;
-use glimpse_services::{BluetoothError, BluetoothHandle, BluetoothState, DeviceId, Hold};
+use glimpse_services::{BluetoothError, BluetoothHandle, BluetoothState, DeviceId, Failure, Hold};
 
 use glimpse_widgets::{BluetoothPopover, IndicatorSpec};
 use gtk4::glib;
@@ -313,7 +313,7 @@ fn act(
 }
 
 fn wording(error: &BluetoothError) -> Option<String> {
-    error.failure().map(render::wording)
+    error.failure().map(Failure::text)
 }
 
 impl Bluetooth {
