@@ -1,5 +1,5 @@
 use std::collections::BTreeSet;
-use std::io::{ErrorKind, Write};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
@@ -115,17 +115,8 @@ impl Autostart {
     fn write(&self, id: &str, data: &[u8]) -> Result<()> {
         let path = self.user(id)?;
         std::fs::create_dir_all(&self.user)?;
-        let part = self.user.join(format!(".{id}.{}", std::process::id()));
-        let written = std::fs::File::create(&part)
-            .and_then(|mut file| {
-                file.write_all(data)?;
-                file.sync_all()
-            })
-            .and_then(|()| std::fs::rename(&part, &path));
-        if written.is_err() {
-            let _ = std::fs::remove_file(&part);
-        }
-        written.with_context(|| format!("cannot write {}", path.display()))
+        glib::file_set_contents(&path, data)
+            .with_context(|| format!("cannot write {}", path.display()))
     }
 
     pub fn set(&self, id: &str, on: bool) -> Result<()> {
