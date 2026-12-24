@@ -96,10 +96,19 @@ pub fn parse(text: &str) -> Result<KdlDocument, Error> {
 pub fn render(header: &str, nodes: Vec<KdlNode>) -> Result<String, Error> {
     let mut document = KdlDocument::new();
     *document.nodes_mut() = nodes;
+    drop_last_comments(&mut document);
     document.fmt();
     let text = document.to_string();
     parse(&text)?;
     Ok(format!("{header}{text}"))
+}
+
+fn drop_last_comments(values: &mut KdlDocument) {
+    let blocks = values.nodes_mut().iter_mut();
+    for block in blocks.filter_map(|node| node.children_mut().as_mut()) {
+        block.set_trailing("");
+        drop_last_comments(block);
+    }
 }
 
 pub fn argument(node: &KdlNode, key: impl Into<NodeKey>) -> Option<&KdlValue> {

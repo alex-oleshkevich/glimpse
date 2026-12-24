@@ -89,7 +89,7 @@ pub fn list(sources: &Sources) -> Vec<Shortcut> {
             .iter()
             .any(|listed| listed.saved && shortcut.saved && same(&listed.keys, &shortcut.keys));
         if !repeated {
-            shortcuts.push(shortcut.capped());
+            shortcuts.push(shortcut);
         }
     }
     shortcuts

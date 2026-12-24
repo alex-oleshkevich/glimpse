@@ -40,6 +40,8 @@ over niri's IPC socket (`$NIRI_SOCKET`). It reads no glimpse configuration.
 - **A saved file has to pass niri's own check.** The call waits for `ConfigLoaded` and puts the old file back when
   niri rejects the new one or does not answer: niri starts with its built-in defaults when a file is broken at
   login. Nothing is written while niri already reports an error.
+- **A comment that ends a block is dropped from the copy**: the KDL formatter would join it with the closing brace.
+- **Whether the layouts come from `locale1` is decided by the user's files alone**, or a saved layout would hide them.
 - **niri replaces `touchpad`, `mouse` and `xkb` whole**, so a saved block starts as a copy of the user's. A block equal
   to the user's is left out, and "changed" means different from the user's files.
 - **An include cannot unset `focus-follows-mouse` or `warp-mouse-to-focus`**, so they are `fixed` when the user's files

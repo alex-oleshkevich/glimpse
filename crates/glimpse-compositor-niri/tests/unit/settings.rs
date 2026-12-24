@@ -242,6 +242,10 @@ fn a_separate_sideways_scroll_speed_stays() {
         value(user, &file, setting::MOUSE_SCROLL_SPEED),
         Setting::Number(3.0)
     );
+
+    let user = "input { mouse { scroll-factor 2.0 vertical=0.5; }; }";
+    let file = change(user, "", setting::MOUSE_SCROLL_SPEED, number(0.6));
+    assert!(file.contains("scroll-factor 0.6 horizontal=2.0"), "{file}");
 }
 
 #[test]
@@ -262,4 +266,62 @@ fn text_reaches_the_file_quoted() {
         settings.values[setting::POINTER_THEME],
         Setting::Text(theme.to_owned())
     );
+}
+
+#[test]
+fn a_block_that_ends_in_comments_can_be_changed() {
+    let user = r#"
+input {
+    keyboard {
+        xkb {
+            // layout "us,ru"
+            options "compose:ralt" // mine
+            // variant "a"
+        }
+    }
+
+    touchpad {
+        // off
+        tap
+        natural-scroll
+        // accel-speed 0.2
+        // disabled-on-external-mouse
+    }
+
+    mouse {
+        // natural-scroll
+        /-left-handed
+    }
+}
+"#;
+    for (name, wanted, kept) in [
+        (setting::TOUCHPAD_SPEED, number(0.5), "natural-scroll"),
+        (setting::MOUSE_SPEED, number(0.5), "accel-speed 0.5"),
+        (setting::KEYBOARD_LAYOUTS, text("de"), "compose:ralt"),
+    ] {
+        let file = change(user, "", name, wanted.clone());
+        assert!(file.contains(kept), "{file}");
+        assert_eq!(Some(self::value(user, &file, name)), wanted);
+    }
+}
+
+#[test]
+fn a_saved_layout_does_not_hide_the_systems() {
+    let english = SettingChanges::from([(setting::KEYBOARD_LAYOUTS.to_owned(), text("us"))]);
+    let faster = SettingChanges::from([(setting::MOUSE_SPEED.to_owned(), number(0.5))]);
+    let system = || system_xkb(["jp106", "de", "", ""]);
+
+    let mut first = sources("", "");
+    first.system = system();
+    let file = edited(&first, "", &english).expect("an edited file");
+    let mut second = sources("", &file);
+    assert!(second.follows_system());
+    second.system = system();
+    assert_eq!(second.settings().changed, [setting::KEYBOARD_LAYOUTS]);
+    let file = edited(&second, &file, &faster).expect("an edited file");
+    assert!(
+        file.contains("layout \"us\"") && file.contains("jp106"),
+        "{file}"
+    );
+    assert!(file.contains("accel-speed 0.5"));
 }

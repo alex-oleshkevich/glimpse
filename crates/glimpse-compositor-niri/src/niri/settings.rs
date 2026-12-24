@@ -270,7 +270,7 @@ impl Sources {
     }
 
     pub fn follows_system(&self) -> bool {
-        self.merged(true).get("keyboard/xkb").is_none_or(unset)
+        self.merged(false).get("keyboard/xkb").is_none_or(unset)
     }
 
     pub fn mod_key(&self) -> String {
@@ -408,9 +408,10 @@ impl Row {
             }
             (Shape::Factor, Setting::Number(number)) => {
                 let mut node = self.with([rounded(*number).into()]);
-                let sideways = present
-                    .as_ref()
-                    .and_then(|node| argument(node, "horizontal"));
+                let sideways = present.as_ref().and_then(|node| {
+                    let both = argument(node, "vertical").and(argument(node, 0));
+                    argument(node, "horizontal").or(both)
+                });
                 if let Some(sideways) = sideways {
                     node.push(KdlEntry::new_prop("horizontal", sideways.clone()));
                 }

@@ -17,6 +17,15 @@ const MODIFIERS: [(&str, &[&str]); 6] = [
 ];
 const ALONE: [&str; 6] = ["print", "pause", "scroll_lock", "menu", "sys_req", "cancel"];
 
+const ALIASES: [(&str, &str); 6] = [
+    ("prior", "Page_Up"),
+    ("next", "Page_Down"),
+    ("kp_prior", "KP_Page_Up"),
+    ("kp_next", "KP_Page_Down"),
+    ("quoteleft", "grave"),
+    ("quoteright", "apostrophe"),
+];
+
 pub fn canonical(keys: &str) -> Option<String> {
     let mut parts: Vec<&str> = keys.split('+').map(str::trim).collect();
     let key = parts.pop().filter(|key| {
@@ -25,6 +34,8 @@ pub fn canonical(keys: &str) -> Option<String> {
                 .chars()
                 .all(|it| it.is_ascii_alphanumeric() || it == '_')
     })?;
+    let alias = |(name, _): &&(&str, &str)| name.eq_ignore_ascii_case(key);
+    let key = ALIASES.iter().find(alias).map_or(key, |(_, name)| *name);
     let mut held = [false; MODIFIERS.len()];
     for part in parts {
         let at = MODIFIERS
@@ -47,7 +58,8 @@ pub fn blocks_typing(keys: &str) -> bool {
     let function = key
         .strip_prefix('f')
         .is_some_and(|number| number.parse::<u8>().is_ok());
-    let free = function || key.starts_with("xf86") || ALONE.contains(&key.as_str());
+    let media = key.starts_with("xf86") || key.starts_with("0x1008");
+    let free = function || media || ALONE.contains(&key.as_str());
     !free
         && !parts
             .iter()
@@ -115,23 +127,27 @@ pub fn encode(shortcut: &Shortcut) -> Item {
 }
 
 pub fn decode(item: &Item) -> Option<Shortcut> {
-    let run = if let Some(arguments) = get(item, key::COMMAND) {
-        Run::Program(arguments)
-    } else if let Some(command) = get(item, key::SHELL) {
-        Run::Shell(command)
-    } else {
-        Run::Compositor(get(item, key::ACTION)?)
+    let has = |key| item.contains_key(key);
+    let run = match (has(key::COMMAND), has(key::SHELL), has(key::ACTION)) {
+        (true, false, false) => Run::Program(get(item, key::COMMAND)?),
+        (false, true, false) => Run::Shell(get(item, key::SHELL)?),
+        (false, false, true) => Run::Compositor(get(item, key::ACTION)?),
+        _ => return None,
+    };
+    let title = match has(key::TITLE) {
+        true => Some(get(item, key::TITLE)?),
+        false => None,
     };
     Some(Shortcut {
         keys: get(item, key::KEYS)?,
-        title: get(item, key::TITLE),
+        title,
         run,
         saved: get(item, key::SAVED).unwrap_or_default(),
     })
 }
 
 impl Shortcut {
-    pub fn capped(self) -> Self {
+    pub(crate) fn capped(self) -> Self {
         let text = |text: &str| sanitize(text, LONGEST);
         Self {
             keys: sanitize(&self.keys, NAME_CAP),

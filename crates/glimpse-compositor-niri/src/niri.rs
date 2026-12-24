@@ -194,13 +194,17 @@ impl Niri {
             return Ok(());
         };
 
-        if tokio::time::timeout(RELOAD_DEADLINE, loads.next()).await == Ok(Some(true)) {
+        let loaded = tokio::time::timeout(RELOAD_DEADLINE, loads.next()).await;
+        if loaded == Ok(Some(true)) {
             return Ok(());
         }
         tokio::task::spawn_blocking(move || files::write(&written, &previous))
             .await
             .map_err(failed)?
             .map_err(failed)?;
+        if loaded == Ok(Some(false)) {
+            let _ = tokio::time::timeout(LOAD_DEADLINE, loads.next()).await;
+        }
         Err(failed("niri did not load the saved file"))
     }
 

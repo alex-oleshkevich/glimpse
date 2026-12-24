@@ -160,3 +160,11 @@ fn saving_shortcuts_keeps_the_saved_settings() {
     let file = edited(&sources("", saved), saved, &[shell("Super+S", "a")]).expect("a file");
     assert!(file.contains("left-handed") && file.contains("Super+S"));
 }
+
+#[test]
+fn another_name_for_the_same_key_is_the_same_key() {
+    let user = "binds { Mod+Prior { quit; }; }";
+    assert_eq!(list(&sources(user, ""))[0].keys, "Super+Page_Up");
+    let file = save(user, &[shell("Super+Page_Up", "a")]);
+    assert_eq!(names(&file), ["Mod+Prior"]);
+}

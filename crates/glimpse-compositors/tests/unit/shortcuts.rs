@@ -21,6 +21,8 @@ fn keys_have_one_spelling() {
         ("Super + Super+S", "Super+S"),
         ("Mod5+a", "ISO_Level3_Shift+a"),
         ("XF86AudioMute", "XF86AudioMute"),
+        ("Super+prior", "Super+Page_Up"),
+        ("Super+quoteleft", "Super+grave"),
     ] {
         assert_eq!(canonical(given).as_deref(), Some(wanted), "{given}");
     }
@@ -48,6 +50,7 @@ fn a_key_needed_for_typing_cannot_be_taken() {
         "Shift+F12",
         "Print",
         "XF86AudioMute",
+        "0x100811bc",
         "Ctrl+Alt+Delete",
     ] {
         assert!(!blocks_typing(free), "{free}");
@@ -101,4 +104,13 @@ fn every_shortcut_survives_the_bus() {
         assert_eq!(decode(&encode(&shortcut)), Some(shortcut));
     }
     assert_eq!(decode(&Item::new()), None);
+    for (name, value) in [
+        (key::TITLE, some(7_i32)),
+        (key::SHELL, some(7_i32)),
+        (key::ACTION, some("quit".to_owned())),
+    ] {
+        let mut bad = encode(&shell("Super+S"));
+        bad.extend(item([(name, value)]));
+        assert_eq!(decode(&bad), None, "{name}");
+    }
 }
