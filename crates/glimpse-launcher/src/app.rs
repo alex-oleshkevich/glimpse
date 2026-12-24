@@ -33,7 +33,7 @@ pub enum Input {
     Show(Option<String>),
     Hide,
     Toggle,
-    Text(String),
+    Text,
     Key(keys::Command),
     Click(RowKey),
     Chosen(String),
@@ -138,7 +138,6 @@ pub struct App {
     host: Host,
     pages: Vec<(Scope, Page)>,
     view: Option<View>,
-    syncing: Rc<Cell<bool>>,
     typed: String,
     kind: Rc<Cell<PageKind>>,
     fade: Option<glib::SourceId>,
@@ -214,9 +213,8 @@ impl SimpleComponent for App {
             remotes.rescan();
         });
 
-        let syncing = Rc::new(Cell::new(false));
         let kind = Rc::new(Cell::new(PageKind::List));
-        connect(&root, &parts, &menu, &syncing, &kind, &sender);
+        connect(&root, &parts, &menu, &kind, &sender);
 
         let widgets = view_output!();
         let styles = Styles::install(color_scheme(init.config.appearance.color_scheme));
@@ -227,7 +225,6 @@ impl SimpleComponent for App {
             host,
             pages: Vec::new(),
             view: None,
-            syncing,
             typed: String::new(),
             kind,
             fade: None,
@@ -263,13 +260,9 @@ impl SimpleComponent for App {
             Input::Hide => self.hide(&sender),
             Input::Toggle if self.window.is_visible() => self.hide(&sender),
             Input::Toggle => self.show(None, &sender),
-            Input::Text(_) | Input::Key(_) | Input::Click(_) | Input::Chosen(_)
+            Input::Text | Input::Key(_) | Input::Click(_) | Input::Chosen(_)
                 if !self.window.is_visible() => {}
-            Input::Text(text) if text == self.host.text() => {}
-            Input::Text(text) => {
-                text.clone_into(&mut self.typed);
-                self.search(&text, &sender);
-            }
+            Input::Text => self.take_typed(&sender),
             Input::Key(command) => {
                 self.flush(&sender);
                 self.key(command, &sender);
@@ -298,6 +291,7 @@ impl SimpleComponent for App {
             }
             Input::MenuClosed => {}
             Input::Back => {
+                self.flush(&sender);
                 self.back(&sender);
                 self.focus_entry();
             }
@@ -369,6 +363,7 @@ impl App {
                 self.flush_now(sender);
             }
             (true, Some(query)) => {
+                self.take_typed(sender);
                 while self.host.pop().is_some() {}
                 self.search(&query, sender);
             }
@@ -435,8 +430,27 @@ impl App {
     }
 
     fn flush(&mut self, sender: &ComponentSender<Self>) {
+        self.take_typed(sender);
         if self.dirty {
             self.flush_now(sender);
+        }
+    }
+
+    fn take_typed(&mut self, sender: &ComponentSender<Self>) {
+        let text = self.parts.entry.text();
+        if text == self.typed {
+            return;
+        }
+        let held = self.host.text();
+        let wanted = if held == self.typed {
+            Some(text.to_string())
+        } else {
+            text.strip_prefix(self.typed.as_str())
+                .map(|added| format!("{held}{added}"))
+        };
+        self.typed = text.into();
+        if let Some(wanted) = wanted {
+            self.search(&wanted, sender);
         }
     }
 
@@ -598,11 +612,9 @@ impl App {
         let controlled = page.controlled();
         let selected = page.selected();
         let parts = &self.parts;
-        if self.typed != view.text && parts.entry.text() != view.text {
-            self.syncing.set(true);
+        if parts.entry.text() != view.text {
             parts.entry.set_text(&view.text);
             parts.entry.set_position(-1);
-            self.syncing.set(false);
         }
         self.typed.clone_from(&view.text);
         let placeholder = view
@@ -721,16 +733,12 @@ fn connect(
     window: &gtk4::Window,
     parts: &Parts,
     menu: &ActionsMenu,
-    syncing: &Rc<Cell<bool>>,
     kind: &Rc<Cell<PageKind>>,
     sender: &ComponentSender<App>,
 ) {
     let input = sender.input_sender().clone();
-    let syncing = syncing.clone();
-    parts.entry.connect_search_changed(move |entry| {
-        if !syncing.get() {
-            let _ = input.send(Input::Text(entry.text().to_string()));
-        }
+    parts.entry.connect_search_changed(move |_| {
+        let _ = input.send(Input::Text);
     });
 
     let composing = Rc::new(Cell::new(false));
