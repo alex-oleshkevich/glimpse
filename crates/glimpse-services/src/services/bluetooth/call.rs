@@ -37,6 +37,14 @@ pub async fn set_discoverable(connection: &Connection, path: &str, on: bool) -> 
     adapter(connection, path).await?.set_discoverable(on).await
 }
 
+pub async fn set_name(connection: &Connection, path: &str, name: &str) -> Result<()> {
+    adapter(connection, path).await?.set_alias(name).await
+}
+
+pub async fn rename(connection: &Connection, path: &str, name: &str) -> Result<()> {
+    device(connection, path).await?.set_alias(name).await
+}
+
 pub fn filter() -> HashMap<&'static str, Value<'static>> {
     HashMap::from([("Transport", Value::from("auto"))])
 }
@@ -47,13 +55,15 @@ pub async fn start_scan(connection: &Connection, path: &str) -> Result<()> {
     adapter.start_discovery().await
 }
 
-pub async fn stop_scan(connection: &Connection, path: &str) -> Result<()> {
-    adapter(connection, path).await?.stop_discovery().await
+pub(super) fn owner(device: &str) -> &str {
+    device
+        .rsplit_once('/')
+        .map_or(device, |(adapter, _)| adapter)
 }
 
-pub async fn forget(connection: &Connection, adapter_path: &str, device: &str) -> Result<()> {
+pub async fn forget(connection: &Connection, device: &str) -> Result<()> {
     let path = ObjectPath::try_from(device.to_owned())?;
-    adapter(connection, adapter_path)
+    adapter(connection, owner(device))
         .await?
         .remove_device(path)
         .await

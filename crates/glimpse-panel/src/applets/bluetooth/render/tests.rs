@@ -1,4 +1,4 @@
-use glimpse_services::{Adapter, Device, DeviceId};
+use glimpse_services::{Adapter, AdapterId, Device, DeviceId};
 
 use super::*;
 
@@ -24,10 +24,13 @@ fn device(name: &str, connected: bool) -> Device {
 
 fn state(power: Power, scanning: bool, devices: Vec<Device>) -> BluetoothState {
     BluetoothState {
+        adapters: Vec::new(),
         adapter: Some(Adapter {
+            id: AdapterId::new("/org/bluez/hci0"),
             alias: "glimpse".to_owned(),
             power,
             discoverable: false,
+            visible_for: None,
         }),
         devices,
         scan: scanning.then_some(glimpse_services::Hold::Held),

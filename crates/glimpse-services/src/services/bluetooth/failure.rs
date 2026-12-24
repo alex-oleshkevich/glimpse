@@ -8,6 +8,7 @@ pub enum Action {
     Pair,
     Forget,
     Trust,
+    Rename,
     Scan,
     Power,
     Discoverable,
@@ -54,8 +55,6 @@ impl Failure {
     }
 }
 
-const NO_DISCOVERY: &str = "No discovery started";
-
 pub fn classify(action: Action, error: &zbus::Error) -> Result<(), Failure> {
     let zbus::Error::MethodError(name, detail, _) = error else {
         return Err(Failure::Unknown);
@@ -65,18 +64,9 @@ pub fn classify(action: Action, error: &zbus::Error) -> Result<(), Failure> {
     let token = detail.as_deref().unwrap_or_default();
 
     match (action, name) {
-        (Action::Scan, "InProgress") => {
-            tracing::warn!(
-                detail = token,
-                "bluez says a discovery is already starting; if the adapter is not discovering, \
-                 bluetoothd is stuck and nothing will be found until it is restarted"
-            );
-            return Ok(());
-        }
         (Action::Connect, "AlreadyConnected")
         | (Action::Pair, "AlreadyExists")
         | (Action::Forget, "DoesNotExist") => return Ok(()),
-        (Action::Scan, "Failed") if token == NO_DISCOVERY => return Ok(()),
         _ => {}
     }
 

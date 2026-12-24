@@ -14,10 +14,11 @@ pub const SERVICE: &str = "org.bluez";
 #[zbus::proxy(interface = "org.bluez.Adapter1", default_service = "org.bluez")]
 pub trait Adapter1 {
     fn start_discovery(&self) -> zbus::Result<()>;
-    fn stop_discovery(&self) -> zbus::Result<()>;
     fn remove_device(&self, device: zbus::zvariant::ObjectPath<'_>) -> zbus::Result<()>;
     fn set_discovery_filter(&self, filter: HashMap<&str, Value<'_>>) -> zbus::Result<()>;
 
+    #[zbus(property)]
+    fn set_alias(&self, value: &str) -> zbus::Result<()>;
     #[zbus(property)]
     fn set_powered(&self, value: bool) -> zbus::Result<()>;
     #[zbus(property)]
@@ -33,6 +34,8 @@ pub trait Device1 {
 
     #[zbus(property)]
     fn alias(&self) -> zbus::Result<String>;
+    #[zbus(property)]
+    fn set_alias(&self, value: &str) -> zbus::Result<()>;
     #[zbus(property)]
     fn paired(&self) -> zbus::Result<bool>;
     #[zbus(property)]
@@ -185,6 +188,7 @@ pub struct AdapterProperties {
     pub powered: Option<bool>,
     pub power_state: Option<Power>,
     pub discoverable: Option<bool>,
+    pub discoverable_timeout: Option<u32>,
     pub discovering: Option<bool>,
 }
 
@@ -239,6 +243,9 @@ pub fn decode_adapter(properties: &Properties) -> AdapterProperties {
             .and_then(|value| <&str>::try_from(value).ok())
             .and_then(Power::parse),
         discoverable: flag(properties, "Discoverable"),
+        discoverable_timeout: properties
+            .get("DiscoverableTimeout")
+            .and_then(|value| u32::try_from(value).ok()),
         discovering: flag(properties, "Discovering"),
     }
 }

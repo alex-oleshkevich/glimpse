@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 use std::pin::Pin;
+use std::time::Duration;
 
 use futures_util::{Stream, StreamExt, future, stream};
 use zbus::fdo::{DBusProxy, ObjectManagerProxy};
@@ -11,11 +12,12 @@ use glimpse_dbus::bluez::{self, DisconnectReason};
 
 use crate::context::Ctx;
 
-use super::{Bluetooth, Event, Interfaces, Objects, Properties};
+use super::{Action, Bluetooth, Event, Interfaces, Objects, Properties, call, settle};
 
 type Events = Pin<Box<dyn Stream<Item = Event> + Send>>;
 type Messages = Pin<Box<dyn Stream<Item = Option<Message>> + Send>>;
 
+const SCAN_ANSWER: Duration = Duration::from_secs(5);
 const OBJECT_MANAGER: &str = "org.freedesktop.DBus.ObjectManager";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 
@@ -145,6 +147,26 @@ pub async fn disconnects(ctx: Ctx<Bluetooth>) -> Events {
     };
 
     Box::pin(stream.filter_map(|message| future::ready(resolve(message, disconnected))))
+}
+
+pub async fn scan(adapter: String, generation: u64) -> Events {
+    let connection = Connection::system().await;
+    let started = match &connection {
+        Ok(connection) => {
+            let start = call::start_scan(connection, &adapter);
+            let answer = tokio::time::timeout(SCAN_ANSWER, start).await;
+            answer.unwrap_or(Ok(()))
+        }
+        Err(error) => Err(error.clone()),
+    };
+    let told = Event::Scanning {
+        generation,
+        outcome: settle(Action::Scan, started),
+    };
+    Box::pin(stream::iter([told]).chain(stream::once(async move {
+        let _open = connection;
+        future::pending().await
+    })))
 }
 
 fn disconnected(message: &Message) -> Option<Event> {

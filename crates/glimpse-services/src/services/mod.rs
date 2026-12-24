@@ -75,8 +75,8 @@ pub use battery::{
 };
 pub use bluetooth::BluetoothError;
 pub use bluetooth::{
-    Adapter, Bluetooth, BluetoothHandle, BluetoothState, Busy, Confirmation, Device, DeviceId,
-    Failure, Hold, icon_for,
+    Adapter, AdapterId, Bluetooth, BluetoothHandle, BluetoothState, Busy, Confirmation, Device,
+    DeviceId, Failure, Hold, icon_for,
 };
 pub use brightness::{
     Backlight, Brightness, BrightnessHandle, BrightnessState, CompositeBacklight,
