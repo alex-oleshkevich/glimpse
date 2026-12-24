@@ -8,7 +8,7 @@ use gio_unix::DesktopAppInfo;
 use gtk4::gio;
 use relm4::prelude::*;
 
-use super::{Output, Undo, offer, picker};
+use super::{Output, offer, picker, undo};
 use crate::autostart::{Autostart, Entry, Removed};
 use crate::bind::Bindings;
 use crate::item::{Act, Event, Item, List};
@@ -144,13 +144,12 @@ pub struct Apps {
     login: Option<Autostart>,
     choices: Vec<Vec<gio::AppInfo>>,
     startup: Vec<Entry>,
-    removed: Vec<Removed>,
     monitor: Option<gio::AppInfoMonitor>,
     list: List,
     quiet: Rc<Cell<bool>>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Input {
     Shown,
     Refresh,
@@ -159,7 +158,7 @@ pub enum Input {
     AddDialog,
     Add(PathBuf),
     AddSample(usize),
-    Undo(usize),
+    Undo(Removed),
 }
 
 #[relm4::component(pub)]
@@ -206,7 +205,6 @@ impl SimpleComponent for Apps {
                 false => vec![entry(0, true), entry(2, true), entry(5, false)],
             },
             choices: Vec::new(),
-            removed: Vec::new(),
             monitor: None,
             list: List::new(&root.startup, sender.input_sender(), Input::Startup),
             quiet: Rc::new(Cell::new(false)),
@@ -277,13 +275,9 @@ impl SimpleComponent for Apps {
                 };
                 match removed {
                     Ok(removed) => {
-                        self.removed.push(removed);
                         let title = gettext("Removed {name}").replace("{name}", &entry.name);
-                        let (at, input) = (self.removed.len() - 1, sender.input_sender().clone());
-                        let undo = Undo(Box::new(move || {
-                            let _ = input.send(Input::Undo(at));
-                        }));
-                        let _ = sender.output(Output::Undo(title, undo));
+                        let undo = undo(title, sender.input_sender(), Input::Undo(removed));
+                        let _ = sender.output(undo);
                     }
                     Err(error) => refuse(&sender, &error),
                 }
@@ -293,14 +287,10 @@ impl SimpleComponent for Apps {
             Input::AddDialog => self.add(&sender),
             Input::Add(path) => self.login(&sender, |login| login.add(&path)),
             Input::AddSample(at) => self.sample(INSTALLED[at].0),
-            Input::Undo(at) => {
-                if let Some(removed) = self.removed.get(at).cloned() {
-                    match self.live {
-                        true => self.login(&sender, |login| login.restore(&removed)),
-                        false => self.sample(removed.id()),
-                    }
-                }
-            }
+            Input::Undo(removed) => match self.live {
+                true => self.login(&sender, |login| login.restore(&removed)),
+                false => self.sample(removed.id()),
+            },
         }
         self.render();
     }

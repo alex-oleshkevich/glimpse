@@ -1,5 +1,6 @@
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use adw::prelude::*;
 use gettextrs::gettext;
@@ -15,7 +16,7 @@ use glimpse_services::{
 use relm4::prelude::*;
 use toml_edit::{DocumentMut, InlineTable, Item as Value, Table, TableLike, value};
 
-use super::{Output, Undo, prompt, reveal};
+use super::{Output, attempt, prompt, reveal, undo};
 use crate::bind::Bindings;
 use crate::item::{Act, Event, Item, List};
 use crate::live::follow;
@@ -295,19 +296,19 @@ pub struct Power {
     handle: Option<BatteryHandle>,
     health: ServiceState,
     battery: BatteryState,
-    idle: Option<IdleProvider>,
+    idle: Option<Arc<IdleProvider>>,
     awake: Option<(String, Vec<u64>)>,
     steps: Vec<Listener>,
     source: usize,
     list: List,
-    removed: Vec<Box<dyn Fn()>>,
     quiet: Rc<Cell<bool>>,
 }
 
+#[derive(Clone)]
 pub enum Input {
     Shown,
     Battery(BatteryHandle, BatteryState, ServiceState),
-    Provider(IdleProvider),
+    Provider(Arc<IdleProvider>),
     Awake(Vec<IdleInhibitorRecord>),
     Mode(usize),
     Preserve(bool),
@@ -317,7 +318,7 @@ pub enum Input {
     Step(Event),
     Add,
     Save(Option<Listener>, Listener),
-    Undo(usize),
+    Undo(Vec<(Key, Option<Value>)>),
     Allow,
 }
 
@@ -330,7 +331,7 @@ impl std::fmt::Debug for Input {
 async fn inhibitors(input: relm4::Sender<Input>) -> anyhow::Result<()> {
     let provider = IdleProvider::start(zbus::Connection::session().await?);
     let mut states = provider.handle().subscribe();
-    if input.send(Input::Provider(provider)).is_err() {
+    if input.send(Input::Provider(Arc::new(provider))).is_err() {
         return Ok(());
     }
     loop {
@@ -409,7 +410,6 @@ impl SimpleComponent for Power {
             steps: Vec::new(),
             source: 0,
             list: List::new(&root.steps, sender.input_sender(), Input::Step),
-            removed: Vec::new(),
             quiet: Rc::new(Cell::new(false)),
         };
         let widgets = view_output!();
@@ -486,15 +486,11 @@ impl SimpleComponent for Power {
             }
             Input::Step(Event::Act(at, Act::Remove)) => {
                 if let Some(step) = self.steps.get(at).cloned() {
-                    let back = self.store.keep(&[LISTENERS[self.source]]);
+                    let taken = self.store.keep(&[LISTENERS[self.source]]);
                     if self.save(Some(step), None, &sender) {
-                        self.removed.push(Box::new(back));
-                        let title = gettext("Step removed");
-                        let (at, input) = (self.removed.len() - 1, sender.input_sender().clone());
-                        let undo = Undo(Box::new(move || {
-                            let _ = input.send(Input::Undo(at));
-                        }));
-                        let _ = sender.output(Output::Undo(title, undo));
+                        let message = Input::Undo(taken);
+                        let undo = undo(gettext("Step removed"), sender.input_sender(), message);
+                        let _ = sender.output(undo);
                     }
                 }
             }
@@ -503,11 +499,7 @@ impl SimpleComponent for Power {
             Input::Save(before, after) => {
                 self.save(before, Some(after), &sender);
             }
-            Input::Undo(at) => {
-                if let Some(back) = self.removed.get(at) {
-                    back();
-                }
-            }
+            Input::Undo(taken) => self.store.save(taken),
             Input::Allow => self.release(&sender),
         }
         self.render();
@@ -554,16 +546,13 @@ impl Power {
         failed: String,
         work: impl Future<Output = Result<(), CommandError>> + Send + 'static,
     ) {
-        let (input, output) = (
-            sender.input_sender().clone(),
-            sender.output_sender().clone(),
-        );
-        relm4::spawn(async move {
-            if let Err(error) = work.await {
-                tracing::warn!(%error, "the power setting was refused");
-                let _ = output.send(Output::Toast(failed));
+        let input = sender.input_sender().clone();
+        attempt(sender.output_sender(), None, failed, async move {
+            let answer = work.await;
+            if answer.is_err() {
                 let _ = input.send(Input::Restore);
             }
+            Ok(answer?)
         });
     }
 

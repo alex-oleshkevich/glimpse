@@ -275,22 +275,20 @@ impl Store {
     }
 
     pub fn reset(self: &Rc<Self>, keys: &[Key]) -> impl Fn() + use<> {
-        let undo = self.keep(keys);
+        let taken = self.keep(keys);
         self.save(keys.iter().map(|key| (*key, None)).collect());
-        undo
-    }
-
-    pub fn keep(self: &Rc<Self>, keys: &[Key]) -> impl Fn() + use<> {
-        let user = self.user();
-        let taken: Vec<_> = keys
-            .iter()
-            .map(|key| (*key, item(&user, key).cloned()))
-            .collect();
         let store = Rc::clone(self);
         move || store.save(taken.clone())
     }
 
-    fn save(self: &Rc<Self>, changes: Vec<(Key, Option<Item>)>) {
+    pub fn keep(&self, keys: &[Key]) -> Vec<(Key, Option<Item>)> {
+        let user = self.user();
+        keys.iter()
+            .map(|key| (*key, item(&user, key).cloned()))
+            .collect()
+    }
+
+    pub fn save(self: &Rc<Self>, changes: Vec<(Key, Option<Item>)>) {
         if let Err(error) = self.set(changes) {
             self.fail(&error);
         }

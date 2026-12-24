@@ -11,7 +11,7 @@ use glimpse_services::{
 use gtk4::gio;
 use relm4::prelude::*;
 
-use super::{Output, later, offer};
+use super::{Output, attempt, later, offer};
 use crate::bind::Bindings;
 use crate::item::{Event, Item, List, NORMAL, Port, speaker};
 use crate::live::{Latest, SETTLE, follow};
@@ -392,19 +392,14 @@ impl Sound {
         failed: String,
         work: impl Future<Output = Result<(), AudioError>> + Send + 'static,
     ) {
-        let (input, output) = (
-            sender.input_sender().clone(),
-            sender.output_sender().clone(),
-        );
-        relm4::spawn(async move {
-            match work.await {
-                Ok(()) => tokio::time::sleep(SETTLE).await,
-                Err(error) => {
-                    tracing::warn!(%error, "the sound setting was refused");
-                    let _ = output.send(Output::Toast(failed));
-                }
+        let input = sender.input_sender().clone();
+        attempt(sender.output_sender(), None, failed, async move {
+            let answer = work.await;
+            if answer.is_ok() {
+                tokio::time::sleep(SETTLE).await;
             }
             let _ = input.send(Input::Refresh);
+            Ok(answer?)
         });
     }
 
