@@ -54,6 +54,10 @@ header before running it; the notes here are the traps that header does not cove
   NetworkManager, prints their state and holds them until Ctrl-C, which deletes both. Interface
   names, addresses and `GLIMPSE_TEST_VPN_UP=0` (saved but inactive) come from `GLIMPSE_TEST_*`
   variables. Needs `ip`, `nmcli`, `wg` and sudo; arm `net-guard` first.
+- **`wifi-fake-adapters.sh [name=password | name ...]`** — two Wi-Fi adapters for NetworkManager and an
+  access point for each name ("Birch" and "Free" without any), with DHCP, on simulated radios. For a VM
+  only. An access point answers from the same machine, so a sign-in page needs its radio moved into a
+  network namespace. NetworkManager refuses commands from an SSH shell: use `systemd-run --user`.
 - **`bluetooth-fake-adapters.py [1|2]`** — two Bluetooth adapters in software, with one device near
   each that can be paired. For a VM only: BlueZ takes them for real ones. Pairing takes about 20 s.
   A real adapter starts a scan more slowly, so races around it need a delay before the controller.
