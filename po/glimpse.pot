@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-24 13:56+0100\n"
+"POT-Creation-Date: 2026-12-24 14:30+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -428,7 +428,7 @@ msgid "Back"
 msgstr ""
 
 #: crates/glimpse-launcher/blueprints/window.blp:33
-#: crates/glimpse-launcher/src/app.rs:621
+#: crates/glimpse-launcher/src/app.rs:655
 msgid "Search apps and commands"
 msgstr ""
 
@@ -444,13 +444,13 @@ msgstr ""
 msgid "Ctrl+K"
 msgstr ""
 
-#: crates/glimpse-launcher/src/app.rs:529
-#: crates/glimpse-launcher/src/app.rs:540
+#: crates/glimpse-launcher/src/app.rs:561
+#: crates/glimpse-launcher/src/app.rs:572
 #: crates/glimpse-shot/src/gui/overlay.rs:1979
 msgid "Copied"
 msgstr ""
 
-#: crates/glimpse-launcher/src/app.rs:553
+#: crates/glimpse-launcher/src/app.rs:585
 msgid "Could not open the link"
 msgstr ""
 
@@ -491,7 +491,7 @@ msgid "Remove from Recent"
 msgstr ""
 
 #: crates/glimpse-launcher/src/builtin/apps.rs:368
-#: crates/glimpse-launcher/src/host/mod.rs:877
+#: crates/glimpse-launcher/src/host/mod.rs:883
 #: crates/glimpse-widgets/blueprints/audio_popover.blp:84
 msgid "Applications"
 msgstr ""
@@ -871,33 +871,33 @@ msgstr ""
 msgid "Windows"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:875
+#: crates/glimpse-launcher/src/host/mod.rs:881
 #: crates/glimpse-panel/src/applets/clock/popover.rs:30
 #: crates/glimpse-panel/src/applets/weather/render.rs:111
 #: crates/glimpse-widgets/blueprints/calendar.blp:43
 msgid "Today"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:876
+#: crates/glimpse-launcher/src/host/mod.rs:882
 #: crates/glimpse-widgets/blueprints/clipboard_popover.blp:44
 msgid "Recent"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:878
+#: crates/glimpse-launcher/src/host/mod.rs:884
 #: crates/glimpse-widgets/blueprints/calendar_popover.blp:46
 msgid "World clock"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:879
+#: crates/glimpse-launcher/src/host/mod.rs:885
 msgid "Suggestions"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:958
+#: crates/glimpse-launcher/src/host/mod.rs:964
 #: crates/glimpse-widgets/src/printing_popover/mod.rs:123
 msgid "Retry"
 msgstr ""
 
-#: crates/glimpse-launcher/src/host/mod.rs:968
+#: crates/glimpse-launcher/src/host/mod.rs:974
 #: crates/glimpse-launcher/src/remote/plugin.rs:60
 msgid "{plugin} did not answer"
 msgstr ""

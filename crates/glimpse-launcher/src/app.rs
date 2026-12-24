@@ -19,7 +19,7 @@ use tokio::task::JoinHandle;
 use zbus::zvariant::Value;
 
 use crate::host::{
-    Command, Envelope, Event, Host, Outcome, PageKind, RowKey, Scope, Step, Tick, View,
+    Command, Envelope, Event, Host, Outcome, PageKind, RowKey, Scope, Step, Tick, TickKind, View,
 };
 use crate::keys;
 use crate::remote;
@@ -33,7 +33,7 @@ pub enum Input {
     Hide,
     Toggle,
     Text,
-    Key(keys::Command),
+    Key(keys::Command, String),
     Click(RowKey),
     Chosen(String),
     MenuClosed,
@@ -136,6 +136,7 @@ pub struct App {
     pages: Vec<(Scope, Page)>,
     view: Option<View>,
     typed: String,
+    waiting: Option<keys::Command>,
     kind: Rc<Cell<PageKind>>,
     fade: Option<glib::SourceId>,
     dirty: bool,
@@ -224,6 +225,7 @@ impl SimpleComponent for App {
             pages: Vec::new(),
             view: None,
             typed: String::new(),
+            waiting: None,
             kind,
             fade: None,
             dirty: false,
@@ -257,11 +259,16 @@ impl SimpleComponent for App {
             Input::Hide => self.hide(&sender),
             Input::Toggle if self.window.is_visible() => self.hide(&sender),
             Input::Toggle => self.show(None, &sender),
-            Input::Text | Input::Key(_) | Input::Click(_) | Input::Chosen(_)
+            Input::Text | Input::Key(..) | Input::Click(_) | Input::Chosen(_)
                 if !self.window.is_visible() => {}
             Input::Text => self.take_typed(&sender),
-            Input::Key(command) => {
-                self.flush(&sender);
+            Input::Key(command, pressed) => {
+                let text = self.parts.entry.text();
+                let before = text != self.typed && text.starts_with(&pressed);
+                self.take(if before { &pressed } else { &text }, &sender);
+                if self.dirty {
+                    self.flush_now(&sender);
+                }
                 self.key(command, &sender);
             }
             Input::Click(key) => {
@@ -306,21 +313,32 @@ impl SimpleComponent for App {
                 }
             }
             Input::Plugin(envelope) => {
+                let answer = matches!(envelope.event, Event::Answer { .. });
                 let (changed, command) = self.host.apply(envelope);
                 self.changed(changed, &sender);
                 self.run(command, &sender);
+                if answer && let Some(command) = self.waiting.take() {
+                    self.flush_now(&sender);
+                    self.key(command, &sender);
+                }
             }
             Input::Remote(change) => {
                 match change {
                     remote::Change::Attach(plugin) => {
                         self.host.attach(plugin, self.window.is_visible());
                     }
-                    remote::Change::Detach(id) => self.host.detach(id),
+                    remote::Change::Detach(id) => {
+                        self.waiting = None;
+                        self.host.detach(id);
+                    }
                 }
                 self.changed(Some(()), &sender);
             }
             Input::Tick(tick) => {
                 let changed = self.host.tick(tick);
+                if changed.is_some() && tick.kind == TickKind::Timeout {
+                    self.waiting = None;
+                }
                 self.changed(changed, &sender);
             }
             Input::Frame => self.flush(&sender),
@@ -371,6 +389,9 @@ impl App {
             self.window.present();
         }
         self.parts.entry.grab_focus();
+        if !shown {
+            self.parts.entry.set_position(-1);
+        }
     }
 
     fn hide(&mut self, sender: &ComponentSender<Self>) {
@@ -378,11 +399,13 @@ impl App {
             return;
         }
         self.menu.popdown();
+        self.waiting = None;
         self.host.hidden();
         self.stop_fade();
+        GtkWindowExt::set_focus(&self.window, None::<&gtk4::Widget>);
+        self.typed = self.parts.entry.text().into();
         self.flush_now(sender);
         self.view = None;
-        GtkWindowExt::set_focus(&self.window, None::<&gtk4::Widget>);
         if self.window.is_layer_window() {
             self.window.set_keyboard_mode(KeyboardMode::None);
         }
@@ -405,11 +428,13 @@ impl App {
     }
 
     fn back(&mut self, sender: &ComponentSender<Self>) {
+        self.waiting = None;
         let popped = self.host.pop();
         self.changed(popped, sender);
     }
 
     fn search(&mut self, text: &str, sender: &ComponentSender<Self>) {
+        self.waiting = None;
         self.host.search(text);
         self.changed(Some(()), sender);
     }
@@ -435,17 +460,15 @@ impl App {
 
     fn take_typed(&mut self, sender: &ComponentSender<Self>) {
         let text = self.parts.entry.text();
+        self.take(&text, sender);
+    }
+
+    fn take(&mut self, text: &str, sender: &ComponentSender<Self>) {
         if text == self.typed {
             return;
         }
-        let held = self.host.text();
-        let wanted = if held == self.typed {
-            Some(text.to_string())
-        } else {
-            text.strip_prefix(self.typed.as_str())
-                .map(|added| format!("{held}{added}"))
-        };
-        self.typed = text.into();
+        let wanted = rebase(text, &self.typed, self.host.text());
+        self.typed = text.to_owned();
         if let Some(wanted) = wanted {
             self.search(&wanted, sender);
         }
@@ -462,6 +485,14 @@ impl App {
     }
 
     fn key(&mut self, command: keys::Command, sender: &ComponentSender<Self>) {
+        let runs = matches!(
+            command,
+            keys::Command::Primary | keys::Command::Secondary | keys::Command::Open
+        );
+        self.waiting = (runs && self.host.outdated()).then_some(command);
+        if self.waiting.is_some() {
+            return;
+        }
         let moved = match command {
             keys::Command::Step(step) => {
                 let paged = matches!(step, Step::PageUp | Step::PageDown);
@@ -502,7 +533,7 @@ impl App {
                 return;
             }
             keys::Command::Escape => {
-                if !self.parts.entry.text().is_empty() {
+                if !self.host.text().is_empty() {
                     return self.search("", sender);
                 } else if self.pages.len() > 1 {
                     self.host.pop()
@@ -516,6 +547,7 @@ impl App {
     }
 
     fn activate(&mut self, action: Option<&str>, sender: &ComponentSender<Self>) {
+        self.waiting = None;
         let (changed, command) = self.host.activate(action);
         self.changed(changed, sender);
         self.run(command, sender);
@@ -609,8 +641,10 @@ impl App {
         let controlled = page.controlled();
         let selected = page.selected();
         let parts = &self.parts;
-        if parts.entry.text() != view.text {
-            parts.entry.set_text(&view.text);
+        let shown = parts.entry.text();
+        let text = rebase(&shown, &self.typed, &view.text).unwrap_or_else(|| view.text.clone());
+        if shown != text {
+            parts.entry.set_text(&text);
             parts.entry.set_position(-1);
         }
         self.typed.clone_from(&view.text);
@@ -710,6 +744,15 @@ impl App {
     }
 }
 
+fn rebase(text: &str, typed: &str, held: &str) -> Option<String> {
+    match typed.strip_suffix(held) {
+        Some(prefix) => text.strip_prefix(prefix).map(str::to_owned),
+        None => text
+            .strip_prefix(typed)
+            .map(|added| format!("{held}{added}")),
+    }
+}
+
 fn describe(entry: &gtk4::SearchEntry, selected: Option<&gtk4::Widget>) {
     match selected {
         Some(row) => {
@@ -774,7 +817,7 @@ fn connect(
             _ => return glib::Propagation::Proceed,
         }
         if let Some(command) = command {
-            let _ = input.send(Input::Key(command));
+            let _ = input.send(Input::Key(command, entry.text().into()));
         }
         glib::Propagation::Stop
     });
@@ -877,3 +920,7 @@ fn watch_styles(name: &str, current: Theme, sender: &ComponentSender<App>) -> Jo
         }
     })
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/app.rs"]
+pub(crate) mod tests;

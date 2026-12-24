@@ -607,6 +607,29 @@ async fn an_answer_replaces_the_rows_of_the_text_before_it_and_keeps_fifty() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn the_first_row_is_outdated_until_its_plugin_answers_the_new_text() {
+    let mut rig = Rig::new(&["one", "two"]);
+    rig.host.shown(Some("a"));
+    settle().await;
+    assert!(!rig.host.outdated());
+    rig.answer(0, rig.last_query(0), vec![menu("a"), menu("b")]);
+    assert!(!rig.host.outdated());
+    rig.host.search("ab");
+    settle().await;
+    rig.host.view();
+    assert!(rig.host.outdated());
+    rig.answer(1, rig.last_query(1), Vec::new());
+    assert!(rig.host.outdated());
+    rig.answer(0, rig.last_query(0), vec![menu("a"), menu("b")]);
+    assert!(!rig.host.outdated());
+
+    rig.host.search("abc");
+    rig.host.view();
+    rig.host.navigate(Step::Down, 0);
+    assert!(!rig.host.outdated());
+}
+
+#[tokio::test(start_paused = true)]
 async fn no_deadline_fires_once_every_plugin_has_answered() {
     let mut rig = Rig::new(&["one"]);
     rig.host.shown(Some("x"));

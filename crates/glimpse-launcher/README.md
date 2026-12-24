@@ -24,7 +24,8 @@ name, or for a built-in row an absolute png, svg or xpm path; only `http`, `http
 `file` links open) and keeps at most 50 root rows per plugin, 500 rows on a list page and 2,000 on a
 grid. Once the user has moved the selection, late rows land after the rows already shown and the
 selection keeps its key; a removed selection passes to its nearest survivor. A plugin's previous
-rows stay until its answer to the new query replaces them, even an empty one. Deadlines are tokio
+rows stay until its answer to the new query replaces them, even an empty one, and Enter waits for
+that answer unless the user moved the selection. Deadlines are tokio
 timers for one query: the spinner after 1 s, a retry row after 3 s; they stop once every plugin has answered. Hiding aborts every plugin query, activation and toggle
 task and every deadline, drops pages and typed rows, empties the entry, the footer and the actions
 menu, and takes focus off the entry; it keeps the start list, which updates keep fresh. Input that

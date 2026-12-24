@@ -266,6 +266,12 @@ impl Host {
         &self.top().text
     }
 
+    pub fn outdated(&self) -> bool {
+        let level = self.top();
+        let selected = level.selected.as_ref().filter(|_| !level.navigated);
+        selected.is_some_and(|key| level.pending.contains(key.plugin))
+    }
+
     pub fn shown(&mut self, query: Option<&str>) {
         self.start = QueryId(self.next());
         for plugin in &self.plugins {
