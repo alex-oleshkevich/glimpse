@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-24 08:39+0100\n"
+"POT-Creation-Date: 2026-12-24 10:14+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2544,37 +2544,37 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:29
 #: crates/glimpse-settings/blueprints/accessibility.blp:50
-#: crates/glimpse-settings/blueprints/appearance.blp:208
+#: crates/glimpse-settings/blueprints/appearance.blp:297
 msgid "Text Size"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:46
 #: crates/glimpse-settings/blueprints/accessibility.blp:60
-#: crates/glimpse-settings/src/pages/appearance.rs:236
-#: crates/glimpse-settings/src/pages/appearance.rs:265
+#: crates/glimpse-settings/src/pages/appearance.rs:244
+#: crates/glimpse-settings/src/pages/appearance.rs:273
 msgid "Default"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:56
-#: crates/glimpse-settings/blueprints/appearance.blp:226
+#: crates/glimpse-settings/blueprints/appearance.blp:325
 msgid "Pointer Size"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:61
-#: crates/glimpse-settings/src/pages/appearance.rs:266
+#: crates/glimpse-settings/src/pages/appearance.rs:274
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:238
 msgid "Medium"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:62
-#: crates/glimpse-settings/src/pages/appearance.rs:237
-#: crates/glimpse-settings/src/pages/appearance.rs:267
+#: crates/glimpse-settings/src/pages/appearance.rs:245
+#: crates/glimpse-settings/src/pages/appearance.rs:275
 msgid "Large"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:63
-#: crates/glimpse-settings/src/pages/appearance.rs:239
-#: crates/glimpse-settings/src/pages/appearance.rs:269
+#: crates/glimpse-settings/src/pages/appearance.rs:247
+#: crates/glimpse-settings/src/pages/appearance.rs:277
 msgid "Largest"
 msgstr ""
 
@@ -2640,18 +2640,18 @@ msgid "Search apps"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/appearance.blp:10
-#: crates/glimpse-settings/blueprints/appearance.blp:257
-#: crates/glimpse-settings/src/pages/appearance.rs:119
+#: crates/glimpse-settings/blueprints/appearance.blp:241
+#: crates/glimpse-settings/src/pages/appearance.rs:121
 msgid "Style"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/appearance.blp:49
-#: crates/glimpse-settings/blueprints/appearance.blp:262
+#: crates/glimpse-settings/blueprints/appearance.blp:246
 msgid "Light"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/appearance.blp:89
-#: crates/glimpse-settings/blueprints/appearance.blp:261
+#: crates/glimpse-settings/blueprints/appearance.blp:245
 msgid "Dark"
 msgstr ""
 
@@ -2675,71 +2675,73 @@ msgid "Another App Decides"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/appearance.blp:114
-#: crates/glimpse-settings/blueprints/appearance.blp:233
-#: crates/glimpse-settings/blueprints/appearance.blp:245
+#: crates/glimpse-settings/blueprints/appearance.blp:217
+#: crates/glimpse-settings/blueprints/appearance.blp:229
 msgid "Theme"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:135
+#: crates/glimpse-settings/blueprints/appearance.blp:134
+#: crates/glimpse-settings/blueprints/appearance.blp:257
+msgid "Fonts"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/appearance.blp:154
+#: crates/glimpse-settings/blueprints/appearance.blp:305
+msgid "Icons and Pointer"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/appearance.blp:175
 #: crates/glimpse-settings/blueprints/wallpaper.blp:131
 msgid "Effects"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:138
+#: crates/glimpse-settings/blueprints/appearance.blp:178
 msgid "Blur Behind Panels"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:142
+#: crates/glimpse-settings/blueprints/appearance.blp:182
 msgid "Animations"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:147
-#: crates/glimpse-settings/blueprints/appearance.blp:168
+#: crates/glimpse-settings/blueprints/appearance.blp:187
+#: crates/glimpse-settings/blueprints/appearance.blp:208
 msgid "Animation Speed"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:164
+#: crates/glimpse-settings/blueprints/appearance.blp:204
 msgid "Normal"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:175
-msgid "Fonts"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:178
-msgid "Interface Font"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:188
-msgid "Document Font"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:198
-msgid "Monospace Font"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:213
-msgid "Icons and Pointer"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:216
-msgid "Icon Theme"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:221
-msgid "Pointer Theme"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/appearance.blp:242
+#: crates/glimpse-settings/blueprints/appearance.blp:226
 msgid "Themes style the panel, lock screen and wallpaper, not this window"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:253
+#: crates/glimpse-settings/blueprints/appearance.blp:237
 msgid "Variant"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/appearance.blp:263
+#: crates/glimpse-settings/blueprints/appearance.blp:247
 msgid "Same as Desktop"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/appearance.blp:267
+msgid "Interface Font"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/appearance.blp:277
+msgid "Document Font"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/appearance.blp:287
+msgid "Monospace Font"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/appearance.blp:315
+msgid "Icon Theme"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/appearance.blp:320
+msgid "Pointer Theme"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/apps.blp:11
@@ -4986,20 +4988,20 @@ msgstr ""
 msgid "The device name was not changed"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/appearance.rs:94
+#: crates/glimpse-settings/src/pages/appearance.rs:96
 msgid "Set by the GLIMPSE_THEME variable"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/appearance.rs:235
+#: crates/glimpse-settings/src/pages/appearance.rs:243
 msgid "Small"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/appearance.rs:238
-#: crates/glimpse-settings/src/pages/appearance.rs:268
+#: crates/glimpse-settings/src/pages/appearance.rs:246
+#: crates/glimpse-settings/src/pages/appearance.rs:276
 msgid "Larger"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/appearance.rs:277
+#: crates/glimpse-settings/src/pages/appearance.rs:285
 msgid "Windows change. The compositor keeps its own pointer"
 msgstr ""
 

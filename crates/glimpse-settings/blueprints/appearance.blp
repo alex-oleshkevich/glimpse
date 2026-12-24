@@ -129,6 +129,46 @@ Adw.ToolbarView root {
           accessible-role: presentation;
         }
       }
+
+      Adw.ActionRow {
+        title: _("Fonts");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'fonts_dialog'";
+
+        Gtk.Label fonts_value {
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
+
+      Adw.ActionRow {
+        title: _("Icons and Pointer");
+        activatable: true;
+        action-name: "dialog.open";
+        action-target: "'icons_dialog'";
+
+        Gtk.Label icons_value {
+          ellipsize: end;
+
+          styles [
+            "dimmed",
+          ]
+        }
+
+        Gtk.Image {
+          icon-name: "go-next-symbolic";
+          accessible-role: presentation;
+        }
+      }
     }
 
     Adw.PreferencesGroup {
@@ -170,62 +210,6 @@ Adw.ToolbarView root {
         }
       }
     }
-
-    Adw.PreferencesGroup fonts {
-      title: _("Fonts");
-
-      Adw.ActionRow interface_row {
-        title: _("Interface Font");
-        activatable-widget: interface;
-
-        Gtk.FontDialogButton interface {
-          valign: center;
-          dialog: Gtk.FontDialog {};
-        }
-      }
-
-      Adw.ActionRow document_row {
-        title: _("Document Font");
-        activatable-widget: document;
-
-        Gtk.FontDialogButton document {
-          valign: center;
-          dialog: Gtk.FontDialog {};
-        }
-      }
-
-      Adw.ActionRow monospace_row {
-        title: _("Monospace Font");
-        activatable-widget: monospace;
-
-        Gtk.FontDialogButton monospace {
-          valign: center;
-          dialog: Gtk.FontDialog {};
-        }
-      }
-
-      Adw.ComboRow text_size {
-        title: _("Text Size");
-      }
-    }
-
-    Adw.PreferencesGroup icons {
-      title: _("Icons and Pointer");
-
-      Adw.ComboRow icon_theme {
-        title: _("Icon Theme");
-        use-markup: false;
-      }
-
-      Adw.ComboRow pointer_theme {
-        title: _("Pointer Theme");
-        use-markup: false;
-      }
-
-      Adw.ComboRow pointer_size {
-        title: _("Pointer Size");
-      }
-    }
   };
 }
 
@@ -263,6 +247,82 @@ Adw.Dialog theme_dialog {
               _("Same as Desktop"),
             ]
           };
+        }
+      }
+    };
+  };
+}
+
+Adw.Dialog fonts_dialog {
+  title: _("Fonts");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup fonts {
+        Adw.ActionRow interface_row {
+          title: _("Interface Font");
+          activatable-widget: interface;
+
+          Gtk.FontDialogButton interface {
+            valign: center;
+            dialog: Gtk.FontDialog {};
+          }
+        }
+
+        Adw.ActionRow document_row {
+          title: _("Document Font");
+          activatable-widget: document;
+
+          Gtk.FontDialogButton document {
+            valign: center;
+            dialog: Gtk.FontDialog {};
+          }
+        }
+
+        Adw.ActionRow monospace_row {
+          title: _("Monospace Font");
+          activatable-widget: monospace;
+
+          Gtk.FontDialogButton monospace {
+            valign: center;
+            dialog: Gtk.FontDialog {};
+          }
+        }
+
+        Adw.ComboRow text_size {
+          title: _("Text Size");
+        }
+      }
+    };
+  };
+}
+
+Adw.Dialog icons_dialog {
+  title: _("Icons and Pointer");
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup icons {
+        Adw.ComboRow icon_theme {
+          title: _("Icon Theme");
+          use-markup: false;
+        }
+
+        Adw.ComboRow pointer_theme {
+          title: _("Pointer Theme");
+          use-markup: false;
+        }
+
+        Adw.ComboRow pointer_size {
+          title: _("Pointer Size");
         }
       }
     };

@@ -351,3 +351,4 @@ On your laptop, after adding the last line to `config.kdl`:
    were missing.
 6. Fonts are saved without Pango's `@wght=` ending, which toolkits other than GTK read as the size.
 7. Neon could not review the finished diff (quota used up); an independent agent with the same brief did.
+8. Fonts, and icons with the pointer, are two rows that open dialogs, as Theme does (user, 2026-12-24).

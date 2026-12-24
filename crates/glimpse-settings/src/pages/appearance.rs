@@ -25,6 +25,8 @@ ui!(View: adw::ToolbarView = "appearance" {
     dark: gtk::ToggleButton,
     schedule: adw::ComboRow,
     theme_value: gtk::Label,
+    fonts_value: gtk::Label,
+    icons_value: gtk::Label,
     theme: adw::ComboRow,
     variant: adw::EntryRow,
     glimpse_scheme: adw::ComboRow,
@@ -214,6 +216,12 @@ fn motion(bindings: &Rc<Bindings>, ui: &View) {
 }
 
 fn desktop(bindings: &Rc<Bindings>, settings: &gio::Settings, ui: &View) {
+    for (key, label) in [
+        ("font-name", &ui.fonts_value),
+        ("icon-theme", &ui.icons_value),
+    ] {
+        settings.bind(key, label, "label").get_only().build();
+    }
     for (row, button, key) in [
         (&ui.interface_row, &ui.interface, "font-name"),
         (&ui.document_row, &ui.document, "document-font-name"),

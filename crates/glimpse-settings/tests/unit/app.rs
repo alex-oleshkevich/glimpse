@@ -1293,4 +1293,11 @@ fn fonts_and_the_pointer_are_changed_reset_and_brought_back() {
     harness.undo();
     assert_eq!((shown(&text).as_str(), pointer()), ("Larger", large));
     assert_eq!(font.font_desc().expect("a font").to_str(), "Serif Bold 13");
+
+    let value = harness.find(|label: &gtk::Label| label.label() == "Serif Bold 13");
+    assert!(value.expect("the font on the page").is_mapped());
+    assert!(!font.is_mapped());
+    harness.send(Input::Open(Page::Appearance, Some("fonts_dialog".into())));
+    wait(400);
+    assert!(font.is_mapped());
 }
