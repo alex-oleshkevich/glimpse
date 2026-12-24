@@ -54,6 +54,9 @@ header before running it; the notes here are the traps that header does not cove
   NetworkManager, prints their state and holds them until Ctrl-C, which deletes both. Interface
   names, addresses and `GLIMPSE_TEST_VPN_UP=0` (saved but inactive) come from `GLIMPSE_TEST_*`
   variables. Needs `ip`, `nmcli`, `wg` and sudo; arm `net-guard` first.
+- **`bluetooth-fake-adapters.py [1|2]`** — two Bluetooth adapters in software, with one device near
+  each that can be paired. For a VM only: BlueZ takes them for real ones. Pairing takes about 20 s.
+  A real adapter starts a scan more slowly, so races around it need a delay before the controller.
 - **`bt-discovery-clients.sh`** — prints each BlueZ adapter's `Discovering` flag and the processes
   that look like Bluetooth clients, to check that closing the bluetooth popover ends discovery.
 
