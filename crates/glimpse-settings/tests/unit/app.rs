@@ -22,14 +22,9 @@ fn wait(milliseconds: u64) {
 
 impl Harness {
     fn new() -> Self {
-        Self::with_adapters(1)
-    }
-
-    fn with_adapters(adapters: u8) -> Self {
         Self::start(Sample {
             on: true,
             compositor: Compositor::Niri,
-            adapters,
         })
     }
 
@@ -88,6 +83,24 @@ impl Harness {
             .unwrap_or_else(|| panic!("no button {label}"))
     }
 
+    fn answer(&self, row: &str, about: &str, response: &str) {
+        let row: adw::ButtonRow = self.row(row);
+        row.emit_by_name::<()>("activated", &[]);
+        wait(400);
+        let question = self.dialog().and_downcast::<adw::AlertDialog>();
+        let question = question.expect("a question");
+        assert!(question.body().contains(about), "{}", question.body());
+        let mut button = None;
+        descend(question.upcast_ref(), &mut |widget| {
+            let found = widget.downcast_ref::<gtk::Button>();
+            let found = found.filter(|button| button.label().is_some_and(|text| text == response));
+            button = found.cloned().or(button.take());
+            true
+        });
+        button.expect(response).emit_clicked();
+        wait(400);
+    }
+
     fn undo(&self) {
         let mut undo = None;
         descend(self.app.widget().upcast_ref(), &mut |widget| {
@@ -124,7 +137,6 @@ fn a_narrow_window_opened_on_a_page_goes_idle() {
     let sample = Sample {
         on: true,
         compositor: Compositor::Hyprland,
-        adapters: 1,
     };
     let harness = Harness::launch(sample, |app| {
         app.widget().set_default_size(500, 700);
@@ -236,7 +248,6 @@ fn a_page_without_its_compositor_says_so() {
     let harness = Harness::start(Sample {
         on: true,
         compositor: Compositor::Hyprland,
-        adapters: 1,
     });
     let banner = || {
         harness
@@ -392,13 +403,18 @@ fn an_applet_moves_to_another_lane_from_its_menu() {
 
 #[test]
 #[ignore = "needs a display"]
-fn the_adapter_choice_shows_only_with_two_adapters() {
-    let one = Harness::new();
-    let two = Harness::with_adapters(2);
-    for (harness, shown) in [(&one, false), (&two, true)] {
-        harness.send(Input::Open(Page::Wifi, None));
-        assert_eq!(harness.row::<adw::ComboRow>("Adapter").is_mapped(), shown);
-    }
+fn another_wifi_adapter_shows_its_own_networks() {
+    let harness = Harness::new();
+    let adapter: adw::ComboRow = harness.row("Adapter");
+    assert!(adapter.is_mapped());
+    adapter.set_selected(1);
+    wait(250);
+    let maple: adw::ActionRow = harness.row("Maple");
+    assert!(maple.is_mapped());
+    adapter.set_selected(0);
+    wait(250);
+    let campus: adw::ActionRow = harness.row("Campus");
+    assert!(campus.is_mapped() && !campus.is_sensitive());
 }
 
 #[test]
@@ -410,20 +426,13 @@ fn a_network_opens_in_a_dialog_and_forgetting_it_closes_the_dialog() {
     wait(400);
     let dialog = harness.dialog().expect("a dialog");
     assert_eq!(dialog.title(), "Birch");
-    let mut forget = None;
-    descend(dialog.upcast_ref(), &mut |widget| {
-        if let Some(row) = widget.downcast_ref::<adw::ButtonRow>()
-            && row.title() == "Forget Network"
-        {
-            forget = Some(row.clone());
-        }
-        true
-    });
-    forget
-        .expect("the button")
-        .emit_by_name::<()>("activated", &[]);
-    wait(600);
-    assert!(harness.dialog().is_none());
+    for response in ["Cancel", "Forget"] {
+        harness.answer("Forget Network", "“Birch”", response);
+        wait(300);
+        assert_eq!(harness.dialog().is_some(), response == "Cancel");
+    }
+    let birch: adw::ActionRow = harness.row("Birch");
+    assert_eq!(birch.subtitle().as_deref(), Some(""));
 }
 
 #[test]
@@ -458,21 +467,7 @@ fn a_nearby_device_is_paired_and_forgetting_it_asks_first() {
     wait(400);
     assert_eq!(harness.dialog().expect("a dialog").title(), "Phone");
     for response in ["Cancel", "Forget"] {
-        let forget: adw::ButtonRow = harness.row("Forget Device");
-        forget.emit_by_name::<()>("activated", &[]);
-        wait(400);
-        let question = harness.dialog().and_downcast::<adw::AlertDialog>();
-        let question = question.expect("a question");
-        assert!(question.body().contains("“Phone”"), "{}", question.body());
-        let mut button = None;
-        descend(question.upcast_ref(), &mut |widget| {
-            let found = widget.downcast_ref::<gtk::Button>();
-            let found = found.filter(|button| button.label().is_some_and(|text| text == response));
-            button = found.cloned().or(button.take());
-            true
-        });
-        button.expect(response).emit_clicked();
-        wait(400);
+        harness.answer("Forget Device", "“Phone”", response);
         assert!(harness.dialog().is_some());
     }
     assert!(
@@ -567,7 +562,6 @@ fn live(user: &str, system: &str) -> Live {
     let harness = Harness::start(Sample {
         on: false,
         compositor: Compositor::Niri,
-        adapters: 1,
     });
     wait(500);
     let answered = || harness.app.model().compositor.notice().is_some();
@@ -801,6 +795,7 @@ fn refusing_to_give_a_location_turns_the_switch_back_on() {
 fn only_finished_pages_are_listed_and_searched() {
     let live = live(CONFIG, "");
     let ready = [
+        Page::Wifi,
         Page::Bluetooth,
         Page::Displays,
         Page::Sound,
@@ -817,14 +812,32 @@ fn only_finished_pages_are_listed_and_searched() {
         Page::Datetime,
         Page::About,
     ];
-    let listed: Vec<Page> = {
-        let app = live.harness.app.model();
-        app.items.iter().map(|(page, _)| *page).collect()
+    let listed = || -> Vec<Page> {
+        let titles = live.harness.app.model().titles();
+        titles.into_iter().map(|(page, _)| page).collect()
     };
-    assert_eq!(listed, ready);
+    let radios = |wifi| {
+        Input::Radios(Radios {
+            wifi,
+            ..rfkill::UNKNOWN
+        })
+    };
+    let opened = |page| {
+        live.harness.send(Input::Open(page, None));
+        live.harness.app.model().current
+    };
+    live.harness.send(radios(false));
+    assert_eq!(listed(), ready[1..]);
     assert_eq!(live.harness.app.model().current, Some(Page::Appearance));
-    live.harness.send(Input::Open(Page::Wifi, None));
+    for page in [Page::Wifi, Page::Network] {
+        assert_eq!(opened(page), Some(Page::Appearance));
+    }
+    live.harness.send(radios(true));
+    assert_eq!(listed(), ready);
+    assert_eq!(opened(Page::Wifi), Some(Page::Wifi));
+    live.harness.send(radios(false));
     assert_eq!(live.harness.app.model().current, Some(Page::Appearance));
+    live.harness.send(radios(true));
     for page in ready {
         let at = live.harness.app.model().item(page).expect("listed").index();
         live.harness.send(Input::Picked(at));

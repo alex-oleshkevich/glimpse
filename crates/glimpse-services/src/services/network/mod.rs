@@ -176,6 +176,7 @@ impl std::fmt::Debug for Share {
 pub struct Saved {
     pub id: NetworkId,
     pub name: Option<String>,
+    pub ssid: Option<String>,
     pub kind: String,
     pub uuid: Option<String>,
     pub security: nm::Security,
@@ -1318,6 +1319,7 @@ impl Network {
             .map(|(path, profile)| Saved {
                 id: NetworkId::new(path.clone()),
                 name: profile.id.clone(),
+                ssid: profile.ssid.clone(),
                 kind: profile.kind.clone().unwrap_or_default(),
                 uuid: profile.uuid.clone(),
                 security: nm::Security::of_profile(profile.key_mgmt.as_deref()),

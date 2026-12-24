@@ -182,7 +182,7 @@ impl SimpleComponent for Network {
         });
         let output = sender.output_sender().clone();
         let dialog = root.wired_dialog.clone();
-        ip!(root).connect(move || {
+        ip!(root).connect(move |_| {
             dialog.close();
             let _ = output.send(Output::Toast(gettext("IP settings applied")));
         });

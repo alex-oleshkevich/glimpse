@@ -357,4 +357,18 @@ the signatures under New and Changed.
 
 ## Deviations
 
-None yet.
+**6A**
+
+- `Hotspot { profile, name, device, failure }`: `device` replaces `active`, because the list is hidden only on the adapter that runs the
+  hotspot; `failure` says under the row why it did not start.
+- `Change::Addresses` is written field by field on what is saved at that moment, without the version number NetworkManager offers.
+- `glimpse_dbus::signals_of` is the ordered stream; Bluetooth and network share it. `glimpse-8v5tw` can use it.
+- AC 6 holds for a profile that belongs to no adapter. NetworkManager ties a new one to the adapter it was made on, so on the other
+  adapter the network asks for its password again, and both stay connected. GNOME Settings behaves the same.
+- A row now also keeps its spinner while the password is asked for again, in the panel too: NetworkManager drops the access point then.
+- A hidden network has a row with a spinner while it connects. Trying it again uses the saved profile, or each try would add one.
+- The first scan has a spinner for 10 s, later ones have none.
+- With two adapters and none picked, the one shown first stays until it is gone. NetworkManager's choice moves with every disconnect.
+- AC 14 also marks a DNS server whose family is Off or Custom. NetworkManager drops it or refuses the whole change.
+- `nm-connection-editor` goes to the optional packages with 6B, which is the part that opens it.
+- A password prompt that stays after NetworkManager gave up is a fault of `glimpse-agents` and filed on its own.

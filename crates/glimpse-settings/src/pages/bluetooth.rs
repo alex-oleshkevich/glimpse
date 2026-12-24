@@ -12,10 +12,11 @@ use glimpse_services::{
 };
 use relm4::prelude::*;
 
-use super::{Output, arrange, later, offer, open_filled};
+use super::{Output, arrange, attempt, later, offer, open_filled};
 use crate::bind::{Bindings, fill};
 use crate::item::{Event, Item, List};
-use crate::live::{Latest, SETTLE, follow, on_first_map};
+use crate::live::{Latest, SETTLE, each, follow, on_first_map};
+use crate::rfkill::{self, Radios};
 use crate::ui::ui;
 
 const CONNECT_MS: u64 = 1600;
@@ -92,6 +93,7 @@ pub struct Bluetooth {
     handle: Option<BluetoothHandle>,
     health: ServiceState,
     state: BluetoothState,
+    radios: Radios,
     scan: Scan,
     asked: u64,
     latest: Latest<Switch, bool>,
@@ -109,6 +111,8 @@ pub struct Bluetooth {
 pub enum Input {
     Shown(bool),
     State(BluetoothHandle, BluetoothState, ServiceState),
+    Radios(Radios),
+    Unblock,
     Refresh,
     Scanned(u64, bool),
     Adapter(u32),
@@ -235,6 +239,9 @@ impl SimpleComponent for Bluetooth {
                 set_title: &model.notice().unwrap_or_default(),
                 #[watch]
                 set_revealed: model.notice().is_some(),
+                #[watch]
+                set_button_label: model.unblockable().then(|| gettext("Unblock")).as_deref(),
+                connect_button_clicked => Input::Unblock,
             },
             #[template_child]
             content {
@@ -378,6 +385,7 @@ impl SimpleComponent for Bluetooth {
                 false => ServiceState::Running,
             },
             state: BluetoothState::default(),
+            radios: rfkill::UNKNOWN,
             scan: Scan::Idle,
             asked: 0,
             latest: Latest::default(),
@@ -396,6 +404,10 @@ impl SimpleComponent for Bluetooth {
             let input = sender.input_sender().clone();
             let config = bindings.store().config();
             on_first_map(&*root, move || {
+                let radios = input.clone();
+                relm4::spawn(each(rfkill::radios(), move |now| {
+                    radios.send(Input::Radios(*now)).is_ok()
+                }));
                 follow::<glimpse_services::Bluetooth>(
                     (*config).clone(),
                     |_| (),
@@ -422,6 +434,12 @@ impl SimpleComponent for Bluetooth {
                 self.handle = Some(handle);
                 self.health = health;
                 self.take(state);
+            }
+            Input::Radios(radios) => self.radios = radios,
+            Input::Unblock => {
+                let work = async { Ok(rfkill::block(rfkill::Kind::Bluetooth, false).await?) };
+                let failed = gettext("Could not switch Bluetooth");
+                attempt(sender.output_sender(), None, failed, work);
             }
             Input::Refresh => {}
             Input::Scanned(asked, refused) => {
@@ -540,6 +558,12 @@ impl Bluetooth {
                 Some(_) => None,
             },
         }
+    }
+
+    fn unblockable(&self) -> bool {
+        self.radios.bluetooth
+            && self.health == ServiceState::Running
+            && self.power() == Some(Power::Blocked)
     }
 
     fn scanning(&self) -> bool {

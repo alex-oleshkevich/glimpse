@@ -172,7 +172,6 @@ $SettingsDialog wired_dialog {
 
     Adw.EntryRow ip_netmask {
       title: _("Netmask");
-      text: "255.255.255.0";
     }
 
     Adw.EntryRow ip_gateway {
@@ -203,7 +202,6 @@ $SettingsDialog wired_dialog {
       model: Gtk.StringList {
         strings [
           _("Automatic"),
-          _("Manual"),
           _("Off"),
         ]
       };
@@ -215,6 +213,7 @@ $SettingsDialog wired_dialog {
 
       model: Gtk.StringList {
         strings [
+          _("Default"),
           _("Permanent"),
           _("Random"),
           _("Stable per Network"),

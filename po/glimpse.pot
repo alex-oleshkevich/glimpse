@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-24 14:31+0100\n"
+"POT-Creation-Date: 2026-12-24 18:36+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -28,7 +28,7 @@ msgstr ""
 
 #: crates/glimpse-agents/blueprints/agent_dialog.blp:63
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:262
-#: crates/glimpse-panel/src/applets/network/render.rs:278
+#: crates/glimpse-panel/src/applets/network/render.rs:263
 #: crates/glimpse-widgets/blueprints/network_row.blp:25
 msgid "Connect automatically"
 msgstr ""
@@ -44,8 +44,8 @@ msgstr ""
 #: crates/glimpse-agents/src/app/view.rs:40
 #: crates/glimpse-agents/src/session.rs:73 crates/glimpse-panel/src/app.rs:478
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:99
-#: crates/glimpse-settings/blueprints/bluetooth_forget.blp:10
 #: crates/glimpse-settings/blueprints/displays.blp:9
+#: crates/glimpse-settings/blueprints/remove.blp:9
 #: crates/glimpse-settings/blueprints/settings_dialog.blp:13
 #: crates/glimpse-shot/src/gui/result.rs:980
 #: crates/glimpse-widgets/blueprints/bluetooth_popover.blp:112
@@ -65,7 +65,8 @@ msgstr ""
 #: crates/glimpse-agents/src/app/view.rs:57
 #: crates/glimpse-agents/src/app/view.rs:86
 #: crates/glimpse-agents/src/app/view.rs:106
-#: crates/glimpse-settings/blueprints/wifi_hotspot.blp:18
+#: crates/glimpse-settings/blueprints/wifi_hotspot.blp:17
+#: crates/glimpse-settings/blueprints/wifi_share.blp:32
 #: crates/glimpse-widgets/blueprints/password_prompt.blp:27
 msgid "Password"
 msgstr ""
@@ -106,12 +107,12 @@ msgstr ""
 #: crates/glimpse-agents/src/app/view.rs:107
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:248
 #: crates/glimpse-panel/src/applets/network/indicator.rs:192
-#: crates/glimpse-panel/src/applets/network/render.rs:250
+#: crates/glimpse-panel/src/applets/network/render.rs:235
 #: crates/glimpse-settings/blueprints/bluetooth.blp:112
-#: crates/glimpse-settings/blueprints/wifi.blp:114
+#: crates/glimpse-settings/blueprints/wifi.blp:124
 #: crates/glimpse-settings/blueprints/wifi_hidden.blp:6
-#: crates/glimpse-settings/src/pages/bluetooth.rs:366
-#: crates/glimpse-settings/src/pages/wifi.rs:262
+#: crates/glimpse-settings/src/pages/bluetooth.rs:359
+#: crates/glimpse-settings/src/pages/wifi.rs:462
 #: crates/glimpse-widgets/blueprints/network_popover.blp:164
 msgid "Connect"
 msgstr ""
@@ -207,7 +208,7 @@ msgstr ""
 
 #: crates/glimpse-agents/src/obex/notify.rs:69
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:220
-#: crates/glimpse-panel/src/applets/network/render.rs:103
+#: crates/glimpse-panel/src/applets/network/render.rs:88
 #: crates/glimpse-widgets/blueprints/removable_device.blp:30
 msgid "Open"
 msgstr ""
@@ -478,8 +479,8 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/display/indicator.rs:410
 #: crates/glimpse-panel/src/applets/display/indicator.rs:421
 #: crates/glimpse-panel/src/applets/idle/keep_awake.rs:126
-#: crates/glimpse-panel/src/applets/network/render.rs:97
 #: crates/glimpse-panel/src/applets/privacy/indicator.rs:169
+#: crates/glimpse-services/src/services/network/failure.rs:42
 msgid "That did not work."
 msgstr ""
 
@@ -621,7 +622,8 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/display/indicator.rs:399
 #: crates/glimpse-panel/src/applets/network/indicator.rs:372
 #: crates/glimpse-panel/src/applets/privacy/indicator.rs:105
-#: crates/glimpse-settings/src/pages/bluetooth.rs:722
+#: crates/glimpse-settings/src/pages/bluetooth.rs:732
+#: crates/glimpse-settings/src/pages/wifi.rs:962
 msgid "Could not change that setting"
 msgstr ""
 
@@ -700,7 +702,8 @@ msgid "Unknown application"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/bluetooth/indicator.rs:79
-#: crates/glimpse-settings/src/pages/bluetooth.rs:721
+#: crates/glimpse-settings/src/pages/bluetooth.rs:441
+#: crates/glimpse-settings/src/pages/bluetooth.rs:731
 msgid "Could not switch Bluetooth"
 msgstr ""
 
@@ -785,7 +788,8 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:97
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:291
-#: crates/glimpse-settings/blueprints/bluetooth_forget.blp:11
+#: crates/glimpse-settings/src/pages/bluetooth.rs:823
+#: crates/glimpse-settings/src/pages/wifi.rs:651
 msgid "Forget"
 msgstr ""
 
@@ -819,7 +823,7 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:231
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:202
 #: crates/glimpse-panel/src/applets/clipboard/indicator.rs:218
-#: crates/glimpse-panel/src/applets/network/render.rs:323
+#: crates/glimpse-panel/src/applets/network/render.rs:308
 msgid "Type"
 msgstr ""
 
@@ -837,9 +841,9 @@ msgid "Codec"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:246
-#: crates/glimpse-panel/src/applets/network/render.rs:242
-#: crates/glimpse-settings/src/pages/bluetooth.rs:365
-#: crates/glimpse-settings/src/pages/wifi.rs:261
+#: crates/glimpse-panel/src/applets/network/render.rs:227
+#: crates/glimpse-settings/src/pages/bluetooth.rs:358
+#: crates/glimpse-settings/src/pages/wifi.rs:461
 msgid "Disconnect"
 msgstr ""
 
@@ -1319,7 +1323,7 @@ msgstr ""
 #: crates/glimpse-settings/blueprints/keyboard.blp:111
 #: crates/glimpse-settings/blueprints/wallpaper.blp:121
 #: crates/glimpse-settings/blueprints/wifi_hidden.blp:19
-#: crates/glimpse-settings/src/pages/wifi.rs:234
+#: crates/glimpse-settings/src/pages/wifi.rs:272
 msgid "None"
 msgstr ""
 
@@ -1333,20 +1337,21 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/network/indicator.rs:42
 #: crates/glimpse-settings/blueprints/wifi_hidden.blp:21
-#: crates/glimpse-settings/src/pages/wifi.rs:233
+#: crates/glimpse-settings/src/pages/wifi.rs:277
 msgid "WPA3 Personal"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/network/indicator.rs:79
-#: crates/glimpse-settings/blueprints/wifi.blp:77
+#: crates/glimpse-settings/blueprints/wifi.blp:79
 #: crates/glimpse-settings/blueprints/window.blp:77
 #: crates/glimpse-settings/src/pages/panel.rs:141
+#: crates/glimpse-settings/src/pages/wifi.rs:258
 #: crates/glimpse-widgets/blueprints/places_popover.blp:51
 msgid "Network"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/network/indicator.rs:151
-#: crates/glimpse-settings/blueprints/wifi.blp:24
+#: crates/glimpse-settings/blueprints/wifi.blp:22
 #: crates/glimpse-settings/blueprints/window.blp:72
 #: crates/glimpse-widgets/blueprints/network_popover.blp:16
 #: crates/glimpse-widgets/blueprints/network_popover.blp:54
@@ -1374,6 +1379,7 @@ msgid "VPN is connected"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/network/indicator.rs:262
+#: crates/glimpse-settings/src/pages/wifi.rs:960
 msgid "Could not switch Wi-Fi"
 msgstr ""
 
@@ -1414,7 +1420,7 @@ msgid "Wi-Fi is off"
 msgstr ""
 
 #: crates/glimpse-panel/src/applets/network/render.rs:37
-#: crates/glimpse-panel/src/applets/network/render.rs:127
+#: crates/glimpse-panel/src/applets/network/render.rs:112
 msgid "Unnamed network"
 msgstr ""
 
@@ -1441,105 +1447,69 @@ msgstr ""
 msgid "VPN: {vpn}"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/network/render.rs:88
-msgid "That network needs a password."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/network/render.rs:89
-msgid "The password was not accepted."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/network/render.rs:90
-msgid "That network is no longer in range."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/network/render.rs:91
-msgid "The connection timed out."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/network/render.rs:92
-msgid "The connection could not be configured."
-msgstr ""
-
 #: crates/glimpse-panel/src/applets/network/render.rs:93
-msgid "The connection was dropped."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/network/render.rs:94
-msgid "That network has been forgotten."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/network/render.rs:95
-msgid "There is no network device to use."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/network/render.rs:96
-msgid "NetworkManager refused that."
-msgstr ""
-
-#: crates/glimpse-panel/src/applets/network/render.rs:108
+#: crates/glimpse-settings/src/pages/wifi.rs:278
 msgid "Enterprise"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/network/render.rs:109
+#: crates/glimpse-panel/src/applets/network/render.rs:94
 msgid "Open, encrypted"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/network/render.rs:206
+#: crates/glimpse-panel/src/applets/network/render.rs:191
 #: crates/glimpse-panel/src/applets/network/render/tests.rs:281
 msgid "{count} more network"
 msgid_plural "{count} more networks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/glimpse-panel/src/applets/network/render.rs:232
+#: crates/glimpse-panel/src/applets/network/render.rs:217
 #: crates/glimpse-panel/src/applets/next_event/render.rs:252
 #: crates/glimpse-panel/src/applets/printing/render.rs:133
 #: crates/glimpse-panel/src/applets/printing/render.rs:332
 #: crates/glimpse-panel/src/applets/printing/render/tests.rs:374
 #: crates/glimpse-settings/blueprints/bluetooth.blp:65
 #: crates/glimpse-settings/blueprints/network.blp:123
-#: crates/glimpse-settings/blueprints/wifi.blp:96
+#: crates/glimpse-settings/blueprints/wifi.blp:98
 #: crates/glimpse-widgets/src/display_list/mod.rs:157
 msgid "Status"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/network/render.rs:234
+#: crates/glimpse-panel/src/applets/network/render.rs:219
 msgid "Metered"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/network/render.rs:238
+#: crates/glimpse-panel/src/applets/network/render.rs:223
 msgid "IP address"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/network/render.rs:265
-#: crates/glimpse-settings/blueprints/wifi.blp:104
+#: crates/glimpse-panel/src/applets/network/render.rs:250
+#: crates/glimpse-settings/blueprints/wifi.blp:114
 #: crates/glimpse-settings/blueprints/wifi_hidden.blp:15
 msgid "Security"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/network/render.rs:266
-#: crates/glimpse-settings/blueprints/wifi_hotspot.blp:22
+#: crates/glimpse-panel/src/applets/network/render.rs:251
 msgid "Band"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/network/render.rs:293
+#: crates/glimpse-panel/src/applets/network/render.rs:278
 #: crates/glimpse-widgets/blueprints/network_row.blp:34
 msgid "Forget this network"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/network/render.rs:305
+#: crates/glimpse-panel/src/applets/network/render.rs:290
 #: crates/glimpse-settings/src/pages/network.rs:245
 msgid "Cable unplugged"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/network/render.rs:313
+#: crates/glimpse-panel/src/applets/network/render.rs:298
 #: crates/glimpse-settings/blueprints/keyboard.blp:68
 #: crates/glimpse-settings/blueprints/network.blp:127
 msgid "Speed"
 msgstr ""
 
-#: crates/glimpse-panel/src/applets/network/render.rs:314
+#: crates/glimpse-panel/src/applets/network/render.rs:299
 msgid "{speed} Mb/s"
 msgstr ""
 
@@ -1960,6 +1930,7 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/printing/render.rs:213
 #: crates/glimpse-settings/blueprints/displays.blp:136
+#: crates/glimpse-settings/src/ip.rs:82
 #: crates/glimpse-settings/src/pages/power.rs:90
 msgid "Custom"
 msgstr ""
@@ -2496,6 +2467,42 @@ msgstr ""
 msgid "Bluetooth could not complete that."
 msgstr ""
 
+#: crates/glimpse-services/src/services/network/failure.rs:33
+msgid "That network needs a password."
+msgstr ""
+
+#: crates/glimpse-services/src/services/network/failure.rs:34
+msgid "The password was not accepted."
+msgstr ""
+
+#: crates/glimpse-services/src/services/network/failure.rs:35
+msgid "That network is no longer in range."
+msgstr ""
+
+#: crates/glimpse-services/src/services/network/failure.rs:36
+msgid "The connection timed out."
+msgstr ""
+
+#: crates/glimpse-services/src/services/network/failure.rs:37
+msgid "The connection could not be configured."
+msgstr ""
+
+#: crates/glimpse-services/src/services/network/failure.rs:38
+msgid "The connection was dropped."
+msgstr ""
+
+#: crates/glimpse-services/src/services/network/failure.rs:39
+msgid "That network has been forgotten."
+msgstr ""
+
+#: crates/glimpse-services/src/services/network/failure.rs:40
+msgid "There is no network device to use."
+msgstr ""
+
+#: crates/glimpse-services/src/services/network/failure.rs:41
+msgid "NetworkManager refused that."
+msgstr ""
+
 #: crates/glimpse-settings/blueprints/about.blp:38
 msgid "Device Name"
 msgstr ""
@@ -2548,6 +2555,8 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:43
 #: crates/glimpse-settings/blueprints/accessibility.blp:53
+#: crates/glimpse-settings/blueprints/network.blp:216
+#: crates/glimpse-settings/blueprints/wifi.blp:212
 #: crates/glimpse-settings/src/pages/appearance.rs:248
 #: crates/glimpse-settings/src/pages/appearance.rs:277
 msgid "Default"
@@ -2781,7 +2790,7 @@ msgid "Add App"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/bluetooth.blp:14
-#: crates/glimpse-settings/blueprints/wifi.blp:16
+#: crates/glimpse-settings/blueprints/wifi.blp:14
 msgid "Adapter"
 msgstr ""
 
@@ -2807,14 +2816,15 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/bluetooth.blp:48
 #: crates/glimpse-settings/blueprints/bluetooth.blp:71
-#: crates/glimpse-settings/blueprints/wifi.blp:42
+#: crates/glimpse-settings/blueprints/wifi.blp:39
+#: crates/glimpse-settings/blueprints/wifi.blp:104
 msgid "Working"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/bluetooth.blp:94
 #: crates/glimpse-settings/blueprints/network.blp:170
 #: crates/glimpse-settings/blueprints/vpn.blp:25
-#: crates/glimpse-settings/blueprints/wifi.blp:157
+#: crates/glimpse-settings/blueprints/wifi.blp:166
 msgid "Address"
 msgstr ""
 
@@ -2827,7 +2837,7 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/bluetooth.blp:105
 #: crates/glimpse-settings/blueprints/network.blp:141
-#: crates/glimpse-settings/blueprints/wifi.blp:120
+#: crates/glimpse-settings/blueprints/wifi.blp:130
 msgid "Connect Automatically"
 msgstr ""
 
@@ -2837,10 +2847,6 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/bluetooth.blp:118
 msgid "Forget Device"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/bluetooth_forget.blp:5
-msgid "Forget This Device?"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/changed.blp:5
@@ -2889,9 +2895,9 @@ msgstr ""
 #: crates/glimpse-settings/blueprints/network.blp:27
 #: crates/glimpse-settings/blueprints/network.blp:51
 #: crates/glimpse-settings/blueprints/network.blp:160
-#: crates/glimpse-settings/blueprints/network.blp:207
-#: crates/glimpse-settings/blueprints/wifi.blp:147
-#: crates/glimpse-settings/blueprints/wifi.blp:194
+#: crates/glimpse-settings/blueprints/network.blp:205
+#: crates/glimpse-settings/blueprints/wifi.blp:156
+#: crates/glimpse-settings/blueprints/wifi.blp:201
 #: crates/glimpse-settings/src/pages/displays.rs:661
 #: crates/glimpse-settings/src/pages/network.rs:247
 #: crates/glimpse-settings/src/pages/power.rs:96
@@ -2998,7 +3004,7 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/displays.blp:15
 #: crates/glimpse-settings/blueprints/network.blp:113
-#: crates/glimpse-settings/blueprints/wifi.blp:86
+#: crates/glimpse-settings/blueprints/wifi.blp:88
 msgid "Apply"
 msgstr ""
 
@@ -3474,9 +3480,8 @@ msgstr ""
 #: crates/glimpse-settings/blueprints/mouse.blp:154
 #: crates/glimpse-settings/blueprints/mouse.blp:166
 #: crates/glimpse-settings/blueprints/network.blp:52
-#: crates/glimpse-settings/blueprints/network.blp:205
-#: crates/glimpse-settings/blueprints/wifi.blp:192
-#: crates/glimpse-settings/blueprints/wifi_hotspot.blp:26
+#: crates/glimpse-settings/blueprints/network.blp:204
+#: crates/glimpse-settings/blueprints/wifi.blp:200
 msgid "Automatic"
 msgstr ""
 
@@ -3558,9 +3563,7 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/network.blp:53
 #: crates/glimpse-settings/blueprints/network.blp:159
-#: crates/glimpse-settings/blueprints/network.blp:206
-#: crates/glimpse-settings/blueprints/wifi.blp:146
-#: crates/glimpse-settings/blueprints/wifi.blp:193
+#: crates/glimpse-settings/blueprints/wifi.blp:155
 msgid "Manual"
 msgstr ""
 
@@ -3598,8 +3601,8 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/network.blp:131
 #: crates/glimpse-settings/blueprints/network.blp:151
-#: crates/glimpse-settings/blueprints/wifi.blp:108
-#: crates/glimpse-settings/blueprints/wifi.blp:138
+#: crates/glimpse-settings/blueprints/wifi.blp:118
+#: crates/glimpse-settings/blueprints/wifi.blp:147
 msgid "IP Address"
 msgstr ""
 
@@ -3608,82 +3611,82 @@ msgid "Hardware Address"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/network.blp:146
-#: crates/glimpse-settings/blueprints/wifi.blp:125
+#: crates/glimpse-settings/blueprints/wifi.blp:134
 msgid "Metered Connection"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/network.blp:154
-#: crates/glimpse-settings/blueprints/wifi.blp:141
+#: crates/glimpse-settings/blueprints/wifi.blp:150
 msgid "IPv4"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/network.blp:158
-#: crates/glimpse-settings/blueprints/wifi.blp:145
+#: crates/glimpse-settings/blueprints/wifi.blp:154
 msgid "Automatic (DHCP)"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/network.blp:174
-#: crates/glimpse-settings/blueprints/wifi.blp:161
+#: crates/glimpse-settings/blueprints/wifi.blp:170
 msgid "Netmask"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/network.blp:179
-#: crates/glimpse-settings/blueprints/wifi.blp:166
+#: crates/glimpse-settings/blueprints/network.blp:178
+#: crates/glimpse-settings/blueprints/wifi.blp:174
 msgid "Gateway"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/network.blp:184
-#: crates/glimpse-settings/blueprints/wifi.blp:171
+#: crates/glimpse-settings/blueprints/network.blp:183
+#: crates/glimpse-settings/blueprints/wifi.blp:179
 msgid "DNS"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/network.blp:185
-#: crates/glimpse-settings/blueprints/wifi.blp:172
+#: crates/glimpse-settings/blueprints/network.blp:184
+#: crates/glimpse-settings/blueprints/wifi.blp:180
 msgid "Separate several servers with commas"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/network.blp:188
-#: crates/glimpse-settings/blueprints/wifi.blp:175
+#: crates/glimpse-settings/blueprints/network.blp:187
+#: crates/glimpse-settings/blueprints/wifi.blp:183
 msgid "Automatic DNS"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/network.blp:193
-#: crates/glimpse-settings/blueprints/wifi.blp:180
+#: crates/glimpse-settings/blueprints/network.blp:192
+#: crates/glimpse-settings/blueprints/wifi.blp:188
 msgid "DNS Servers"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/network.blp:198
-#: crates/glimpse-settings/blueprints/wifi.blp:185
+#: crates/glimpse-settings/blueprints/network.blp:197
+#: crates/glimpse-settings/blueprints/wifi.blp:193
 msgid "Advanced"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/network.blp:201
-#: crates/glimpse-settings/blueprints/wifi.blp:188
+#: crates/glimpse-settings/blueprints/network.blp:200
+#: crates/glimpse-settings/blueprints/wifi.blp:196
 msgid "IPv6"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/network.blp:213
-#: crates/glimpse-settings/blueprints/wifi.blp:200
+#: crates/glimpse-settings/blueprints/network.blp:211
+#: crates/glimpse-settings/blueprints/wifi.blp:207
 msgid "MAC Address"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/network.blp:214
-#: crates/glimpse-settings/blueprints/wifi.blp:201
+#: crates/glimpse-settings/blueprints/network.blp:212
+#: crates/glimpse-settings/blueprints/wifi.blp:208
 msgid "A random address makes the device harder to track"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/network.blp:218
-#: crates/glimpse-settings/blueprints/wifi.blp:205
+#: crates/glimpse-settings/blueprints/network.blp:217
+#: crates/glimpse-settings/blueprints/wifi.blp:213
 msgid "Permanent"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/network.blp:219
-#: crates/glimpse-settings/blueprints/wifi.blp:206
+#: crates/glimpse-settings/blueprints/network.blp:218
+#: crates/glimpse-settings/blueprints/wifi.blp:214
 msgid "Random"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/network.blp:220
-#: crates/glimpse-settings/blueprints/wifi.blp:207
+#: crates/glimpse-settings/blueprints/network.blp:219
+#: crates/glimpse-settings/blueprints/wifi.blp:215
 msgid "Stable per Network"
 msgstr ""
 
@@ -4185,6 +4188,17 @@ msgstr ""
 msgid "Fahrenheit"
 msgstr ""
 
+#: crates/glimpse-settings/blueprints/remove.blp:10
+#: crates/glimpse-settings/src/pages/apps.rs:414
+#: crates/glimpse-settings/src/pages/keyboard.rs:340
+#: crates/glimpse-settings/src/pages/network.rs:333
+#: crates/glimpse-settings/src/pages/panel.rs:496
+#: crates/glimpse-settings/src/pages/power.rs:740
+#: crates/glimpse-settings/src/pages/shortcuts.rs:487
+#: crates/glimpse-settings/src/pages/windows.rs:118
+msgid "Remove"
+msgstr ""
+
 #: crates/glimpse-settings/blueprints/services.blp:11
 #: crates/glimpse-settings/blueprints/services.blp:39
 msgid "Weather and Location"
@@ -4455,7 +4469,7 @@ msgid "Use a Different Wallpaper Here"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/wallpaper.blp:52
-#: crates/glimpse-settings/src/pages/mod.rs:428
+#: crates/glimpse-settings/src/pages/mod.rs:453
 msgid "Pictures"
 msgstr ""
 
@@ -4514,61 +4528,64 @@ msgstr ""
 msgid "Separate Background in the Overview"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wifi.blp:10
-msgid "Turn Off"
-msgstr ""
-
-#: crates/glimpse-settings/blueprints/wifi.blp:29
+#: crates/glimpse-settings/blueprints/wifi.blp:26
 msgid "Airplane Mode"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wifi.blp:30
+#: crates/glimpse-settings/blueprints/wifi.blp:27
 msgid "Turns off Wi-Fi and Bluetooth"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wifi.blp:35
+#: crates/glimpse-settings/blueprints/wifi.blp:32
 msgid "Networks"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wifi.blp:49
-#: crates/glimpse-settings/blueprints/wifi.blp:66
+#: crates/glimpse-settings/blueprints/wifi.blp:46
+#: crates/glimpse-settings/blueprints/wifi.blp:68
 msgid "Saved Networks"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wifi.blp:53
+#: crates/glimpse-settings/blueprints/wifi.blp:50
 msgid "Connect to Hidden Network…"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wifi.blp:58
+#: crates/glimpse-settings/blueprints/wifi.blp:55
 msgid "Turn On Hotspot…"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wifi.blp:100
+#: crates/glimpse-settings/blueprints/wifi.blp:60
+msgid "Share Hotspot…"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/wifi.blp:110
 msgid "Signal"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wifi.blp:126
+#: crates/glimpse-settings/blueprints/wifi.blp:135
 msgid "Apps and updates use less data"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wifi.blp:132
+#: crates/glimpse-settings/blueprints/wifi.blp:141
 msgid "Share…"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wifi.blp:215
+#: crates/glimpse-settings/blueprints/wifi.blp:223
 msgid "Forget Network"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/wifi_hidden.blp:5
+#: crates/glimpse-settings/src/pages/wifi.rs:253
 msgid "Hidden Network"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/wifi_hidden.blp:11
 #: crates/glimpse-settings/blueprints/wifi_hotspot.blp:13
+#: crates/glimpse-settings/blueprints/wifi_share.blp:28
 msgid "Network Name"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/wifi_hidden.blp:20
+#: crates/glimpse-settings/src/pages/wifi.rs:276
 msgid "WPA2 Personal"
 msgstr ""
 
@@ -4581,19 +4598,25 @@ msgid "Turn On"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/wifi_hotspot.blp:10
-msgid "Wi-Fi disconnects while the hotspot is on"
+msgid ""
+"Wi-Fi disconnects while the hotspot is on. The password needs at least 8 "
+"characters."
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wifi_hotspot.blp:27
-msgid "2.4 GHz"
+#: crates/glimpse-settings/blueprints/wifi_share.blp:5
+msgid "Share Network"
 msgstr ""
 
-#: crates/glimpse-settings/blueprints/wifi_hotspot.blp:28
-msgid "5 GHz"
+#: crates/glimpse-settings/blueprints/wifi_share.blp:9
+msgid "Scan this code with a phone to join"
+msgstr ""
+
+#: crates/glimpse-settings/blueprints/wifi_share.blp:17
+msgid "QR code"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/window.blp:22
-#: crates/glimpse-settings/src/app.rs:76 crates/glimpse-settings/src/app.rs:314
+#: crates/glimpse-settings/src/app.rs:79 crates/glimpse-settings/src/app.rs:335
 msgid "Settings"
 msgstr ""
 
@@ -4794,36 +4817,36 @@ msgstr ""
 msgid "Show Notifications"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:146
+#: crates/glimpse-settings/src/app.rs:153
 #: crates/glimpse-settings/src/compositor.rs:347
 #: crates/glimpse-settings/src/pages/power.rs:609
 msgid "The setting was not saved"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:336
+#: crates/glimpse-settings/src/app.rs:358
 #: crates/glimpse-wallpaper/src/portal/notify.rs:145
 #: crates/glimpse-widgets/blueprints/shot_shortcuts.blp:107
 msgid "Undo"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:344
-#: crates/glimpse-settings/src/app.rs:359
+#: crates/glimpse-settings/src/app.rs:366
+#: crates/glimpse-settings/src/app.rs:381
 msgid "Nothing to reset on this page"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:352
+#: crates/glimpse-settings/src/app.rs:374
 msgid "Your configuration can’t be changed right now"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:365
+#: crates/glimpse-settings/src/app.rs:387
 msgid "Page reset"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:395
+#: crates/glimpse-settings/src/app.rs:417
 msgid "Reset"
 msgstr ""
 
-#: crates/glimpse-settings/src/app.rs:409
+#: crates/glimpse-settings/src/app.rs:431
 msgid "Nothing changed"
 msgstr ""
 
@@ -4995,69 +5018,67 @@ msgstr ""
 msgid "Search apps"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/apps.rs:414
-#: crates/glimpse-settings/src/pages/keyboard.rs:340
-#: crates/glimpse-settings/src/pages/network.rs:333
-#: crates/glimpse-settings/src/pages/panel.rs:496
-#: crates/glimpse-settings/src/pages/power.rs:740
-#: crates/glimpse-settings/src/pages/shortcuts.rs:487
-#: crates/glimpse-settings/src/pages/windows.rs:118
-msgid "Remove"
-msgstr ""
-
 #: crates/glimpse-settings/src/pages/apps.rs:421
 msgid "No apps start at login"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:215
+#: crates/glimpse-settings/src/pages/bluetooth.rs:217
 msgid "Turns off after {minutes} minute"
 msgid_plural "Turns off after {minutes} minutes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:547
+#: crates/glimpse-settings/src/pages/bluetooth.rs:243
+msgid "Unblock"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/bluetooth.rs:551
 msgid "The Bluetooth service isn't running"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:550
+#: crates/glimpse-settings/src/pages/bluetooth.rs:554
 msgid "No Bluetooth adapter found"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:552
+#: crates/glimpse-settings/src/pages/bluetooth.rs:556
 msgid "Bluetooth is blocked by airplane mode or a switch on this computer"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:578
+#: crates/glimpse-settings/src/pages/bluetooth.rs:588
 #: crates/glimpse-settings/src/pages/network.rs:246
-#: crates/glimpse-settings/src/pages/wifi.rs:459
-#: crates/glimpse-settings/src/pages/wifi.rs:494
+#: crates/glimpse-settings/src/pages/wifi.rs:841
+#: crates/glimpse-settings/src/pages/wifi.rs:1135
 msgid "Connected"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:579
-#: crates/glimpse-settings/src/pages/wifi.rs:461
+#: crates/glimpse-settings/src/pages/bluetooth.rs:589
+#: crates/glimpse-settings/src/pages/wifi.rs:842
 msgid "Not Connected"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:755
+#: crates/glimpse-settings/src/pages/bluetooth.rs:765
 msgid "Could not change the name"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:810
+#: crates/glimpse-settings/src/pages/bluetooth.rs:819
 msgid ""
 "To use “{name}” again, you will have to pair it, with the device in pairing "
 "mode."
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:866
+#: crates/glimpse-settings/src/pages/bluetooth.rs:823
+msgid "Forget This Device?"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/bluetooth.rs:876
 msgid "No paired devices"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:870
+#: crates/glimpse-settings/src/pages/bluetooth.rs:880
 msgid "Looking for devices…"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/bluetooth.rs:871
+#: crates/glimpse-settings/src/pages/bluetooth.rs:881
 msgid "No devices found"
 msgstr ""
 
@@ -5161,16 +5182,16 @@ msgstr ""
 msgid "The screen could not be locked"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:179
+#: crates/glimpse-settings/src/pages/mod.rs:182
 msgid "Your configuration has an error"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:180
+#: crates/glimpse-settings/src/pages/mod.rs:183
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:10
 msgid "Open File"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/mod.rs:183
+#: crates/glimpse-settings/src/pages/mod.rs:186
 msgid "Your configuration is read-only"
 msgstr ""
 
@@ -5179,7 +5200,7 @@ msgid "Turned on in config.kdl"
 msgstr ""
 
 #: crates/glimpse-settings/src/pages/network.rs:187
-#: crates/glimpse-settings/src/pages/wifi.rs:309
+#: crates/glimpse-settings/src/pages/wifi.rs:681
 msgid "IP settings applied"
 msgstr ""
 
@@ -5620,48 +5641,113 @@ msgstr ""
 msgid "Same Picture"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wifi.rs:97
+#: crates/glimpse-settings/src/pages/wifi.rs:263
 msgid "Excellent"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wifi.rs:98
+#: crates/glimpse-settings/src/pages/wifi.rs:264
 msgid "Good"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wifi.rs:99
+#: crates/glimpse-settings/src/pages/wifi.rs:265
 msgid "Fair"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wifi.rs:100
+#: crates/glimpse-settings/src/pages/wifi.rs:266
 msgid "Weak"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wifi.rs:155
+#: crates/glimpse-settings/src/pages/wifi.rs:273
+msgid "Enhanced Open"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:275
+msgid "WPA Personal"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:284
+msgid "USB Wi-Fi ({interface})"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:285
+msgid "Wi-Fi ({interface})"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:649
+msgid "The password and the settings of “{name}” are deleted."
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:651
+msgid "Forget This Network?"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:755
+msgid "This adapter can't run a hotspot"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:757
+msgid "Needs the dnsmasq package"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:771
+msgid "NetworkManager isn't running"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:776
+msgid "NetworkManager doesn't manage this adapter"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:780
+msgid "Wi-Fi is off by a switch on this computer"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:784
 msgid "Hotspot “{name}” is on"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wifi.rs:374
-msgid "Forgot {name}"
+#: crates/glimpse-settings/src/pages/wifi.rs:785
+msgid "Turn Off"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wifi.rs:422
-msgid "Sharing by QR code comes with the Wi-Fi service"
+#: crates/glimpse-settings/src/pages/wifi.rs:788
+msgid "This network needs you to sign in"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wifi.rs:460
-msgid "Connecting"
+#: crates/glimpse-settings/src/pages/wifi.rs:789
+msgid "Sign In"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wifi.rs:495
+#: crates/glimpse-settings/src/pages/wifi.rs:961
+msgid "Could not switch airplane mode"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:1082
+msgid "The password can't be read"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:1137
 #: crates/glimpse-shot/src/gui/overlay.rs:1978
 msgid "Saved"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wifi.rs:501
+#: crates/glimpse-settings/src/pages/wifi.rs:1138
+msgid "Can't be set up here"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:1142
 msgid "Secured"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/wifi.rs:517
+#: crates/glimpse-settings/src/pages/wifi.rs:1195
+#: crates/glimpse-widgets/blueprints/network_popover.blp:85
+msgid "Looking for networks…"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:1196
+msgid "No networks found"
+msgstr ""
+
+#: crates/glimpse-settings/src/pages/wifi.rs:1217
 msgid "No saved networks"
 msgstr ""
 
@@ -5992,10 +6078,6 @@ msgstr ""
 
 #: crates/glimpse-widgets/blueprints/network_popover.blp:66
 msgid "Other networks"
-msgstr ""
-
-#: crates/glimpse-widgets/blueprints/network_popover.blp:85
-msgid "Looking for networks…"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/network_popover.blp:99

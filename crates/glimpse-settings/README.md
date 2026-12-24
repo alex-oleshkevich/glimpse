@@ -34,13 +34,20 @@ and show only with `--sample`, which saves nothing.
   height it opens with.
 - **Reset covers what the page's `Bindings` hold**: config keys, and a `Kept` for a value that lives elsewhere (a
   compositor setting, a font, the shortcuts).
-- **A choice of one is hidden.** `pick_from` fills a device picker and shows it only with two or more.
+- **A choice of one is hidden**: a device picker shows only with two or more.
 - **A row that belongs to a list is an `Item`** shown through `List`. Fixed rows stay in the blueprint.
 - **Building a page touches nothing.** Search and Changed Settings build every page, so a page starts its
   sources in `on_first_map`, on the two bus connections that `live` shares. Only `Compositor` starts with the window,
   for Changed Settings. The input level runs only while Sound is mapped.
-- **Bluetooth runs a service of its own**, so the adapter picked here never moves the panel. It scans while the page is mapped,
-  and a row shows only failures of the page's own commands, because BlueZ also reports one when a device is switched off.
+- **Wi-Fi and Bluetooth run a service of their own**, so the adapter picked here never moves the panel. They scan while the
+  page is mapped. A Bluetooth row shows only failures of the page's own commands, because BlueZ also reports one when a
+  device is switched off.
+- **Rows that come and go keep their place** (`arrange`): new ones go to the end, so nothing moves under the pointer. A Wi-Fi
+  row is known by its network name, because its access point changes with the signal.
+- **Apply sends what changed in the dialog**, not the whole form, so a value that another program sets meanwhile stays. A
+  value the form has no name for shows as "Custom" and is sent back as it was.
+- **Airplane mode is `/dev/rfkill` and stores nothing** (`rfkill.rs`): NetworkManager and BlueZ remember their own switches.
+  Its row needs two kinds of radio. The same list hides the Wi-Fi page on a computer without a card.
 - **A slider sends through `Latest`**: one command in flight, then the newest value. The service replies before it
   publishes, so the sent value stays on screen until the new state arrives.
 - **A value set from code never sends**: the row blocks the signal, or `quiet` is on.

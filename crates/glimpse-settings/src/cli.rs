@@ -33,10 +33,6 @@ pub struct Sample {
     /// Compositor whose features the sample data shows.
     #[arg(long, value_enum, default_value_t, requires = "on")]
     pub compositor: Compositor,
-
-    /// How many Wi-Fi adapters the sample data has.
-    #[arg(long, default_value_t = 1, requires = "on", value_parser = clap::value_parser!(u8).range(1..=2))]
-    pub adapters: u8,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, ValueEnum)]

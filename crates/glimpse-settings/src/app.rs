@@ -9,7 +9,9 @@ use relm4::prelude::*;
 
 use crate::cli::Sample;
 use crate::compositor::Compositor;
+use crate::live;
 use crate::pages::{self, Loaded, Output, Page, Restore};
+use crate::rfkill::{self, Radios};
 use crate::search::{self, Target};
 use crate::store::{Access, Store};
 use crate::ui::ui;
@@ -51,6 +53,7 @@ pub enum Input {
     Page(Output),
     Reset,
     Changed,
+    Radios(Radios),
 }
 
 fn plain(title: &str) -> adw::Toast {
@@ -134,6 +137,10 @@ impl SimpleComponent for App {
         };
         if !sample.on {
             compositor.start();
+            let input = sender.input_sender().clone();
+            relm4::spawn(live::each(rfkill::radios(), move |radios| {
+                input.send(Input::Radios(*radios)).is_ok()
+            }));
             let compositor = Rc::clone(&compositor);
             root.connect_is_active_notify(move |window| {
                 if window.is_active() {
@@ -172,6 +179,9 @@ impl SimpleComponent for App {
             targets: Vec::new(),
             output,
         };
+        if !sample.on {
+            model.list_wifi(*rfkill::radios().borrow());
+        }
         model.open(model.first(), None);
         model.shell.split.set_show_content(false);
         ComponentParts { model, widgets }
@@ -189,6 +199,7 @@ impl SimpleComponent for App {
             Input::Page(Output::Undo(title, undo)) => self.offer(&title, undo.0),
             Input::Reset => self.reset(),
             Input::Changed => self.changed(),
+            Input::Radios(radios) => self.list_wifi(radios),
         }
     }
 }
@@ -232,8 +243,18 @@ impl App {
     fn item(&self, page: Page) -> Option<&adw::SidebarItem> {
         self.items
             .iter()
-            .find(|(listed, _)| *listed == page)
+            .find(|(listed, item)| *listed == page && item.is_visible())
             .map(|(_, item)| item)
+    }
+
+    fn list_wifi(&mut self, radios: Radios) {
+        let mut items = self.items.iter();
+        if let Some((page, item)) = items.find(|(page, _)| *page == Page::Wifi) {
+            item.set_visible(radios.wifi);
+            if !radios.wifi && self.current == Some(*page) {
+                self.open(self.first(), None);
+            }
+        }
     }
 
     fn open(&mut self, page: Page, dialog: Option<&str>) {
@@ -327,6 +348,7 @@ impl App {
     fn titles(&self) -> Vec<(Page, String)> {
         self.items
             .iter()
+            .filter(|(_, item)| item.is_visible())
             .map(|(page, item)| (*page, item.title().unwrap_or_default().into()))
             .collect()
     }

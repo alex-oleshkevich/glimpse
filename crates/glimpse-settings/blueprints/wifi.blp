@@ -6,9 +6,7 @@ Adw.ToolbarView root {
   Adw.HeaderBar {}
 
   [top]
-  Adw.Banner banner {
-    button-label: _("Turn Off");
-  }
+  Adw.Banner banner {}
 
   content: Adw.PreferencesPage {
     Adw.PreferencesGroup radio {
@@ -22,7 +20,6 @@ Adw.ToolbarView root {
 
       Adw.SwitchRow enabled {
         title: _("Wi-Fi");
-        active: true;
       }
 
       Adw.SwitchRow airplane {
@@ -56,6 +53,11 @@ Adw.ToolbarView root {
 
       Adw.ActionRow hotspot {
         title: _("Turn On Hotspot…");
+        activatable: true;
+      }
+
+      Adw.ActionRow share_hotspot {
+        title: _("Share Hotspot…");
         activatable: true;
       }
     }
@@ -94,6 +96,14 @@ $SettingsDialog detail {
   Adw.PreferencesGroup {
     $PropertyRow status {
       title: _("Status");
+
+      Adw.Spinner busy {
+        visible: false;
+
+        accessibility {
+          label: _("Working");
+        }
+      }
     }
 
     $PropertyRow signal {
@@ -118,7 +128,6 @@ $SettingsDialog detail {
   Adw.PreferencesGroup {
     Adw.SwitchRow autoconnect {
       title: _("Connect Automatically");
-      active: true;
     }
 
     Adw.SwitchRow metered {
@@ -159,7 +168,6 @@ $SettingsDialog detail {
 
     Adw.EntryRow ip_netmask {
       title: _("Netmask");
-      text: "255.255.255.0";
     }
 
     Adw.EntryRow ip_gateway {
@@ -190,7 +198,6 @@ $SettingsDialog detail {
       model: Gtk.StringList {
         strings [
           _("Automatic"),
-          _("Manual"),
           _("Off"),
         ]
       };
@@ -202,6 +209,7 @@ $SettingsDialog detail {
 
       model: Gtk.StringList {
         strings [
+          _("Default"),
           _("Permanent"),
           _("Random"),
           _("Stable per Network"),

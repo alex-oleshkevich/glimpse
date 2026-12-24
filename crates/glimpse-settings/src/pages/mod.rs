@@ -76,7 +76,8 @@ impl Page {
     pub fn ready(self) -> bool {
         matches!(
             self,
-            Self::Bluetooth
+            Self::Wifi
+                | Self::Bluetooth
                 | Self::Displays
                 | Self::Sound
                 | Self::Power
@@ -233,7 +234,7 @@ pub fn load(
     sender: &relm4::Sender<Output>,
 ) -> Loaded {
     match page {
-        Page::Wifi => launch::<wifi::Wifi>(sample.adapters, sender),
+        Page::Wifi => launch_bound::<wifi::Wifi>(live, sender),
         Page::Network => launch::<network::Network>((), sender),
         Page::Bluetooth => launch_bound::<bluetooth::Bluetooth>(live, sender),
         Page::Displays => launch_bound::<displays::Displays>(live, sender),

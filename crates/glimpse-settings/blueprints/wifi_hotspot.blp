@@ -7,27 +7,14 @@ $SettingsDialog root {
   content-width: 460;
 
   Adw.PreferencesGroup {
-    description: _("Wi-Fi disconnects while the hotspot is on");
+    description: _("Wi-Fi disconnects while the hotspot is on. The password needs at least 8 characters.");
 
     Adw.EntryRow name {
       title: _("Network Name");
-      text: "glimpse";
     }
 
     Adw.PasswordEntryRow password {
       title: _("Password");
-    }
-
-    Adw.ComboRow {
-      title: _("Band");
-
-      model: Gtk.StringList {
-        strings [
-          _("Automatic"),
-          _("2.4 GHz"),
-          _("5 GHz"),
-        ]
-      };
     }
   }
 }

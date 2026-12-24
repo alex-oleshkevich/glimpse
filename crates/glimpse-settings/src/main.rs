@@ -10,6 +10,8 @@ mod ip;
 mod item;
 mod live;
 mod pages;
+mod qr;
+mod rfkill;
 mod rows;
 mod search;
 mod store;

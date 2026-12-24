@@ -303,6 +303,7 @@ fn a_saved_network_carries_the_settings_that_only_a_profile_has() {
     state.known = vec![glimpse_services::Saved {
         id: NetworkId::new("/s/1"),
         name: Some("Skylink".to_owned()),
+        ssid: Some("Skylink".to_owned()),
         kind: "802-11-wireless".to_owned(),
         uuid: None,
         autoconnect: true,
@@ -346,6 +347,7 @@ fn a_known_network_in_range_collapses_the_strangers() {
     state.known = vec![glimpse_services::Saved {
         id: NetworkId::new("/s/far"),
         name: Some("Far away".to_owned()),
+        ssid: Some("Far away".to_owned()),
         kind: "802-11-wireless".to_owned(),
         uuid: None,
         autoconnect: true,

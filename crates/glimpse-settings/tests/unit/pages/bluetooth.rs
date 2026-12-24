@@ -91,6 +91,16 @@ fn the_page_says_why_it_cannot_be_used() {
             .is_some_and(|text| text.contains("airplane mode"))
     );
     assert!(view.content.is_sensitive() && !view.enabled.is_sensitive());
+    for (bluetooth, button) in [(true, Some("Unblock")), (false, None)] {
+        let radios = Radios {
+            bluetooth,
+            ..rfkill::UNKNOWN
+        };
+        live.page.emit(Input::Radios(radios));
+        wait(100);
+        let shown = view.notice.button_label().filter(|label| !label.is_empty());
+        assert_eq!(shown.as_deref(), button);
+    }
 
     live.show(powered(Power::Off));
     assert!(live.banner().is_none() && view.enabled.is_sensitive());
