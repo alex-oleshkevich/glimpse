@@ -1209,12 +1209,16 @@ impl Network {
         let active_point = point
             .clone()
             .filter(|_| device_state == nm::DeviceState::Activated);
-        let connecting_point = point.filter(|_| {
-            matches!(
-                device_state,
-                nm::DeviceState::Preparing | nm::DeviceState::NeedAuth
-            )
-        });
+        let connecting = matches!(
+            device_state,
+            nm::DeviceState::Preparing | nm::DeviceState::NeedAuth
+        );
+        let connecting_point = point.filter(|_| connecting);
+        let connecting_profile = self
+            .wireless_device()
+            .filter(|_| connecting)
+            .and_then(|(path, _)| self.attempted(path))
+            .map(NetworkId::new);
 
         let visible = self
             .wireless_device()
@@ -1243,7 +1247,9 @@ impl Network {
                     false => None,
                 },
                 busy: self.busy.get(path).copied().or_else(|| {
-                    (connecting_point.as_deref() == Some(path.as_str())).then_some(Busy::Connecting)
+                    let here = connecting_point.as_deref() == Some(path.as_str())
+                        || saved.is_some() && saved == connecting_profile;
+                    here.then_some(Busy::Connecting)
                 }),
                 failure: saved
                     .as_ref()

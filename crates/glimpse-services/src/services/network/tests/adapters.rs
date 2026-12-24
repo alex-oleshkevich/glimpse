@@ -222,3 +222,32 @@ async fn a_sign_in_page_is_the_one_of_the_followed_adapter() {
     let sign_in = harness.state.borrow().sign_in.clone();
     assert_eq!(sign_in.as_deref(), Some("http://example.com/check"));
 }
+
+#[tokio::test]
+async fn a_network_stays_busy_while_its_password_is_asked_for_again() {
+    let mut harness = two_adapters().await;
+    follow(&mut harness, SECOND).await.expect("a known adapter");
+    let saved = profile("Cedar", "802-11-wireless");
+    harness.service.profiles.insert("/s/1".to_owned(), saved);
+    let active = nm::ActiveProperties {
+        connection: Some("/s/1".to_owned()),
+        devices: vec![SECOND.to_owned()],
+        ..Default::default()
+    };
+    harness.service.actives.insert("/a/1".to_owned(), active);
+    for (state, busy) in [
+        (nm::DeviceState::NeedAuth, Some(Busy::Connecting)),
+        (nm::DeviceState::Failed, None),
+    ] {
+        let changed = Event::DeviceStateChanged {
+            path: SECOND.to_owned(),
+            state,
+            reason: 0,
+        };
+        harness
+            .service
+            .handle(&harness.ctx, Input::Event(changed))
+            .await;
+        assert_eq!(harness.state.borrow().networks[0].busy, busy);
+    }
+}
