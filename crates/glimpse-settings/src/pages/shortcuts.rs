@@ -16,17 +16,18 @@ use crate::bind::Bindings;
 use crate::compositor::Compositor;
 use crate::item::{Act, Event, Item, List};
 use crate::ui::ui;
+use crate::widgets::{DialogRow, SettingsDialog};
 
 ui!(View: adw::ToolbarView = "shortcuts" {
     search: gtk::SearchEntry,
     builtin: adw::PreferencesGroup,
     custom: adw::PreferencesGroup,
     add: gtk::Button,
-    niri_count: gtk::Label,
+    niri_count: DialogRow,
     niri: adw::PreferencesGroup,
 });
 
-ui!(ShortcutDialog: adw::Dialog = "shortcut" {
+ui!(ShortcutDialog: SettingsDialog = "shortcut" {
     fields: adw::PreferencesGroup,
     name: adw::EntryRow,
     command: adw::EntryRow,
@@ -35,8 +36,6 @@ ui!(ShortcutDialog: adw::Dialog = "shortcut" {
     keys: adw::ShortcutLabel,
     warning: adw::PreferencesGroup,
     conflict: adw::ActionRow,
-    cancel: gtk::Button,
-    accept: gtk::Button,
 });
 
 static KEY_NAMES: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
@@ -385,9 +384,9 @@ impl Shortcuts {
                 });
                 let filled = [ui.name.text(), ui.command.text()];
                 let filled = filled.iter().all(|text| !text.trim().is_empty());
-                ui.accept
+                ui.accept_button()
                     .set_sensitive(builtin || (filled && !keys.is_empty()));
-                ui.accept.set_label(&match taken.is_some() {
+                ui.accept_button().set_label(&match taken.is_some() {
                     true => gettext("Replace"),
                     false => gettext("Save"),
                 });
@@ -406,15 +405,10 @@ impl Shortcuts {
         }
         capture(&ui, &keys, &review);
 
-        let dialog = Rc::downgrade(&ui);
-        ui.cancel.connect_clicked(move |_| {
-            if let Some(dialog) = dialog.upgrade() {
-                dialog.close();
-            }
-        });
         let weak = Rc::downgrade(&ui);
-        ui.accept.connect_clicked(move |accept| {
+        ui.connect_accepted(move |_| {
             let Some(dialog) = weak.upgrade() else { return };
+            dialog.stop_signal_emission_by_name("accepted");
             let keys = keys.borrow().clone();
             let mut shortcuts = saved(&compositor);
             shortcuts.retain(|held| Some(held) != replaces.as_ref() && !same(&held.keys, &keys));
@@ -440,6 +434,7 @@ impl Shortcuts {
                     saved: true,
                 });
             }
+            let accept = dialog.accept_button();
             accept.set_child(Some(&adw::Spinner::new()));
             accept.set_sensitive(false);
             let review = Rc::clone(&review);
@@ -450,7 +445,6 @@ impl Shortcuts {
                 }
             });
         });
-        ui.set_default_widget(Some(&ui.accept));
         ui.present(Some(&*self.view));
         self.editing = Some(ui);
     }
@@ -511,7 +505,7 @@ impl Shortcuts {
             .filter(|shortcut| !shortcut.saved)
             .map(|shortcut| keyed(&shortcut.keys, Item::new(title(shortcut))))
             .collect();
-        self.view.niri_count.set_label(&niri.len().to_string());
+        self.view.niri_count.set_value(niri.len().to_string());
         self.niri.show(niri);
     }
 }

@@ -14,6 +14,7 @@ use super::{Output, pick_picture};
 use crate::bind::{Bindings, file_name, name, path};
 use crate::store::{Access, Key, Store, seed};
 use crate::ui::ui;
+use crate::widgets::DialogRow;
 
 const WIDTH: i32 = 320;
 const HEIGHT: i32 = 180;
@@ -44,7 +45,7 @@ ui!(View: adw::ToolbarView = "wallpaper" {
     color: gtk::ColorDialogButton,
     transition: adw::ComboRow,
     duration: adw::SpinRow,
-    backdrop_value: gtk::Label,
+    backdrop_value: DialogRow,
     backdrop: adw::SwitchRow,
     backdrop_options: adw::PreferencesGroup,
     backdrop_blur: gtk::Scale,
@@ -419,10 +420,10 @@ fn backdrop(bindings: &Bindings, ui: &View) {
             [backdrop.image.clone(), backdrop.image_dark.clone()]
         },
     );
-    let (label, group) = (ui.backdrop_value.clone(), ui.backdrop_options.clone());
+    let (row, group) = (ui.backdrop_value.clone(), ui.backdrop_options.clone());
     bindings.store().connect_changed(move |store| {
         let on = store.config().wallpaper.backdrop.enabled;
-        label.set_label(&if on { gettext("On") } else { gettext("Off") });
+        row.set_value(if on { gettext("On") } else { gettext("Off") });
         group.set_sensitive(on && store.access() == Access::Ready);
     });
 }

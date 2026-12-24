@@ -6,9 +6,10 @@ use adw::prelude::*;
 use gettextrs::gettext;
 use relm4::prelude::*;
 
-use super::{Output, picker, undo};
+use super::{Output, undo};
 use crate::item::{Act, Event, Item, List, reposition, shift};
 use crate::ui::ui;
+use crate::widgets::Picker;
 
 ui!(View: adw::ToolbarView = "panel" {
     preview_start: gtk::Box,
@@ -31,11 +32,6 @@ ui!(View: adw::ToolbarView = "panel" {
     remove: adw::ButtonRow,
     applet_dialog: adw::Dialog,
     reset_applet: adw::ButtonRow,
-});
-
-ui!(AddDialog: adw::Dialog = "panel_add" {
-    search: gtk::SearchEntry,
-    results: adw::PreferencesGroup,
 });
 
 #[derive(Debug, PartialEq)]
@@ -395,22 +391,15 @@ impl SimpleComponent for Panel {
             }
             Input::Lane(..) => {}
             Input::AddDialog(lane) => {
-                let ui = <AddDialog as relm4::WidgetTemplate>::init(());
+                let dialog = Picker::new(&gettext("Add Applet"), &gettext("Search applets"));
                 let names = APPLETS
                     .iter()
                     .map(|applet| (applet.name.clone(), applet.about.clone()))
                     .collect();
                 let input = sender.input_sender().clone();
-                picker(
-                    &ui,
-                    &*self.view,
-                    &ui.search,
-                    &ui.results,
-                    names,
-                    move |id| {
-                        let _ = input.send(Input::Add(lane, id));
-                    },
-                );
+                dialog.pick(&*self.view, names, move |id| {
+                    let _ = input.send(Input::Add(lane, id));
+                });
             }
             Input::Add(lane, id) => self.bars[self.current].lanes[lane].push(id),
             Input::Display(at) => {

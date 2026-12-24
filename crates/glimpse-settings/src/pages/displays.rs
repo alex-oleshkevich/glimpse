@@ -25,6 +25,7 @@ use crate::identify;
 use crate::item::{Event, Item, List};
 use crate::live::{self, Latest, SETTLE, follow, on_first_map};
 use crate::ui::ui;
+use crate::widgets::DialogRow;
 use monitor::{Display, displays, percent, rate, rects};
 pub use sample::outputs as sample_outputs;
 
@@ -37,7 +38,7 @@ ui!(View: adw::ToolbarView = "displays" {
     arrangement: adw::Bin,
     identify: gtk::Button,
     displays: adw::PreferencesGroup,
-    night_value: gtk::Label,
+    night_value: DialogRow,
     detail: adw::Dialog,
     enabled: adw::SwitchRow,
     mode: adw::PreferencesGroup,

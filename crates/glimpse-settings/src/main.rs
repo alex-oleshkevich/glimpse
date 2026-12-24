@@ -16,6 +16,7 @@ mod store;
 mod themes;
 mod ui;
 mod units;
+mod widgets;
 mod xkb;
 
 use std::process::ExitCode;

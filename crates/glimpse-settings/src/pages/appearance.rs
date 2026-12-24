@@ -15,6 +15,7 @@ use crate::bind::{Bindings, Choices, name};
 use crate::store::Key;
 use crate::themes;
 use crate::ui::ui;
+use crate::widgets::DialogRow;
 
 const DESKTOP: Key = &["appearance", "desktop-color-scheme"];
 const SPEED: Key = &["appearance", "animation-speed"];
@@ -23,9 +24,9 @@ ui!(View: adw::ToolbarView = "appearance" {
     light: gtk::ToggleButton,
     dark: gtk::ToggleButton,
     schedule: adw::ComboRow,
-    theme_value: gtk::Label,
-    fonts_value: gtk::Label,
-    icons_value: gtk::Label,
+    theme_value: DialogRow,
+    fonts_value: DialogRow,
+    icons_value: DialogRow,
     theme: adw::ComboRow,
     variant: adw::EntryRow,
     glimpse_scheme: adw::ComboRow,
@@ -94,9 +95,9 @@ impl SimpleComponent for Appearance {
             root.theme
                 .set_subtitle(&gettext("Set by the GLIMPSE_THEME variable"));
         }
-        let label = root.theme_value.clone();
+        let row = root.theme_value.clone();
         bindings.store().connect_changed(move |store| {
-            label.set_label(&glimpse_utils::clean(&store.config().appearance.theme, 80));
+            row.set_value(glimpse_utils::clean(&store.config().appearance.theme, 80));
         });
         bindings.entry(&root.variant, &["appearance", "theme-variant"], |config| {
             config.appearance.theme_variant.clone()
@@ -215,11 +216,15 @@ fn motion(bindings: &Rc<Bindings>, ui: &View) {
 }
 
 fn desktop(bindings: &Rc<Bindings>, settings: &gio::Settings, ui: &View) {
-    for (key, label) in [
+    for (key, row) in [
         ("font-name", &ui.fonts_value),
         ("icon-theme", &ui.icons_value),
     ] {
-        settings.bind(key, label, "label").get_only().build();
+        settings
+            .bind(key, row, "value")
+            .get_only()
+            .no_sensitivity()
+            .build();
     }
     for (row, button, key) in [
         (&ui.interface_row, &ui.interface, "font-name"),

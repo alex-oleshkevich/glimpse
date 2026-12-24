@@ -10,6 +10,7 @@ use crate::item::{Event, Item, List};
 use crate::live::{self, on_first_map};
 use crate::ui::ui;
 use crate::units::{self, Unit, UnitState};
+use crate::widgets::DialogRow;
 
 const LOCK: &str = "glimpse-lock.service";
 
@@ -20,7 +21,7 @@ ui!(View: adw::ToolbarView = "about" {
     model: adw::ActionRow,
     system: adw::ActionRow,
     copy: adw::ButtonRow,
-    services_value: gtk::Label,
+    services_row: DialogRow,
     services: adw::PreferencesGroup,
 });
 
@@ -133,7 +134,6 @@ impl SimpleComponent for About {
             },
             #[template_child]
             model {
-                set_use_markup: false,
                 #[watch]
                 set_subtitle: &model.host.model,
                 #[watch]
@@ -141,7 +141,6 @@ impl SimpleComponent for About {
             },
             #[template_child]
             system {
-                set_use_markup: false,
                 #[watch]
                 set_subtitle: &model.host.system,
                 #[watch]
@@ -266,7 +265,7 @@ impl About {
         let failed = self.units.iter();
         let failed = failed.filter(|unit| unit.state == UnitState::Failed);
         let failed = failed.count() as u32;
-        self.view.services_value.set_label(&match failed {
+        self.view.services_row.set_value(match failed {
             0 => String::new(),
             _ => ngettext("{count} failed", "{count} failed", failed)
                 .replace("{count}", &failed.to_string()),

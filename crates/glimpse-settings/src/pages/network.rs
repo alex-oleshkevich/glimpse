@@ -2,10 +2,11 @@ use adw::prelude::*;
 use gettextrs::gettext;
 use relm4::prelude::*;
 
-use super::{Output, later, prompt, require, reveal, undo};
+use super::{Output, later, require, reveal, undo};
 use crate::ip::ip;
 use crate::item::{Act, Event, Item, List};
 use crate::ui::ui;
+use crate::widgets::{DialogRow, SettingsDialog};
 
 const CONNECT_MS: u64 = 1400;
 
@@ -14,7 +15,7 @@ ui!(View: adw::ToolbarView = "network" {
     vpn: adw::PreferencesGroup,
     add_vpn: gtk::Button,
     proxy: adw::ComboRow,
-    proxy_value: gtk::Label,
+    proxy_value: DialogRow,
     proxy_auto: adw::PreferencesGroup,
     proxy_manual: adw::PreferencesGroup,
     wired_dialog: adw::Dialog,
@@ -34,14 +35,12 @@ ui!(View: adw::ToolbarView = "network" {
     ip_apply: gtk::Button,
 });
 
-ui!(VpnDialog: adw::Dialog = "vpn" {
+ui!(VpnDialog: SettingsDialog = "vpn" {
     import: adw::ButtonRow,
     name: adw::EntryRow,
     address: adw::EntryRow,
     endpoint: adw::EntryRow,
     public: adw::EntryRow,
-    cancel: gtk::Button,
-    accept: gtk::Button,
 });
 
 #[derive(Debug, Clone)]
@@ -178,7 +177,7 @@ impl SimpleComponent for Network {
         let value = root.proxy_value.clone();
         root.proxy.connect_selected_item_notify(move |row| {
             if let Some(name) = row.selected_item().and_downcast::<gtk::StringObject>() {
-                value.set_label(&name.string());
+                value.set_value(name.string().as_str());
             }
         });
         let output = sender.output_sender().clone();
@@ -256,7 +255,7 @@ impl Network {
         let held = at.and_then(|at| self.vpns.get(at)).cloned();
         if let Some(vpn) = &held {
             ui.set_title(&gettext("Edit VPN"));
-            ui.accept.set_label(&gettext("Save"));
+            ui.set_accept_label(gettext("Save"));
             ui.import.set_visible(false);
             ui.name.set_text(&vpn.name);
             if let Some(tunnel) = &vpn.tunnel {
@@ -267,7 +266,7 @@ impl Network {
         }
         require(
             &[&ui.name, &ui.address, &ui.endpoint, &ui.public],
-            &ui.accept,
+            &ui.accept_button(),
         );
         let output = sender.output_sender().clone();
         let parent = self.view.downgrade();
@@ -290,7 +289,7 @@ impl Network {
         let (name, address) = (ui.name.clone(), ui.address.clone());
         let (endpoint, public) = (ui.endpoint.clone(), ui.public.clone());
         let input = sender.input_sender().clone();
-        prompt(&ui, &*self.view, &ui.cancel, &ui.accept, move || {
+        ui.connect_accepted(move |_| {
             let vpn = Vpn {
                 name: name.text().into(),
                 tunnel: Some(Tunnel {
@@ -303,6 +302,7 @@ impl Network {
             };
             let _ = input.send(Input::Save(at, Box::new(vpn)));
         });
+        ui.present(Some(&*self.view));
     }
 
     fn render(&mut self) {

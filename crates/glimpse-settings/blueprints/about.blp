@@ -37,10 +37,6 @@ Adw.ToolbarView root {
       Adw.EntryRow name {
         title: _("Device Name");
 
-        styles [
-          "no-reset",
-        ]
-
         show-apply-button: true;
       }
     }
@@ -48,31 +44,16 @@ Adw.ToolbarView root {
     Adw.PreferencesGroup {
       title: _("System");
 
-      Adw.ActionRow compositor {
+      $PropertyRow compositor {
         title: _("Compositor");
-        subtitle-selectable: true;
-
-        styles [
-          "property",
-        ]
       }
 
-      Adw.ActionRow model {
+      $PropertyRow model {
         title: _("Hardware Model");
-        subtitle-selectable: true;
-
-        styles [
-          "property",
-        ]
       }
 
-      Adw.ActionRow system {
+      $PropertyRow system {
         title: _("Operating System");
-        subtitle-selectable: true;
-
-        styles [
-          "property",
-        ]
       }
     }
 
@@ -84,39 +65,17 @@ Adw.ToolbarView root {
     }
 
     Adw.PreferencesGroup {
-      Adw.ActionRow {
+      $DialogRow services_row {
         title: _("Services");
-        activatable: true;
-        action-name: "dialog.open";
-        action-target: "'services_dialog'";
-
-        Gtk.Label services_value {
-          ellipsize: end;
-
-          styles [
-            "dimmed",
-          ]
-        }
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
+        dialog: "services_dialog";
       }
     }
   };
 }
 
-Adw.Dialog services_dialog {
+$SettingsDialog services_dialog {
   title: _("Services");
   content-width: 480;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
-
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup services {}
-    };
-  };
+  Adw.PreferencesGroup services {}
 }

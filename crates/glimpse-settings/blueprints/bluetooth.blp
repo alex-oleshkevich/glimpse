@@ -10,10 +10,6 @@ Adw.ToolbarView root {
       Adw.ComboRow adapter {
         title: _("Adapter");
 
-        styles [
-          "no-reset",
-        ]
-
         model: Gtk.StringList {
           strings []
         };
@@ -49,75 +45,61 @@ Adw.ToolbarView root {
     }
 
     Adw.PreferencesGroup {
-      Adw.ActionRow {
+      $DialogRow {
         title: _("Bluetooth Options");
-        activatable: true;
-        action-name: "dialog.open";
-        action-target: "'options_dialog'";
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
+        dialog: "options_dialog";
       }
     }
   };
 }
 
-Adw.Dialog options_dialog {
+$SettingsDialog options_dialog {
   title: _("Bluetooth Options");
   content-width: 480;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+  Adw.PreferencesGroup {
+    Adw.EntryRow {
+      title: _("Name of This Computer");
+      text: "glimpse";
+      show-apply-button: true;
+    }
+  }
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        Adw.EntryRow {
-          title: _("Name of This Computer");
-          text: "glimpse";
-          show-apply-button: true;
-        }
+  Adw.PreferencesGroup {
+    Adw.SwitchRow {
+      title: _("Turn On at Login");
+      active: true;
+    }
+
+    Adw.SwitchRow {
+      title: _("Reconnect Devices at Login");
+      active: true;
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("File Transfer");
+
+    Adw.SwitchRow {
+      title: _("Accept Files");
+      subtitle: _("Ask before each transfer");
+      active: true;
+    }
+
+    Adw.ActionRow folder {
+      title: _("Save Files To");
+      subtitle: _("Downloads");
+      activatable: true;
+
+      Gtk.Image {
+        icon-name: "folder-open-symbolic";
+        accessible-role: presentation;
       }
-
-      Adw.PreferencesGroup {
-        Adw.SwitchRow {
-          title: _("Turn On at Login");
-          active: true;
-        }
-
-        Adw.SwitchRow {
-          title: _("Reconnect Devices at Login");
-          active: true;
-        }
-      }
-
-      Adw.PreferencesGroup {
-        title: _("File Transfer");
-
-        Adw.SwitchRow {
-          title: _("Accept Files");
-          subtitle: _("Ask before each transfer");
-          active: true;
-        }
-
-        Adw.ActionRow folder {
-          title: _("Save Files To");
-          subtitle: _("Downloads");
-          activatable: true;
-
-          Gtk.Image {
-            icon-name: "folder-open-symbolic";
-            accessible-role: presentation;
-          }
-        }
-      }
-    };
-  };
+    }
+  }
 }
 
-Adw.Dialog detail {
+$SettingsDialog detail {
   title: _("Device");
   content-width: 480;
 
@@ -125,88 +107,71 @@ Adw.Dialog detail {
     "item",
   ]
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+  Adw.PreferencesGroup {
+    $PropertyRow status {
+      title: _("Status");
+    }
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        Adw.ActionRow status {
-          title: _("Status");
-          subtitle-selectable: true;
+    Adw.ActionRow battery_row {
+      title: _("Battery");
 
-          styles [
-            "property",
-          ]
-        }
-
-        Adw.ActionRow battery_row {
-          title: _("Battery");
-
-          Gtk.LevelBar battery {
-            width-request: 160;
-            valign: center;
-            max-value: 100;
-          }
-
-          Gtk.Label battery_value {
-            styles [
-              "dimmed",
-              "numeric",
-            ]
-          }
-        }
-
-        Adw.ActionRow address {
-          title: _("Address");
-          subtitle-selectable: true;
-
-          styles [
-            "property",
-          ]
-        }
+      Gtk.LevelBar battery {
+        width-request: 160;
+        valign: center;
+        max-value: 100;
       }
 
-      Adw.PreferencesGroup {
-        Adw.EntryRow name {
-          title: _("Name");
-          show-apply-button: true;
-        }
-
-        Adw.SwitchRow trusted {
-          title: _("Connect Automatically");
-          subtitle: _("Trust this device");
-          active: true;
-        }
-
-        Adw.ComboRow codec {
-          title: _("Audio Quality");
-
-          model: Gtk.StringList {
-            strings [
-              _("High (LDAC)"),
-              _("Standard (SBC)"),
-              _("Calls (mSBC)"),
-            ]
-          };
-        }
+      Gtk.Label battery_value {
+        styles [
+          "dimmed",
+          "numeric",
+        ]
       }
+    }
 
-      Adw.PreferencesGroup {
-        Adw.ButtonRow toggle {
-          title: _("Connect");
-        }
-      }
+    $PropertyRow address {
+      title: _("Address");
+    }
+  }
 
-      Adw.PreferencesGroup {
-        Adw.ButtonRow forget {
-          title: _("Forget Device");
+  Adw.PreferencesGroup {
+    Adw.EntryRow name {
+      title: _("Name");
+      show-apply-button: true;
+    }
 
-          styles [
-            "destructive-action",
-          ]
-        }
-      }
-    };
-  };
+    Adw.SwitchRow trusted {
+      title: _("Connect Automatically");
+      subtitle: _("Trust this device");
+      active: true;
+    }
+
+    Adw.ComboRow codec {
+      title: _("Audio Quality");
+
+      model: Gtk.StringList {
+        strings [
+          _("High (LDAC)"),
+          _("Standard (SBC)"),
+          _("Calls (mSBC)"),
+        ]
+      };
+    }
+  }
+
+  Adw.PreferencesGroup {
+    Adw.ButtonRow toggle {
+      title: _("Connect");
+    }
+  }
+
+  Adw.PreferencesGroup {
+    Adw.ButtonRow forget {
+      title: _("Forget Device");
+
+      styles [
+        "destructive-action",
+      ]
+    }
+  }
 }

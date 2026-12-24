@@ -7,26 +7,11 @@ Adw.ToolbarView root {
 
   content: Adw.PreferencesPage {
     Adw.PreferencesGroup {
-      Adw.ActionRow {
+      $DialogRow {
         title: _("Color Tint");
         subtitle: _("A constant warm or cool shift, apart from Night Light");
-        activatable: true;
-        action-name: "dialog.open";
-        action-target: "'tint_dialog'";
-
-        Gtk.Label {
-          label: _("Off");
-          ellipsize: end;
-
-          styles [
-            "dimmed",
-          ]
-        }
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
+        dialog: "tint_dialog";
+        value: _("Off");
       }
     }
 
@@ -49,7 +34,7 @@ Adw.ToolbarView root {
   };
 }
 
-Adw.Dialog detail {
+$SettingsDialog detail {
   title: _("Display");
   content-width: 480;
 
@@ -57,120 +42,88 @@ Adw.Dialog detail {
     "item",
   ]
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+  Adw.PreferencesGroup {
+    title: _("Profile");
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        title: _("Profile");
+    Adw.ComboRow profile {
+      title: _("Color Profile");
 
-        Adw.ComboRow profile {
-          title: _("Color Profile");
+      model: Gtk.StringList {
+        strings [
+          _("sRGB (Standard)"),
+          _("Display P3"),
+          _("Adobe RGB"),
+          _("From File…"),
+        ]
+      };
+    }
 
-          model: Gtk.StringList {
-            strings [
-              _("sRGB (Standard)"),
-              _("Display P3"),
-              _("Adobe RGB"),
-              _("From File…"),
-            ]
-          };
-        }
+    Adw.SwitchRow {
+      title: _("Use Profile for Full-Screen Apps");
+    }
+  }
 
-        Adw.SwitchRow {
-          title: _("Use Profile for Full-Screen Apps");
-        }
+  Adw.PreferencesGroup {
+    title: _("HDR");
+
+    Adw.SwitchRow hdr {
+      title: _("HDR");
+    }
+
+    Adw.ActionRow {
+      title: _("SDR Brightness");
+
+      $Slider sdr {
+        adjustment: Gtk.Adjustment {
+          lower: 80;
+          upper: 480;
+          value: 203;
+          step-increment: 1;
+          page-increment: 10;
+        };
       }
+    }
 
-      Adw.PreferencesGroup {
-        title: _("HDR");
+    Adw.ComboRow {
+      title: _("Color Depth");
 
-        Adw.SwitchRow hdr {
-          title: _("HDR");
-        }
+      model: Gtk.StringList {
+        strings [
+          _("8 bit"),
+          _("10 bit"),
+        ]
+      };
 
-        Adw.ActionRow {
-          title: _("SDR Brightness");
-
-          Gtk.Scale sdr {
-            width-request: 220;
-            hexpand: true;
-            valign: center;
-            digits: 0;
-
-            adjustment: Gtk.Adjustment {
-              lower: 80;
-              upper: 480;
-              value: 203;
-              step-increment: 1;
-              page-increment: 10;
-            };
-
-            accessibility {
-              label: _("SDR Brightness");
-            }
-          }
-        }
-
-        Adw.ComboRow {
-          title: _("Color Depth");
-
-          model: Gtk.StringList {
-            strings [
-              _("8 bit"),
-              _("10 bit"),
-            ]
-          };
-
-          selected: 1;
-        }
-      }
-    };
-  };
+      selected: 1;
+    }
+  }
 }
 
-Adw.Dialog tint_dialog {
+$SettingsDialog tint_dialog {
   title: _("Color Tint");
   content-width: 480;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+  Adw.PreferencesGroup {
+    Adw.SwitchRow {
+      title: _("Color Tint");
+    }
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        Adw.SwitchRow {
-          title: _("Color Tint");
-        }
+    Adw.ActionRow {
+      title: _("Temperature");
 
-        Adw.ActionRow {
-          title: _("Temperature");
+      $Slider {
+        adjustment: Gtk.Adjustment {
+          lower: 4500;
+          upper: 9500;
+          value: 6500;
+          step-increment: 100;
+          page-increment: 1000;
+        };
 
-          Gtk.Scale {
-            width-request: 220;
-            hexpand: true;
-            valign: center;
-            digits: 0;
-
-            adjustment: Gtk.Adjustment {
-              lower: 4500;
-              upper: 9500;
-              value: 6500;
-              step-increment: 100;
-              page-increment: 1000;
-            };
-
-            marks [
-              mark (6500, bottom, _("Neutral")),
-            ]
-
-            accessibility {
-              label: _("Temperature");
-            }
-          }
-        }
+        marks [
+          mark (6500, bottom, _("Neutral")),
+        ]
       }
-    };
-  };
+    }
+  }
 }

@@ -11,11 +11,12 @@ use gtk4::glib;
 use relm4::prelude::*;
 use zbus::{MatchRule, MessageStream, message::Type};
 
-use super::{Output, SHOWN, later, prompt};
+use super::{Output, SHOWN, later};
 use crate::bind::Bindings;
 use crate::item::{Event, Item, List};
 use crate::live::{self, on_first_map};
 use crate::ui::ui;
+use crate::widgets::{DialogRow, Picker, SettingsDialog};
 
 const PATH: &str = "/org/freedesktop/timedate1";
 
@@ -26,19 +27,13 @@ ui!(View: adw::ToolbarView = "datetime" {
     date: gtk::Label,
     auto: adw::SwitchRow,
     set_clock: adw::ActionRow,
-    zone_row: adw::ActionRow,
-    zone_value: gtk::Label,
-    zone_search: gtk::SearchEntry,
-    zones_dialog: adw::Dialog,
-    zones: adw::PreferencesGroup,
+    zone_row: DialogRow,
 });
 
-ui!(ClockDialog: adw::Dialog = "clock" {
+ui!(ClockDialog: SettingsDialog = "clock" {
     date: gtk::Calendar,
     hour: adw::SpinRow,
     minute: adw::SpinRow,
-    cancel: gtk::Button,
-    accept: gtk::Button,
 });
 
 pub fn city(zone: Tz) -> String {
@@ -156,6 +151,7 @@ pub struct Datetime {
     found: Vec<Tz>,
     ticking: bool,
     zones: List,
+    picker: Picker,
     quiet: Rc<Cell<bool>>,
 }
 
@@ -216,19 +212,10 @@ impl SimpleComponent for Datetime {
                 connect_activated => Input::SetClock,
             },
             #[template_child]
-            zone_value {
-                #[watch]
-                set_label: &model.clock.as_ref().map(|clock| city(clock.zone)).unwrap_or_default(),
-            },
-            #[template_child]
             zone_row {
+                #[watch]
+                set_value: model.clock.as_ref().map(|clock| city(clock.zone)).unwrap_or_default(),
                 connect_activated => Input::ChangeZone,
-            },
-            #[template_child]
-            zone_search {
-                connect_search_changed[sender] => move |entry| {
-                    sender.input(Input::Search(entry.text().into()));
-                },
             },
         }
     }
@@ -238,6 +225,12 @@ impl SimpleComponent for Datetime {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
+        let picker = Picker::new(&gettext("Time Zone"), &gettext("Search cities and regions"));
+        picker.set_content_width(480);
+        let input = sender.input_sender().clone();
+        picker.search.connect_search_changed(move |search| {
+            let _ = input.send(Input::Search(search.text().into()));
+        });
         let live = bindings.live();
         let mut model = Datetime {
             live,
@@ -249,7 +242,8 @@ impl SimpleComponent for Datetime {
             }),
             found: matches(""),
             ticking: false,
-            zones: List::new(&root.zones, sender.input_sender(), Input::Zone),
+            zones: List::new(&picker.results, sender.input_sender(), Input::Zone),
+            picker,
             view: root.clone(),
             quiet: Rc::new(Cell::new(false)),
         };
@@ -301,13 +295,11 @@ impl SimpleComponent for Datetime {
             Input::SetClock => self.set_clock(&sender),
             Input::Search(text) => self.found = matches(&text),
             Input::ChangeZone => {
-                self.view.zone_search.set_text("");
-                self.view.zones_dialog.present(Some(&*self.view));
-                self.view.zone_search.grab_focus();
+                self.picker.open(&*self.view);
             }
             Input::Zone(Event::Activate(at)) => {
                 if let Some(zone) = self.found.get(at).copied() {
-                    self.view.zones_dialog.close();
+                    self.picker.close();
                     self.change(Change::Zone(zone), &sender);
                 }
             }
@@ -374,7 +366,7 @@ impl Datetime {
             }
         };
         let check: Rc<dyn Fn()> = {
-            let (accept, read) = (ui.accept.downgrade(), read.clone());
+            let (accept, read) = (ui.accept_button().downgrade(), read.clone());
             Rc::new(move || {
                 if let Some(accept) = accept.upgrade() {
                     accept.set_sensitive(read().is_some());
@@ -388,11 +380,12 @@ impl Datetime {
         }
         ui.date.connect_notify_local(None, move |_, _| check());
         let input = sender.input_sender().clone();
-        prompt(&ui, &*self.view, &ui.cancel, &ui.accept, move || {
+        ui.connect_accepted(move |_| {
             if let Some(at) = read() {
                 let _ = input.send(Input::Time(at));
             }
         });
+        ui.present(Some(&*self.view));
     }
 
     fn now(&self, format: &str) -> String {

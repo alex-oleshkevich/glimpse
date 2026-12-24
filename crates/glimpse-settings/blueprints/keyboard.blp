@@ -11,14 +11,9 @@ Adw.ToolbarView root {
       description: _("The first layout is used at login");
 
       [header-suffix]
-      Gtk.Button add {
+      $FlatButton add {
         icon-name: "list-add-symbolic";
         tooltip-text: _("Add Layout");
-        valign: center;
-
-        styles [
-          "flat",
-        ]
       }
     }
 
@@ -58,12 +53,7 @@ Adw.ToolbarView root {
       Adw.ActionRow delay {
         title: _("Delay");
 
-        Gtk.Scale delay_scale {
-          width-request: 220;
-          hexpand: true;
-          valign: center;
-          digits: 0;
-
+        $Slider delay_scale {
           adjustment: Gtk.Adjustment {
             lower: 150;
             upper: 1500;
@@ -71,22 +61,13 @@ Adw.ToolbarView root {
             step-increment: 50;
             page-increment: 500;
           };
-
-          accessibility {
-            label: _("Delay");
-          }
         }
       }
 
       Adw.ActionRow rate {
         title: _("Speed");
 
-        Gtk.Scale rate_scale {
-          width-request: 220;
-          hexpand: true;
-          valign: center;
-          digits: 0;
-
+        $Slider rate_scale {
           adjustment: Gtk.Adjustment {
             lower: 5;
             upper: 60;
@@ -94,10 +75,6 @@ Adw.ToolbarView root {
             step-increment: 1;
             page-increment: 10;
           };
-
-          accessibility {
-            label: _("Speed");
-          }
         }
       }
 
@@ -142,7 +119,7 @@ Adw.ToolbarView root {
   };
 }
 
-Adw.Dialog layout_dialog {
+$SettingsDialog layout_dialog {
   title: _("Layout");
   content-width: 480;
 
@@ -150,19 +127,12 @@ Adw.Dialog layout_dialog {
     "item",
   ]
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+  Adw.PreferencesGroup {
+    description: _("Up to four characters");
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        description: _("Up to four characters");
-
-        Adw.EntryRow badge {
-          title: _("Label in the Panel");
-          show-apply-button: true;
-        }
-      }
-    };
-  };
+    Adw.EntryRow badge {
+      title: _("Label in the Panel");
+      show-apply-button: true;
+    }
+  }
 }

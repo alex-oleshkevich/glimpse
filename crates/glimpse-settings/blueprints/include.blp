@@ -1,69 +1,52 @@
 using Gtk 4.0;
 using Adw 1;
 
-Adw.Dialog root {
+$SettingsDialog root {
   title: _("niri Configuration");
   content-width: 480;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+  Adw.PreferencesGroup {
+    title: _("Displays");
+    description: _("Add this as the first line of ~/.config/niri/config.kdl");
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        title: _("Displays");
-        description: _("Add this as the first line of ~/.config/niri/config.kdl");
+    Adw.ActionRow first {
+      title: "include optional=true \"glimpse/outputs.kdl\"";
 
-        Adw.ActionRow first {
-          title: "include optional=true \"glimpse/outputs.kdl\"";
+      styles [
+        "monospace",
+      ]
 
-          styles [
-            "monospace",
-          ]
-
-          Gtk.Button copy_first {
-            icon-name: "edit-copy-symbolic";
-            tooltip-text: _("Copy");
-            valign: center;
-
-            styles [
-              "flat",
-            ]
-          }
-        }
+      $FlatButton copy_first {
+        icon-name: "edit-copy-symbolic";
+        tooltip-text: _("Copy");
       }
+    }
+  }
 
-      Adw.PreferencesGroup {
-        title: _("Keyboard, Mouse and Shortcuts");
-        description: _("Add this as the last line of ~/.config/niri/config.kdl");
+  Adw.PreferencesGroup {
+    title: _("Keyboard, Mouse and Shortcuts");
+    description: _("Add this as the last line of ~/.config/niri/config.kdl");
 
-        Adw.ActionRow last {
-          title: "include optional=true \"glimpse/settings.kdl\"";
+    Adw.ActionRow last {
+      title: "include optional=true \"glimpse/settings.kdl\"";
 
-          styles [
-            "monospace",
-          ]
+      styles [
+        "monospace",
+      ]
 
-          Gtk.Button copy_last {
-            icon-name: "edit-copy-symbolic";
-            tooltip-text: _("Copy");
-            valign: center;
-
-            styles [
-              "flat",
-            ]
-          }
-        }
+      $FlatButton copy_last {
+        icon-name: "edit-copy-symbolic";
+        tooltip-text: _("Copy");
       }
+    }
+  }
 
-      Adw.PreferencesGroup {
-        description: _("Glimpse writes only its own files and never changes config.kdl");
+  Adw.PreferencesGroup {
+    description: _("Glimpse writes only its own files and never changes config.kdl");
 
-        Adw.ButtonRow recheck {
-          title: _("Check Again");
-          start-icon-name: "view-refresh-symbolic";
-        }
-      }
-    };
-  };
+    Adw.ButtonRow recheck {
+      title: _("Check Again");
+      start-icon-name: "view-refresh-symbolic";
+    }
+  }
 }

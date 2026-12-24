@@ -18,6 +18,7 @@ use crate::bind::{Bindings, Choices, fill, name};
 use crate::item::{Act, Event, Item, List, reposition, shift};
 use crate::store::Key;
 use crate::ui::ui;
+use crate::widgets::Picker;
 use crate::xkb;
 
 const BADGE_MAX: usize = 4;
@@ -40,14 +41,9 @@ ui!(View: adw::ToolbarView = "keyboard" {
     compose: adw::ComboRow,
 });
 
-ui!(AddDialog: adw::Dialog = "layout_add" {
-    search: gtk::SearchEntry,
-    results: adw::PreferencesGroup,
-});
-
 pub struct Keyboard {
     view: View,
-    adding: AddDialog,
+    adding: Picker,
     bindings: Rc<Bindings>,
     layouts: Vec<String>,
     languages: BTreeMap<String, String>,
@@ -128,7 +124,7 @@ impl SimpleComponent for Keyboard {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let adding = <AddDialog as relm4::WidgetTemplate>::init(());
+        let adding = Picker::new(&gettext("Add Layout"), &gettext("Search layouts"));
         let input = sender.input_sender().clone();
         adding.search.connect_search_changed(move |search| {
             let _ = input.send(Input::Search(search.text().into()));
@@ -192,10 +188,8 @@ impl SimpleComponent for Keyboard {
             }
             Input::Layout(_) => {}
             Input::AddDialog => {
-                self.adding.search.set_text("");
                 self.found = xkb::matches("", SHOWN);
-                self.adding.present(Some(&*self.view));
-                self.adding.search.grab_focus();
+                self.adding.open(&*self.view);
             }
             Input::Search(text) => self.found = xkb::matches(&text, SHOWN),
             Input::Add(Event::Activate(at)) => {

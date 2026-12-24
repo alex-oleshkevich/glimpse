@@ -449,30 +449,6 @@ fn choose_folder(row: &adw::ActionRow, title: String) {
     });
 }
 
-fn prompt(
-    dialog: &adw::Dialog,
-    parent: &impl IsA<gtk4::Widget>,
-    cancel: &gtk4::Button,
-    accept: &gtk4::Button,
-    accepted: impl Fn() + 'static,
-) {
-    let weak = dialog.downgrade();
-    cancel.connect_clicked(move |_| {
-        if let Some(dialog) = weak.upgrade() {
-            dialog.close();
-        }
-    });
-    let weak = dialog.downgrade();
-    accept.connect_clicked(move |_| {
-        accepted();
-        if let Some(dialog) = weak.upgrade() {
-            dialog.close();
-        }
-    });
-    dialog.set_default_widget(Some(accept));
-    dialog.present(Some(parent));
-}
-
 fn require(entries: &[&adw::EntryRow], accept: &gtk4::Button) {
     let all: Vec<_> = entries.iter().map(|entry| entry.downgrade()).collect();
     let accept = accept.downgrade();
@@ -490,60 +466,4 @@ fn require(entries: &[&adw::EntryRow], accept: &gtk4::Button) {
         let check = std::rc::Rc::clone(&check);
         entry.connect_changed(move |_| check());
     }
-}
-
-fn picker(
-    dialog: &adw::Dialog,
-    parent: &impl IsA<gtk4::Widget>,
-    search: &gtk4::SearchEntry,
-    results: &adw::PreferencesGroup,
-    names: Vec<(String, String)>,
-    picked: impl Fn(usize) + 'static,
-) {
-    let picked = std::rc::Rc::new(picked);
-    let mut rows = Vec::new();
-    for (at, (title, subtitle)) in names.into_iter().enumerate() {
-        let row = adw::ActionRow::builder()
-            .use_markup(false)
-            .title(&title)
-            .subtitle(&subtitle)
-            .activatable(true)
-            .build();
-        row.add_suffix(&gtk4::Image::from_icon_name("list-add-symbolic"));
-        let (picked, dialog) = (std::rc::Rc::clone(&picked), dialog.downgrade());
-        row.connect_activated(move |_| {
-            picked(at);
-            if let Some(dialog) = dialog.upgrade() {
-                dialog.close();
-            }
-        });
-        results.add(&row);
-        rows.push((
-            row.downgrade(),
-            format!("{title} {subtitle}").to_lowercase(),
-        ));
-    }
-    let nothing = adw::ActionRow::builder()
-        .title(gettext("No Results"))
-        .sensitive(false)
-        .visible(false)
-        .build();
-    results.add(&nothing);
-    let nothing = nothing.downgrade();
-    search.connect_search_changed(move |search| {
-        let wanted = search.text().to_lowercase();
-        let mut any = false;
-        for (row, text) in &rows {
-            let shown = text.contains(wanted.trim());
-            any |= shown;
-            if let Some(row) = row.upgrade() {
-                row.set_visible(shown);
-            }
-        }
-        if let Some(nothing) = nothing.upgrade() {
-            nothing.set_visible(!any);
-        }
-    });
-    dialog.present(Some(parent));
-    search.grab_focus();
 }

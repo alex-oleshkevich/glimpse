@@ -47,48 +47,9 @@ Adw.ToolbarView root {
     }
 
     Adw.PreferencesGroup {
-      Adw.ActionRow zone_row {
+      $DialogRow zone_row {
         title: _("Time Zone");
-        activatable: true;
-
-        Gtk.Label zone_value {
-          ellipsize: end;
-
-          styles [
-            "dimmed",
-          ]
-        }
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
       }
     }
-  };
-}
-
-Adw.Dialog zones_dialog {
-  title: _("Time Zone");
-  content-width: 480;
-  content-height: 560;
-
-  styles [
-    "item",
-  ]
-
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
-
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        Gtk.SearchEntry zone_search {
-          placeholder-text: _("Search cities and regions");
-        }
-      }
-
-      Adw.PreferencesGroup zones {}
-    };
   };
 }

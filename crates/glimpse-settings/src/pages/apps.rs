@@ -8,11 +8,12 @@ use gio_unix::DesktopAppInfo;
 use gtk4::gio;
 use relm4::prelude::*;
 
-use super::{Output, offer, picker, undo};
+use super::{Output, offer, undo};
 use crate::autostart::{Autostart, Entry, Removed};
 use crate::bind::Bindings;
 use crate::item::{Act, Event, Item, List};
 use crate::ui::ui;
+use crate::widgets::{DialogRow, Picker};
 
 struct Kind {
     main: &'static str,
@@ -87,14 +88,9 @@ ui!(View: adw::ToolbarView = "apps" {
     video: adw::ComboRow,
     photos: adw::ComboRow,
     pdf: adw::ComboRow,
-    startup_count: gtk::Label,
+    startup_count: DialogRow,
     startup: adw::PreferencesGroup,
     add: gtk::Button,
-});
-
-ui!(AddDialog: adw::Dialog = "app_add" {
-    search: gtk::SearchEntry,
-    results: adw::PreferencesGroup,
 });
 
 impl Kind {
@@ -175,7 +171,7 @@ impl SimpleComponent for Apps {
             #[template_child]
             startup_count {
                 #[watch]
-                set_label: &model.startup.iter().filter(|entry| entry.on).count().to_string(),
+                set_value: model.startup.iter().filter(|entry| entry.on).count().to_string(),
             },
             #[template_child]
             add {
@@ -365,7 +361,7 @@ impl Apps {
     }
 
     fn add(&self, sender: &ComponentSender<Self>) {
-        let ui = <AddDialog as relm4::WidgetTemplate>::init(());
+        let dialog = Picker::new(&gettext("Add App"), &gettext("Search apps"));
         let input = sender.input_sender().clone();
         if !self.live {
             let names = INSTALLED
@@ -375,7 +371,7 @@ impl Apps {
             let picked = move |at| {
                 let _ = input.send(Input::AddSample(at));
             };
-            picker(&ui, &*self.view, &ui.search, &ui.results, names, picked);
+            dialog.pick(&*self.view, names, picked);
             return;
         }
         let mut apps: Vec<(String, String, PathBuf)> = gio::AppInfo::all()
@@ -404,7 +400,7 @@ impl Apps {
         let picked = move |at: usize| {
             let _ = input.send(Input::Add(files[at].clone()));
         };
-        picker(&ui, &*self.view, &ui.search, &ui.results, names, picked);
+        dialog.pick(&*self.view, names, picked);
     }
 
     fn render(&mut self) {

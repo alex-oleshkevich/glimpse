@@ -1,67 +1,44 @@
 using Gtk 4.0;
 using Adw 1;
 
-Adw.Dialog root {
+$SettingsDialog root {
   title: _("Set Date & Time");
+  accept-label: _("Set");
   content-width: 420;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {
-      show-start-title-buttons: false;
-      show-end-title-buttons: false;
-
-      [start]
-      Gtk.Button cancel {
-        label: _("Cancel");
+  Adw.PreferencesGroup {
+    Gtk.Calendar date {
+      accessibility {
+        label: _("Date");
       }
 
-      [end]
-      Gtk.Button accept {
-        label: _("Set");
+      styles [
+        "card",
+      ]
+    }
+  }
 
-        styles [
-          "suggested-action",
-        ]
-      }
+  Adw.PreferencesGroup {
+    Adw.SpinRow hour {
+      title: _("Hour");
+
+      adjustment: Gtk.Adjustment {
+        lower: 0;
+        upper: 23;
+        step-increment: 1;
+        page-increment: 5;
+      };
     }
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        Gtk.Calendar date {
-          accessibility {
-            label: _("Date");
-          }
+    Adw.SpinRow minute {
+      title: _("Minute");
 
-          styles [
-            "card",
-          ]
-        }
-      }
-
-      Adw.PreferencesGroup {
-        Adw.SpinRow hour {
-          title: _("Hour");
-
-          adjustment: Gtk.Adjustment {
-            lower: 0;
-            upper: 23;
-            step-increment: 1;
-            page-increment: 5;
-          };
-        }
-
-        Adw.SpinRow minute {
-          title: _("Minute");
-
-          adjustment: Gtk.Adjustment {
-            lower: 0;
-            upper: 59;
-            step-increment: 1;
-            page-increment: 5;
-          };
-        }
-      }
-    };
-  };
+      adjustment: Gtk.Adjustment {
+        lower: 0;
+        upper: 59;
+        step-increment: 1;
+        page-increment: 5;
+      };
+    }
+  }
 }

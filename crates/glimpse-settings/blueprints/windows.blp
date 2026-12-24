@@ -99,14 +99,9 @@ Adw.ToolbarView root {
       title: _("Named Workspaces");
 
       [header-suffix]
-      Gtk.Button add {
+      $FlatButton add {
         icon-name: "list-add-symbolic";
         tooltip-text: _("Add Workspace");
-        valign: center;
-
-        styles [
-          "flat",
-        ]
       }
     }
 

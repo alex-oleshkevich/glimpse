@@ -110,64 +110,19 @@ Adw.ToolbarView root {
     }
 
     Adw.PreferencesGroup {
-      Adw.ActionRow {
+      $DialogRow theme_value {
         title: _("Theme");
-        activatable: true;
-        action-name: "dialog.open";
-        action-target: "'theme_dialog'";
-
-        Gtk.Label theme_value {
-          ellipsize: end;
-
-          styles [
-            "dimmed",
-          ]
-        }
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
+        dialog: "theme_dialog";
       }
 
-      Adw.ActionRow {
+      $DialogRow fonts_value {
         title: _("Fonts");
-        activatable: true;
-        action-name: "dialog.open";
-        action-target: "'fonts_dialog'";
-
-        Gtk.Label fonts_value {
-          ellipsize: end;
-
-          styles [
-            "dimmed",
-          ]
-        }
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
+        dialog: "fonts_dialog";
       }
 
-      Adw.ActionRow {
+      $DialogRow icons_value {
         title: _("Icons and Pointer");
-        activatable: true;
-        action-name: "dialog.open";
-        action-target: "'icons_dialog'";
-
-        Gtk.Label icons_value {
-          ellipsize: end;
-
-          styles [
-            "dimmed",
-          ]
-        }
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
+        dialog: "icons_dialog";
       }
     }
 
@@ -186,10 +141,7 @@ Adw.ToolbarView root {
       Adw.ActionRow speed_row {
         title: _("Animation Speed");
 
-        Gtk.Scale speed {
-          width-request: 220;
-          hexpand: true;
-          valign: center;
+        $Slider speed {
           digits: 2;
 
           adjustment: Gtk.Adjustment {
@@ -203,128 +155,106 @@ Adw.ToolbarView root {
           marks [
             mark (0, bottom, _("Normal")),
           ]
-
-          accessibility {
-            label: _("Animation Speed");
-          }
         }
       }
     }
   };
 }
 
-Adw.Dialog theme_dialog {
+$SettingsDialog theme_dialog {
   title: _("Theme");
   content-width: 480;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+  Adw.PreferencesGroup {
+    description: _("Themes style the panel, lock screen and wallpaper, not this window");
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        description: _("Themes style the panel, lock screen and wallpaper, not this window");
+    Adw.ComboRow theme {
+      title: _("Theme");
 
-        Adw.ComboRow theme {
-          title: _("Theme");
+      model: Gtk.StringList {
+        strings []
+      };
+    }
 
-          model: Gtk.StringList {
-            strings []
-          };
-        }
+    Adw.EntryRow variant {
+      title: _("Variant");
+    }
 
-        Adw.EntryRow variant {
-          title: _("Variant");
-        }
+    Adw.ComboRow glimpse_scheme {
+      title: _("Style");
 
-        Adw.ComboRow glimpse_scheme {
-          title: _("Style");
-
-          model: Gtk.StringList {
-            strings [
-              _("Dark"),
-              _("Light"),
-              _("Same as Desktop"),
-            ]
-          };
-        }
-      }
-    };
-  };
+      model: Gtk.StringList {
+        strings [
+          _("Dark"),
+          _("Light"),
+          _("Same as Desktop"),
+        ]
+      };
+    }
+  }
 }
 
-Adw.Dialog fonts_dialog {
+$SettingsDialog fonts_dialog {
   title: _("Fonts");
   content-width: 480;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+  Adw.PreferencesGroup fonts {
+    Adw.ActionRow interface_row {
+      title: _("Interface Font");
+      activatable-widget: interface;
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup fonts {
-        Adw.ActionRow interface_row {
-          title: _("Interface Font");
-          activatable-widget: interface;
+      Gtk.FontDialogButton interface {
+        valign: center;
 
-          Gtk.FontDialogButton interface {
-            valign: center;
-            dialog: Gtk.FontDialog {};
-          }
-        }
-
-        Adw.ActionRow document_row {
-          title: _("Document Font");
-          activatable-widget: document;
-
-          Gtk.FontDialogButton document {
-            valign: center;
-            dialog: Gtk.FontDialog {};
-          }
-        }
-
-        Adw.ActionRow monospace_row {
-          title: _("Monospace Font");
-          activatable-widget: monospace;
-
-          Gtk.FontDialogButton monospace {
-            valign: center;
-            dialog: Gtk.FontDialog {};
-          }
-        }
-
-        Adw.ComboRow text_size {
-          title: _("Text Size");
-        }
+        dialog: Gtk.FontDialog {};
       }
-    };
-  };
+    }
+
+    Adw.ActionRow document_row {
+      title: _("Document Font");
+      activatable-widget: document;
+
+      Gtk.FontDialogButton document {
+        valign: center;
+
+        dialog: Gtk.FontDialog {};
+      }
+    }
+
+    Adw.ActionRow monospace_row {
+      title: _("Monospace Font");
+      activatable-widget: monospace;
+
+      Gtk.FontDialogButton monospace {
+        valign: center;
+
+        dialog: Gtk.FontDialog {};
+      }
+    }
+
+    Adw.ComboRow text_size {
+      title: _("Text Size");
+    }
+  }
 }
 
-Adw.Dialog icons_dialog {
+$SettingsDialog icons_dialog {
   title: _("Icons and Pointer");
   content-width: 480;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+  Adw.PreferencesGroup icons {
+    Adw.ComboRow icon_theme {
+      title: _("Icon Theme");
+      use-markup: false;
+    }
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup icons {
-        Adw.ComboRow icon_theme {
-          title: _("Icon Theme");
-          use-markup: false;
-        }
+    Adw.ComboRow pointer_theme {
+      title: _("Pointer Theme");
+      use-markup: false;
+    }
 
-        Adw.ComboRow pointer_theme {
-          title: _("Pointer Theme");
-          use-markup: false;
-        }
-
-        Adw.ComboRow pointer_size {
-          title: _("Pointer Size");
-        }
-      }
-    };
-  };
+    Adw.ComboRow pointer_size {
+      title: _("Pointer Size");
+    }
+  }
 }

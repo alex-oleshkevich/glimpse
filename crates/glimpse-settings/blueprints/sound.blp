@@ -50,12 +50,7 @@ Adw.ToolbarView root {
           ]
         }
 
-        Gtk.Scale volume {
-          width-request: 220;
-          hexpand: true;
-          valign: center;
-          digits: 0;
-
+        $Slider volume {
           adjustment: Gtk.Adjustment {
             lower: 0;
             upper: 100;
@@ -67,20 +62,13 @@ Adw.ToolbarView root {
           marks [
             mark (100, bottom),
           ]
-
-          accessibility {
-            label: _("Volume");
-          }
         }
       }
 
       Adw.ActionRow balance_row {
         title: _("Balance");
 
-        Gtk.Scale balance {
-          width-request: 220;
-          hexpand: true;
-          valign: center;
+        $Slider balance {
           digits: 1;
           has-origin: false;
 
@@ -95,10 +83,6 @@ Adw.ToolbarView root {
           marks [
             mark (0, bottom),
           ]
-
-          accessibility {
-            label: _("Balance");
-          }
         }
       }
 
@@ -139,12 +123,7 @@ Adw.ToolbarView root {
           ]
         }
 
-        Gtk.Scale gain {
-          width-request: 220;
-          hexpand: true;
-          valign: center;
-          digits: 0;
-
+        $Slider gain {
           adjustment: Gtk.Adjustment {
             lower: 0;
             upper: 100;
@@ -152,10 +131,6 @@ Adw.ToolbarView root {
             step-increment: 1;
             page-increment: 10;
           };
-
-          accessibility {
-            label: _("Volume");
-          }
         }
       }
 
@@ -171,24 +146,9 @@ Adw.ToolbarView root {
     }
 
     Adw.PreferencesGroup {
-      Adw.ActionRow {
+      $DialogRow apps_count {
         title: _("App Volumes");
-        activatable: true;
-        action-name: "dialog.open";
-        action-target: "'apps_dialog'";
-
-        Gtk.Label apps_count {
-          ellipsize: end;
-
-          styles [
-            "dimmed",
-          ]
-        }
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
+        dialog: "apps_dialog";
       }
 
       Adw.SwitchRow boost {
@@ -199,18 +159,11 @@ Adw.ToolbarView root {
   };
 }
 
-Adw.Dialog apps_dialog {
+$SettingsDialog apps_dialog {
   title: _("App Volumes");
   content-width: 480;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
-
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup apps {
-        description: _("Apps appear here while they play sound");
-      }
-    };
-  };
+  Adw.PreferencesGroup apps {
+    description: _("Apps appear here while they play sound");
+  }
 }

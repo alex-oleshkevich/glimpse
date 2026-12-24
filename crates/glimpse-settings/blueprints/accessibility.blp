@@ -28,10 +28,7 @@ Adw.ToolbarView root {
       Adw.ActionRow {
         title: _("Text Size");
 
-        Gtk.Scale text {
-          width-request: 220;
-          hexpand: true;
-          valign: center;
+        $Slider text {
           digits: 2;
 
           adjustment: Gtk.Adjustment {
@@ -45,10 +42,6 @@ Adw.ToolbarView root {
           marks [
             mark (1, bottom, _("Default")),
           ]
-
-          accessibility {
-            label: _("Text Size");
-          }
         }
       }
 

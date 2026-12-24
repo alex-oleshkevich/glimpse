@@ -1,37 +1,14 @@
 using Gtk 4.0;
 using Adw 1;
 
-Adw.Dialog root {
+$SettingsDialog root {
   title: _("Add Workspace");
+  accept-label: _("Save");
   content-width: 400;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {
-      show-start-title-buttons: false;
-      show-end-title-buttons: false;
-
-      [start]
-      Gtk.Button cancel {
-        label: _("Cancel");
-      }
-
-      [end]
-      Gtk.Button accept {
-        label: _("Save");
-
-        styles [
-          "suggested-action",
-        ]
-      }
+  Adw.PreferencesGroup {
+    Adw.EntryRow name {
+      title: _("Name");
     }
-
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        Adw.EntryRow name {
-          title: _("Name");
-        }
-      }
-    };
-  };
+  }
 }

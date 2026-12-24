@@ -14,139 +14,93 @@ Adw.ToolbarView root {
       title: _("VPN");
 
       [header-suffix]
-      Gtk.Button add_vpn {
+      $FlatButton add_vpn {
         icon-name: "list-add-symbolic";
         tooltip-text: _("Add VPN");
-        valign: center;
-
-        styles [
-          "flat",
-        ]
       }
     }
 
     Adw.PreferencesGroup {
-      Adw.ActionRow {
+      $DialogRow proxy_value {
         title: _("Proxy");
-        activatable: true;
-        action-name: "dialog.open";
-        action-target: "'proxy_dialog'";
-
-        Gtk.Label proxy_value {
-          label: _("Off");
-          ellipsize: end;
-
-          styles [
-            "dimmed",
-          ]
-        }
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
+        dialog: "proxy_dialog";
+        value: _("Off");
       }
     }
 
     Adw.PreferencesGroup {
-      Adw.ActionRow {
+      $DialogRow {
         title: _("Managed by Other Apps");
         subtitle: _("Tunnels and bridges glimpse leaves alone");
-        activatable: true;
-        action-name: "dialog.open";
-        action-target: "'managed_dialog'";
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
+        dialog: "managed_dialog";
       }
     }
   };
 }
 
-Adw.Dialog proxy_dialog {
+$SettingsDialog proxy_dialog {
   title: _("Proxy");
   content-width: 480;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+  Adw.PreferencesGroup {
+    Adw.ComboRow proxy {
+      title: _("Configuration");
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        Adw.ComboRow proxy {
-          title: _("Configuration");
+      model: Gtk.StringList {
+        strings [
+          _("Off"),
+          _("Automatic"),
+          _("Manual"),
+        ]
+      };
+    }
+  }
 
-          model: Gtk.StringList {
-            strings [
-              _("Off"),
-              _("Automatic"),
-              _("Manual"),
-            ]
-          };
-        }
-      }
+  Adw.PreferencesGroup proxy_auto {
+    visible: false;
 
-      Adw.PreferencesGroup proxy_auto {
-        visible: false;
+    Adw.EntryRow proxy_url {
+      title: _("Configuration URL");
+    }
+  }
 
-        Adw.EntryRow proxy_url {
-          title: _("Configuration URL");
-        }
-      }
+  Adw.PreferencesGroup proxy_manual {
+    visible: false;
 
-      Adw.PreferencesGroup proxy_manual {
-        visible: false;
+    Adw.EntryRow {
+      title: _("HTTP Proxy");
+    }
 
-        Adw.EntryRow {
-          title: _("HTTP Proxy");
-        }
+    Adw.EntryRow {
+      title: _("HTTPS Proxy");
+    }
 
-        Adw.EntryRow {
-          title: _("HTTPS Proxy");
-        }
+    Adw.EntryRow {
+      title: _("SOCKS Host");
+    }
 
-        Adw.EntryRow {
-          title: _("SOCKS Host");
-        }
-
-        Adw.EntryRow {
-          title: _("Ignored Hosts");
-          text: "localhost, 127.0.0.0/8";
-        }
-      }
-    };
-  };
+    Adw.EntryRow {
+      title: _("Ignored Hosts");
+      text: "localhost, 127.0.0.0/8";
+    }
+  }
 }
 
-Adw.Dialog managed_dialog {
+$SettingsDialog managed_dialog {
   title: _("Managed by Other Apps");
   content-width: 480;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+  Adw.PreferencesGroup {
+    description: _("Change these in the app that created them");
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        description: _("Change these in the app that created them");
-
-        Adw.ActionRow {
-          title: _("tailscale0");
-          subtitle: _("Tunnel, connected");
-          subtitle-selectable: true;
-
-          styles [
-            "property",
-          ]
-        }
-      }
-    };
-  };
+    $PropertyRow {
+      title: _("tailscale0");
+      subtitle: _("Tunnel, connected");
+    }
+  }
 }
 
-Adw.Dialog wired_dialog {
+$SettingsDialog wired_dialog {
   title: _("Wired");
   content-width: 480;
 
@@ -154,145 +108,118 @@ Adw.Dialog wired_dialog {
     "item",
   ]
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar header {
-      [end]
-      Gtk.Button ip_apply {
-        label: _("Apply");
-        sensitive: false;
+  [end]
+  Gtk.Button ip_apply {
+    label: _("Apply");
+    sensitive: false;
 
-        styles [
-          "suggested-action",
-        ]
-      }
+    styles [
+      "suggested-action",
+    ]
+  }
+
+  Adw.PreferencesGroup {
+    $PropertyRow status {
+      title: _("Status");
     }
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        Adw.ActionRow status {
-          title: _("Status");
-          subtitle-selectable: true;
+    $PropertyRow speed {
+      title: _("Speed");
+    }
 
-          styles [
-            "property",
-          ]
-        }
+    $PropertyRow address {
+      title: _("IP Address");
+    }
 
-        Adw.ActionRow speed {
-          title: _("Speed");
-          subtitle-selectable: true;
+    $PropertyRow mac {
+      title: _("Hardware Address");
+    }
+  }
 
-          styles [
-            "property",
-          ]
-        }
+  Adw.PreferencesGroup {
+    Adw.SwitchRow {
+      title: _("Connect Automatically");
+      active: true;
+    }
 
-        Adw.ActionRow address {
-          title: _("IP Address");
-          subtitle-selectable: true;
+    Adw.SwitchRow {
+      title: _("Metered Connection");
+    }
+  }
 
-          styles [
-            "property",
-          ]
-        }
+  Adw.PreferencesGroup {
+    title: _("IP Address");
 
-        Adw.ActionRow mac {
-          title: _("Hardware Address");
-          subtitle-selectable: true;
+    Adw.ComboRow ip_method {
+      title: _("IPv4");
 
-          styles [
-            "property",
-          ]
-        }
-      }
+      model: Gtk.StringList {
+        strings [
+          _("Automatic (DHCP)"),
+          _("Manual"),
+          _("Off"),
+        ]
+      };
+    }
+  }
 
-      Adw.PreferencesGroup {
-        Adw.SwitchRow {
-          title: _("Connect Automatically");
-          active: true;
-        }
+  Adw.PreferencesGroup ip_manual {
+    visible: false;
 
-        Adw.SwitchRow {
-          title: _("Metered Connection");
-        }
-      }
+    Adw.EntryRow ip_address {
+      title: _("Address");
+    }
 
-      Adw.PreferencesGroup {
-        title: _("IP Address");
+    Adw.EntryRow ip_netmask {
+      title: _("Netmask");
+      text: "255.255.255.0";
+    }
 
-        Adw.ComboRow ip_method {
-          title: _("IPv4");
+    Adw.EntryRow ip_gateway {
+      title: _("Gateway");
+    }
+  }
 
-          model: Gtk.StringList {
-            strings [
-              _("Automatic (DHCP)"),
-              _("Manual"),
-              _("Off"),
-            ]
-          };
-        }
-      }
+  Adw.PreferencesGroup {
+    title: _("DNS");
+    description: _("Separate several servers with commas");
 
-      Adw.PreferencesGroup ip_manual {
-        visible: false;
+    Adw.SwitchRow ip_auto_dns {
+      title: _("Automatic DNS");
+      active: true;
+    }
 
-        Adw.EntryRow ip_address {
-          title: _("Address");
-        }
+    Adw.EntryRow ip_dns {
+      title: _("DNS Servers");
+    }
+  }
 
-        Adw.EntryRow ip_netmask {
-          title: _("Netmask");
-          text: "255.255.255.0";
-        }
+  Adw.PreferencesGroup {
+    title: _("Advanced");
 
-        Adw.EntryRow ip_gateway {
-          title: _("Gateway");
-        }
-      }
+    Adw.ComboRow ip_ipv6 {
+      title: _("IPv6");
 
-      Adw.PreferencesGroup {
-        title: _("DNS");
-        description: _("Separate several servers with commas");
+      model: Gtk.StringList {
+        strings [
+          _("Automatic"),
+          _("Manual"),
+          _("Off"),
+        ]
+      };
+    }
 
-        Adw.SwitchRow ip_auto_dns {
-          title: _("Automatic DNS");
-          active: true;
-        }
+    Adw.ComboRow ip_mac {
+      title: _("MAC Address");
+      subtitle: _("A random address makes the device harder to track");
 
-        Adw.EntryRow ip_dns {
-          title: _("DNS Servers");
-        }
-      }
-
-      Adw.PreferencesGroup {
-        title: _("Advanced");
-
-        Adw.ComboRow ip_ipv6 {
-          title: _("IPv6");
-
-          model: Gtk.StringList {
-            strings [
-              _("Automatic"),
-              _("Manual"),
-              _("Off"),
-            ]
-          };
-        }
-
-        Adw.ComboRow ip_mac {
-          title: _("MAC Address");
-          subtitle: _("A random address makes the device harder to track");
-
-          model: Gtk.StringList {
-            strings [
-              _("Permanent"),
-              _("Random"),
-              _("Stable per Network"),
-            ]
-          };
-        }
-      }
-    };
-  };
+      model: Gtk.StringList {
+        strings [
+          _("Permanent"),
+          _("Random"),
+          _("Stable per Network"),
+        ]
+      };
+    }
+  }
 }

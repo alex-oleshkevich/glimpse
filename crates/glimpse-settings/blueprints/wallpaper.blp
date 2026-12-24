@@ -37,10 +37,6 @@ Adw.ToolbarView root {
       Adw.ComboRow display {
         title: _("Display");
 
-        styles [
-          "no-reset",
-        ]
-
         model: Gtk.StringList {
           strings []
         };
@@ -49,9 +45,6 @@ Adw.ToolbarView root {
       Adw.SwitchRow separate {
         title: _("Use a Different Wallpaper Here");
 
-        styles [
-          "no-reset",
-        ]
       }
     }
 
@@ -59,13 +52,8 @@ Adw.ToolbarView root {
       title: _("Pictures");
 
       [header-suffix]
-      Gtk.Button add {
+      $FlatButton add {
         label: _("Add Picture…");
-        valign: center;
-
-        styles [
-          "flat",
-        ]
       }
 
       Gtk.FlowBox gallery {
@@ -83,14 +71,9 @@ Adw.ToolbarView root {
         title: _("Picture in Dark Style");
         activatable: true;
 
-        Gtk.Button dark_picture_clear {
+        $FlatButton dark_picture_clear {
           icon-name: "edit-clear-symbolic";
           tooltip-text: _("Use the Same Picture");
-          valign: center;
-
-          styles [
-            "flat",
-          ]
         }
 
         Gtk.Image {
@@ -156,89 +139,53 @@ Adw.ToolbarView root {
         };
       }
 
-      Adw.ActionRow {
+      $DialogRow backdrop_value {
         title: _("Overview Background");
-        activatable: true;
-        action-name: "dialog.open";
-        action-target: "'backdrop_dialog'";
-
-        Gtk.Label backdrop_value {
-          ellipsize: end;
-
-          styles [
-            "dimmed",
-          ]
-        }
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
+        dialog: "backdrop_dialog";
       }
     }
   };
 }
 
-Adw.Dialog backdrop_dialog {
+$SettingsDialog backdrop_dialog {
   title: _("Overview Background");
   content-width: 480;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+  Adw.PreferencesGroup {
+    Adw.SwitchRow backdrop {
+      title: _("Separate Background in the Overview");
+      active: true;
+    }
+  }
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        Adw.SwitchRow backdrop {
-          title: _("Separate Background in the Overview");
-          active: true;
-        }
+  Adw.PreferencesGroup backdrop_options {
+    Adw.ActionRow {
+      title: _("Blur");
+
+      $Slider backdrop_blur {
+        adjustment: Gtk.Adjustment {
+          lower: 0;
+          upper: 128;
+          value: 24;
+          step-increment: 1;
+          page-increment: 10;
+        };
+      }
+    }
+
+    Adw.ActionRow backdrop_picture {
+      title: _("Picture");
+      activatable: true;
+
+      $FlatButton backdrop_picture_clear {
+        icon-name: "edit-clear-symbolic";
+        tooltip-text: _("Use the Wallpaper");
       }
 
-      Adw.PreferencesGroup backdrop_options {
-        Adw.ActionRow {
-          title: _("Blur");
-
-          Gtk.Scale backdrop_blur {
-            width-request: 220;
-            hexpand: true;
-            valign: center;
-            digits: 0;
-
-            adjustment: Gtk.Adjustment {
-              lower: 0;
-              upper: 128;
-              value: 24;
-              step-increment: 1;
-              page-increment: 10;
-            };
-
-            accessibility {
-              label: _("Blur");
-            }
-          }
-        }
-
-        Adw.ActionRow backdrop_picture {
-          title: _("Picture");
-          activatable: true;
-
-          Gtk.Button backdrop_picture_clear {
-            icon-name: "edit-clear-symbolic";
-            tooltip-text: _("Use the Wallpaper");
-            valign: center;
-
-            styles [
-              "flat",
-            ]
-          }
-
-          Gtk.Image {
-            icon-name: "folder-open-symbolic";
-            accessible-role: presentation;
-          }
-        }
+      Gtk.Image {
+        icon-name: "folder-open-symbolic";
+        accessible-role: presentation;
       }
-    };
-  };
+    }
+  }
 }

@@ -2,10 +2,11 @@ use adw::prelude::*;
 use gettextrs::gettext;
 use relm4::prelude::*;
 
-use super::{Output, later, prompt, require, undo};
+use super::{Output, later, require, undo};
 use crate::ip::ip;
 use crate::item::{Event, Item, List};
 use crate::ui::ui;
+use crate::widgets::{DialogRow, SettingsDialog};
 
 const CONNECT_MS: u64 = 1400;
 const SCAN_MS: u64 = 3000;
@@ -18,11 +19,10 @@ ui!(View: adw::ToolbarView = "wifi" {
     networks: adw::PreferencesGroup,
     scanning: adw::Spinner,
     more: adw::PreferencesGroup,
-    saved_count: gtk::Label,
     hidden: adw::ActionRow,
     hotspot: adw::ActionRow,
     saved: adw::PreferencesGroup,
-    saved_row: adw::ActionRow,
+    saved_row: DialogRow,
     saved_dialog: adw::Dialog,
     detail: adw::Dialog,
     status: adw::ActionRow,
@@ -45,17 +45,13 @@ ui!(View: adw::ToolbarView = "wifi" {
     ip_apply: gtk::Button,
 });
 
-ui!(HiddenDialog: adw::Dialog = "wifi_hidden" {
+ui!(HiddenDialog: SettingsDialog = "wifi_hidden" {
     name: adw::EntryRow,
     security: adw::ComboRow,
-    cancel: gtk::Button,
-    accept: gtk::Button,
 });
 
-ui!(HotspotDialog: adw::Dialog = "wifi_hotspot" {
+ui!(HotspotDialog: SettingsDialog = "wifi_hotspot" {
     name: adw::EntryRow,
-    cancel: gtk::Button,
-    accept: gtk::Button,
 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -201,12 +197,9 @@ impl SimpleComponent for Wifi {
             },
             #[template_child]
             saved_row {
-                connect_activated => Input::ShowSaved,
-            },
-            #[template_child]
-            saved_count {
                 #[watch]
-                set_label: &model.known().count().to_string(),
+                set_value: model.known().count().to_string(),
+                connect_activated => Input::ShowSaved,
             },
             #[template_child]
             hidden {
@@ -398,11 +391,12 @@ impl SimpleComponent for Wifi {
             }
             Input::Hidden => {
                 let ui = <HiddenDialog as relm4::WidgetTemplate>::init(());
-                require(&[&ui.name], &ui.accept);
+                require(&[&ui.name], &ui.accept_button());
                 let (name, security) = (ui.name.clone(), ui.security.clone());
-                prompt(&ui, &*self.view, &ui.cancel, &ui.accept, move || {
+                ui.connect_accepted(move |_| {
                     sender.input(Input::Join(name.text().into(), security.selected() > 0));
                 });
+                ui.present(Some(&*self.view));
             }
             Input::Join(name, secure) => {
                 let networks = &mut self.adapters[self.adapter];
@@ -416,11 +410,12 @@ impl SimpleComponent for Wifi {
             }
             Input::HotspotDialog => {
                 let ui = <HotspotDialog as relm4::WidgetTemplate>::init(());
-                require(&[&ui.name], &ui.accept);
+                require(&[&ui.name], &ui.accept_button());
                 let name = ui.name.clone();
-                prompt(&ui, &*self.view, &ui.cancel, &ui.accept, move || {
+                ui.connect_accepted(move |_| {
                     sender.input(Input::Hotspot(Some(name.text().into())));
                 });
+                ui.present(Some(&*self.view));
             }
             Input::Hotspot(name) => self.hotspot = name,
             Input::Share => {

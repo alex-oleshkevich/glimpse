@@ -268,5 +268,5 @@ fn night_light_previews_only_when_it_can_and_saves_custom_hours_at_once() {
     ] {
         assert!(saved.contains(line), "{saved}");
     }
-    assert_eq!(view.night_value.label(), "Custom");
+    assert_eq!(view.night_value.value(), "Custom");
 }

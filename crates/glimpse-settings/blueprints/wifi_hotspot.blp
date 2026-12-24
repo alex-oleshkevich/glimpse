@@ -1,56 +1,33 @@
 using Gtk 4.0;
 using Adw 1;
 
-Adw.Dialog root {
+$SettingsDialog root {
   title: _("Hotspot");
+  accept-label: _("Turn On");
   content-width: 460;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {
-      show-start-title-buttons: false;
-      show-end-title-buttons: false;
+  Adw.PreferencesGroup {
+    description: _("Wi-Fi disconnects while the hotspot is on");
 
-      [start]
-      Gtk.Button cancel {
-        label: _("Cancel");
-      }
-
-      [end]
-      Gtk.Button accept {
-        label: _("Turn On");
-
-        styles [
-          "suggested-action",
-        ]
-      }
+    Adw.EntryRow name {
+      title: _("Network Name");
+      text: "glimpse";
     }
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        description: _("Wi-Fi disconnects while the hotspot is on");
+    Adw.PasswordEntryRow password {
+      title: _("Password");
+    }
 
-        Adw.EntryRow name {
-          title: _("Network Name");
-          text: "glimpse";
-        }
+    Adw.ComboRow {
+      title: _("Band");
 
-        Adw.PasswordEntryRow password {
-          title: _("Password");
-        }
-
-        Adw.ComboRow {
-          title: _("Band");
-
-          model: Gtk.StringList {
-            strings [
-              _("Automatic"),
-              _("2.4 GHz"),
-              _("5 GHz"),
-            ]
-          };
-        }
-      }
-    };
-  };
+      model: Gtk.StringList {
+        strings [
+          _("Automatic"),
+          _("2.4 GHz"),
+          _("5 GHz"),
+        ]
+      };
+    }
+  }
 }

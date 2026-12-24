@@ -5,6 +5,7 @@ use relm4::prelude::*;
 use super::{Output, undo};
 use crate::item::{Act, Event, Item, List, reposition, shift};
 use crate::ui::ui;
+use crate::widgets::SettingsDialog;
 
 ui!(View: adw::ToolbarView = "windows" {
     ring: adw::SwitchRow,
@@ -13,10 +14,8 @@ ui!(View: adw::ToolbarView = "windows" {
     add: gtk::Button,
 });
 
-ui!(NameDialog: adw::Dialog = "workspace" {
+ui!(NameDialog: SettingsDialog = "workspace" {
     name: adw::EntryRow,
-    cancel: gtk::Button,
-    accept: gtk::Button,
 });
 
 pub struct Windows {
@@ -99,11 +98,12 @@ impl Windows {
             ui.set_title(&gettext("Rename Workspace"));
             ui.name.set_text(name);
         }
-        super::require(&[&ui.name], &ui.accept);
+        super::require(&[&ui.name], &ui.accept_button());
         let (name, input) = (ui.name.clone(), sender.input_sender().clone());
-        super::prompt(&ui, &*self.view, &ui.cancel, &ui.accept, move || {
+        ui.connect_accepted(move |_| {
             let _ = input.send(Input::Save(at, name.text().trim().into()));
         });
+        ui.present(Some(&*self.view));
     }
 
     fn render(&mut self) {

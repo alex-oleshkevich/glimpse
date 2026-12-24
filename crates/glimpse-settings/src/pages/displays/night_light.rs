@@ -30,7 +30,7 @@ pub fn bind(bindings: &Bindings, view: &View) {
     view.night_schedule
         .connect_selected_item_notify(move |row| {
             if let Some(name) = row.selected_item().and_downcast::<gtk4::StringObject>() {
-                summary.set_label(&name.string());
+                summary.set_value(name.string().as_str());
             }
         });
 

@@ -16,12 +16,13 @@ use glimpse_services::{
 use relm4::prelude::*;
 use toml_edit::{DocumentMut, InlineTable, Item as Value, Table, TableLike, value};
 
-use super::{Output, attempt, prompt, reveal, undo};
+use super::{Output, attempt, reveal, undo};
 use crate::bind::Bindings;
 use crate::item::{Act, Event, Item, List};
 use crate::live::{self, follow, on_first_map};
 use crate::store::{Key, Store, seed};
 use crate::ui::ui;
+use crate::widgets::{DialogRow, SettingsDialog};
 
 type Listener = glimpse_config::IdleListener;
 
@@ -44,7 +45,7 @@ ui!(View: adw::ToolbarView = "power" {
     charge_icon: gtk::Image,
     charge_bar: gtk::LevelBar,
     charge_value: gtk::Label,
-    health_value: gtk::Label,
+    health_value: DialogRow,
     preserve: adw::SwitchRow,
     capacity: adw::ActionRow,
     cycles: adw::ActionRow,
@@ -56,7 +57,7 @@ ui!(View: adw::ToolbarView = "power" {
     mode_performance: gtk::CheckButton,
     mode_balanced: gtk::CheckButton,
     mode_saver: gtk::CheckButton,
-    idle_value: gtk::Label,
+    idle_value: DialogRow,
     awake: adw::ActionRow,
     allow: gtk::Button,
     enabled: adw::SwitchRow,
@@ -66,14 +67,12 @@ ui!(View: adw::ToolbarView = "power" {
     add_step: gtk::Button,
 });
 
-ui!(StepDialog: adw::Dialog = "idle_step" {
+ui!(StepDialog: SettingsDialog = "idle_step" {
     action: adw::ComboRow,
     minutes: adw::SpinRow,
     custom: adw::PreferencesGroup,
     command: adw::EntryRow,
     resume: adw::EntryRow,
-    cancel: gtk::Button,
-    accept: gtk::Button,
 });
 
 fn action(step: &Listener) -> usize {
@@ -352,7 +351,7 @@ impl SimpleComponent for Power {
             #[template_child]
             idle_value {
                 #[watch]
-                set_label: &model.summary(),
+                set_value: model.summary(),
             },
             #[template_child]
             awake {
@@ -636,7 +635,7 @@ impl Power {
         });
         if let Some(step) = &before {
             ui.set_title(&gettext("Edit Step"));
-            ui.accept.set_label(&gettext("Save"));
+            ui.set_accept_label(gettext("Save"));
             let minutes = step.timeout as f64 / 60.0;
             let adjustment = ui.minutes.adjustment();
             adjustment.set_upper(adjustment.upper().max(minutes));
@@ -677,7 +676,7 @@ impl Power {
         let check: Rc<dyn Fn()> = {
             let read = read.clone();
             let (minutes, custom) = (ui.minutes.downgrade(), ui.custom.downgrade());
-            let accept = ui.accept.downgrade();
+            let accept = ui.accept_button().downgrade();
             Rc::new(move || {
                 let (Some(step), Some(minutes), Some(custom), Some(accept)) = (
                     read(),
@@ -708,11 +707,12 @@ impl Power {
         ui.command.connect_changed(move |_| check());
 
         let input = sender.input_sender().clone();
-        prompt(&ui, &*self.view, &ui.cancel, &ui.accept, move || {
+        ui.connect_accepted(move |_| {
             if let Some(after) = read() {
                 let _ = input.send(Input::Save(before.clone(), after));
             }
         });
+        ui.present(Some(&*self.view));
     }
 
     fn render(&mut self) {
@@ -774,7 +774,7 @@ impl Power {
                 .set_label(&percent(charge.percentage.into()));
             let health = supply.capacity_pct.map(|health| percent(health.into()));
             view.health_value
-                .set_label(health.as_deref().unwrap_or_default());
+                .set_value(health.as_deref().unwrap_or_default());
             let original = health
                 .map(|health| gettext("{health} of the original").replace("{health}", &health));
             for (row, text) in [
@@ -782,7 +782,6 @@ impl Power {
                 (&view.cycles, supply.cycles.map(|cycles| cycles.to_string())),
                 (&view.model, supply.model.clone()),
             ] {
-                row.set_use_markup(false);
                 row.set_visible(text.is_some());
                 row.set_subtitle(&glimpse_utils::clean(&text.unwrap_or_default(), 80));
             }

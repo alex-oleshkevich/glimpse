@@ -1,19 +1,12 @@
 using Gtk 4.0;
 using Adw 1;
 
-Adw.Dialog root {
+$SettingsDialog root {
   title: _("Changed Settings");
   content-width: 460;
   content-height: 520;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
-
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup rows {
-        description: _("Settings you changed since the window opened");
-      }
-    };
-  };
+  Adw.PreferencesGroup rows {
+    description: _("Settings you changed since the window opened");
+  }
 }

@@ -20,54 +20,27 @@ Adw.ToolbarView root {
       title: _("Apps and Commands");
 
       [header-suffix]
-      Gtk.Button add {
+      $FlatButton add {
         icon-name: "list-add-symbolic";
         tooltip-text: _("Add Shortcut");
-        valign: center;
-
-        styles [
-          "flat",
-        ]
       }
     }
 
     Adw.PreferencesGroup {
-      Adw.ActionRow {
+      $DialogRow niri_count {
         title: _("niri Shortcuts");
         subtitle: _("Set in config.kdl, shown for reference");
-        activatable: true;
-        action-name: "dialog.open";
-        action-target: "'niri_dialog'";
-
-        Gtk.Label niri_count {
-          ellipsize: end;
-
-          styles [
-            "dimmed",
-          ]
-        }
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
+        dialog: "niri_dialog";
       }
     }
   };
 }
 
-Adw.Dialog niri_dialog {
+$SettingsDialog niri_dialog {
   title: _("niri Shortcuts");
   content-width: 480;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
-
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup niri {
-        description: _("Change these in config.kdl");
-      }
-    };
-  };
+  Adw.PreferencesGroup niri {
+    description: _("Change these in config.kdl");
+  }
 }

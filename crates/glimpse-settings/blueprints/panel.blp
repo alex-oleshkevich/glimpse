@@ -5,14 +5,9 @@ Adw.ToolbarView root {
   [top]
   Adw.HeaderBar {
     [end]
-    Gtk.Button add_panel {
+    $FlatButton add_panel {
       icon-name: "list-add-symbolic";
       tooltip-text: _("Add Panel");
-      valign: center;
-
-      styles [
-        "flat",
-      ]
     }
   }
 
@@ -46,10 +41,6 @@ Adw.ToolbarView root {
     }
 
     Adw.PreferencesGroup chooser {
-      styles [
-        "no-reset",
-      ]
-
       Adw.ComboRow panel {
         title: _("Panel");
 
@@ -61,49 +52,30 @@ Adw.ToolbarView root {
 
     Adw.PreferencesGroup start {
       [header-suffix]
-      Gtk.Button add_start {
+      $FlatButton add_start {
         icon-name: "list-add-symbolic";
         tooltip-text: _("Add Applet");
-        valign: center;
-
-        styles [
-          "flat",
-        ]
       }
     }
 
     Adw.PreferencesGroup center {
       [header-suffix]
-      Gtk.Button add_center {
+      $FlatButton add_center {
         icon-name: "list-add-symbolic";
         tooltip-text: _("Add Applet");
-        valign: center;
-
-        styles [
-          "flat",
-        ]
       }
     }
 
     Adw.PreferencesGroup end {
       [header-suffix]
-      Gtk.Button add_end {
+      $FlatButton add_end {
         icon-name: "list-add-symbolic";
         tooltip-text: _("Add Applet");
-        valign: center;
-
-        styles [
-          "flat",
-        ]
       }
     }
 
     Adw.PreferencesGroup {
       title: _("Position");
-
-      styles [
-        "no-reset",
-      ]
 
       Adw.ComboRow display {
         title: _("Show On");
@@ -143,16 +115,9 @@ Adw.ToolbarView root {
         };
       }
 
-      Adw.ActionRow {
+      $DialogRow {
         title: _("Margins");
-        activatable: true;
-        action-name: "dialog.open";
-        action-target: "'margins_dialog'";
-
-        Gtk.Image {
-          icon-name: "go-next-symbolic";
-          accessible-role: presentation;
-        }
+        dialog: "margins_dialog";
       }
     }
 
@@ -195,71 +160,64 @@ Adw.ToolbarView root {
   };
 }
 
-Adw.Dialog margins_dialog {
+$SettingsDialog margins_dialog {
   title: _("Margins");
   content-width: 480;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+  Adw.PreferencesGroup {
+    description: _("Pixels between the panel and the screen");
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        description: _("Pixels between the panel and the screen");
+    Adw.SpinRow {
+      title: _("Top");
 
-        Adw.SpinRow {
-          title: _("Top");
+      adjustment: Gtk.Adjustment {
+        lower: 0;
+        upper: 200;
+        value: 0;
+        step-increment: 1;
+        page-increment: 5;
+      };
+    }
 
-          adjustment: Gtk.Adjustment {
-            lower: 0;
-            upper: 200;
-            value: 0;
-            step-increment: 1;
-            page-increment: 5;
-          };
-        }
+    Adw.SpinRow {
+      title: _("Bottom");
 
-        Adw.SpinRow {
-          title: _("Bottom");
+      adjustment: Gtk.Adjustment {
+        lower: 0;
+        upper: 200;
+        value: 0;
+        step-increment: 1;
+        page-increment: 5;
+      };
+    }
 
-          adjustment: Gtk.Adjustment {
-            lower: 0;
-            upper: 200;
-            value: 0;
-            step-increment: 1;
-            page-increment: 5;
-          };
-        }
+    Adw.SpinRow {
+      title: _("Left");
 
-        Adw.SpinRow {
-          title: _("Left");
+      adjustment: Gtk.Adjustment {
+        lower: 0;
+        upper: 200;
+        value: 0;
+        step-increment: 1;
+        page-increment: 5;
+      };
+    }
 
-          adjustment: Gtk.Adjustment {
-            lower: 0;
-            upper: 200;
-            value: 0;
-            step-increment: 1;
-            page-increment: 5;
-          };
-        }
+    Adw.SpinRow {
+      title: _("Right");
 
-        Adw.SpinRow {
-          title: _("Right");
-
-          adjustment: Gtk.Adjustment {
-            lower: 0;
-            upper: 200;
-            value: 0;
-            step-increment: 1;
-            page-increment: 5;
-          };
-        }
-      }
-    };
-  };
+      adjustment: Gtk.Adjustment {
+        lower: 0;
+        upper: 200;
+        value: 0;
+        step-increment: 1;
+        page-increment: 5;
+      };
+    }
+  }
 }
 
-Adw.Dialog applet_dialog {
+$SettingsDialog applet_dialog {
   title: _("Applet");
   content-width: 480;
 
@@ -267,52 +225,45 @@ Adw.Dialog applet_dialog {
     "item",
   ]
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+  Adw.PreferencesGroup {
+    title: _("Indicator");
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        title: _("Indicator");
+    Adw.SwitchRow {
+      title: _("Show Label");
+      active: true;
+    }
 
-        Adw.SwitchRow {
-          title: _("Show Label");
-          active: true;
-        }
+    Adw.EntryRow {
+      title: _("Label Format");
+      text: "{label}";
+    }
 
-        Adw.EntryRow {
-          title: _("Label Format");
-          text: "{label}";
-        }
+    Adw.EntryRow {
+      title: _("Tooltip Format");
+      text: "{tooltip}";
+    }
+  }
 
-        Adw.EntryRow {
-          title: _("Tooltip Format");
-          text: "{tooltip}";
-        }
-      }
+  Adw.PreferencesGroup {
+    Adw.SwitchRow {
+      title: _("Hide When Inactive");
+    }
 
-      Adw.PreferencesGroup {
-        Adw.SwitchRow {
-          title: _("Hide When Inactive");
-        }
+    Adw.ComboRow {
+      title: _("Scroll");
 
-        Adw.ComboRow {
-          title: _("Scroll");
+      model: Gtk.StringList {
+        strings [
+          _("Change Value"),
+          _("Nothing"),
+        ]
+      };
+    }
+  }
 
-          model: Gtk.StringList {
-            strings [
-              _("Change Value"),
-              _("Nothing"),
-            ]
-          };
-        }
-      }
-
-      Adw.PreferencesGroup {
-        Adw.ButtonRow reset_applet {
-          title: _("Reset Applet");
-        }
-      }
-    };
-  };
+  Adw.PreferencesGroup {
+    Adw.ButtonRow reset_applet {
+      title: _("Reset Applet");
+    }
+  }
 }

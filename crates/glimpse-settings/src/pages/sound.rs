@@ -16,6 +16,7 @@ use crate::bind::Bindings;
 use crate::item::{Event, Item, List, NORMAL, Port, speaker};
 use crate::live::{Latest, SETTLE, follow, on_first_map};
 use crate::ui::ui;
+use crate::widgets::DialogRow;
 
 const BOOSTED: f64 = 150.0;
 const SCHEMA: &str = "org.gnome.desktop.sound";
@@ -40,7 +41,7 @@ ui!(View: adw::ToolbarView = "sound" {
     input_mute: gtk::ToggleButton,
     level_row: adw::ActionRow,
     level: gtk::LevelBar,
-    apps_count: gtk::Label,
+    apps_count: DialogRow,
     boost: adw::SwitchRow,
     apps: adw::PreferencesGroup,
 });
@@ -714,7 +715,7 @@ impl Sound {
                 }
             })
             .collect();
-        view.apps_count.set_label(&items.len().to_string());
+        view.apps_count.set_value(items.len().to_string());
         self.list.show(items);
     }
 

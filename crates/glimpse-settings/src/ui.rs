@@ -1,5 +1,5 @@
 use adw::prelude::*;
-use gtk4 as gtk;
+use gtk4::{self as gtk, gio};
 
 pub const RESOURCES: &str = "/me/aresa/Glimpse/SettingsApp";
 
@@ -25,12 +25,19 @@ pub trait Dialogs {
     fn dialogs(&self) -> &[adw::Dialog];
 }
 
-pub fn dialogs(builder: &gtk::Builder) -> Vec<adw::Dialog> {
-    let dialogs: Vec<adw::Dialog> = builder
+pub fn load(file: &str) -> (gtk::Builder, Vec<adw::Dialog>) {
+    crate::widgets::register();
+    let path = format!("{RESOURCES}/{file}.ui");
+    let source = gio::resources_lookup_data(&path, gio::ResourceLookupFlags::NONE);
+    let source = source.unwrap_or_else(|error| panic!("{file}.blp: {error}"));
+    let source = String::from_utf8_lossy(&source);
+    let builder = gtk::Builder::from_string(&source);
+    let mut dialogs: Vec<adw::Dialog> = builder
         .objects()
         .into_iter()
         .filter_map(|object| object.downcast().ok())
         .collect();
+    dialogs.sort_by_key(|dialog| source.find(&format!(r#"id="{}""#, dialog.buildable_id()?)));
     for dialog in &dialogs {
         if let Some(child) = dialog.child() {
             let toasts = adw::ToastOverlay::new();
@@ -38,7 +45,7 @@ pub fn dialogs(builder: &gtk::Builder) -> Vec<adw::Dialog> {
             toasts.set_child(Some(&child));
         }
     }
-    dialogs
+    (builder, dialogs)
 }
 
 macro_rules! ui {
@@ -55,13 +62,9 @@ macro_rules! ui {
             type Init = ();
 
             fn init((): ()) -> Self {
-                let builder = gtk4::Builder::from_resource(&format!(
-                    "{}/{}.ui",
-                    $crate::ui::RESOURCES,
-                    $file
-                ));
+                let (builder, dialogs) = $crate::ui::load($file);
                 Self {
-                    dialogs: $crate::ui::dialogs(&builder),
+                    dialogs,
                     root: $crate::ui::object(&builder, $file, "root"),
                     $($field: $crate::ui::object(&builder, $file, stringify!($field)),)*
                 }

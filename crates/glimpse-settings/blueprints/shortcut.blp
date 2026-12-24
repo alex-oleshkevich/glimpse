@@ -1,68 +1,45 @@
 using Gtk 4.0;
 using Adw 1;
 
-Adw.Dialog root {
+$SettingsDialog root {
   title: _("Shortcut");
+  accept-label: _("Save");
   content-width: 460;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {
-      show-start-title-buttons: false;
-      show-end-title-buttons: false;
-
-      [start]
-      Gtk.Button cancel {
-        label: _("Cancel");
-      }
-
-      [end]
-      Gtk.Button accept {
-        label: _("Save");
-
-        styles [
-          "suggested-action",
-        ]
-      }
+  Adw.PreferencesGroup fields {
+    Adw.EntryRow name {
+      title: _("Name");
     }
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup fields {
-        Adw.EntryRow name {
-          title: _("Name");
-        }
+    Adw.EntryRow command {
+      title: _("Command");
+    }
+  }
 
-        Adw.EntryRow command {
-          title: _("Command");
-        }
+  Adw.PreferencesGroup origin {
+    Adw.ActionRow capture {
+      title: _("Shortcut");
+      subtitle: _("Select, then press the keys");
+      activatable: true;
+
+      Adw.ShortcutLabel keys {
+        valign: center;
+        disabled-text: _("Not Set");
       }
+    }
+  }
 
-      Adw.PreferencesGroup origin {
-        Adw.ActionRow capture {
-          title: _("Shortcut");
-          subtitle: _("Select, then press the keys");
-          activatable: true;
+  Adw.PreferencesGroup warning {
+    visible: false;
 
-          Adw.ShortcutLabel keys {
-            valign: center;
-            disabled-text: _("Not Set");
-          }
-        }
+    Adw.ActionRow conflict {
+      title: _("Conflict");
+
+      [prefix]
+      Gtk.Image {
+        icon-name: "dialog-warning-symbolic";
+        accessible-role: presentation;
       }
-
-      Adw.PreferencesGroup warning {
-        visible: false;
-
-        Adw.ActionRow conflict {
-          title: _("Conflict");
-
-          [prefix]
-          Gtk.Image {
-            icon-name: "dialog-warning-symbolic";
-            accessible-role: presentation;
-          }
-        }
-      }
-    };
-  };
+    }
+  }
 }

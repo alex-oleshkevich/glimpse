@@ -1,72 +1,49 @@
 using Gtk 4.0;
 using Adw 1;
 
-Adw.Dialog root {
+$SettingsDialog root {
   title: _("Add VPN");
+  accept-label: _("Add");
   content-width: 460;
   content-height: 640;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {
-      show-start-title-buttons: false;
-      show-end-title-buttons: false;
+  Adw.PreferencesGroup {
+    Adw.ButtonRow import {
+      title: _("Import from File…");
+      start-icon-name: "document-open-symbolic";
+    }
+  }
 
-      [start]
-      Gtk.Button cancel {
-        label: _("Cancel");
-      }
+  Adw.PreferencesGroup {
+    title: _("WireGuard");
 
-      [end]
-      Gtk.Button accept {
-        label: _("Add");
-
-        styles [
-          "suggested-action",
-        ]
-      }
+    Adw.EntryRow name {
+      title: _("Name");
     }
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        Adw.ButtonRow import {
-          title: _("Import from File…");
-          start-icon-name: "document-open-symbolic";
-        }
-      }
+    Adw.EntryRow address {
+      title: _("Address");
+    }
 
-      Adw.PreferencesGroup {
-        title: _("WireGuard");
+    Adw.PasswordEntryRow key {
+      title: _("Private Key");
+    }
+  }
 
-        Adw.EntryRow name {
-          title: _("Name");
-        }
+  Adw.PreferencesGroup {
+    title: _("Peer");
 
-        Adw.EntryRow address {
-          title: _("Address");
-        }
+    Adw.EntryRow endpoint {
+      title: _("Endpoint");
+    }
 
-        Adw.PasswordEntryRow key {
-          title: _("Private Key");
-        }
-      }
+    Adw.EntryRow public {
+      title: _("Public Key");
+    }
 
-      Adw.PreferencesGroup {
-        title: _("Peer");
-
-        Adw.EntryRow endpoint {
-          title: _("Endpoint");
-        }
-
-        Adw.EntryRow public {
-          title: _("Public Key");
-        }
-
-        Adw.EntryRow allowed {
-          title: _("Allowed IPs");
-          text: "0.0.0.0/0, ::/0";
-        }
-      }
-    };
-  };
+    Adw.EntryRow allowed {
+      title: _("Allowed IPs");
+      text: "0.0.0.0/0, ::/0";
+    }
+  }
 }

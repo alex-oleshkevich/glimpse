@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use super::*;
 use crate::cli::Compositor;
 use crate::search::descend;
+use crate::widgets::DialogRow;
 
 struct Harness {
     app: relm4::component::Controller<App>,
@@ -1302,4 +1303,53 @@ fn fonts_and_the_pointer_are_changed_reset_and_brought_back() {
     harness.send(Input::Open(Page::Appearance, Some("fonts_dialog".into())));
     wait(400);
     assert!(font.is_mapped());
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn only_accept_keeps_what_was_typed_and_an_empty_value_takes_no_space() {
+    let harness = Harness::new();
+    harness.send(Input::Open(Page::Windows, None));
+    let add = |button: &gtk::Button| {
+        button
+            .tooltip_text()
+            .is_some_and(|tip| tip == "Add Workspace")
+    };
+    let listed = |name: &str| harness.find(|row: &adw::ActionRow| row.title() == name);
+    for (name, pressed) in [("Dropped", "Cancel"), ("Kept", "Save")] {
+        harness.find(add).expect("the button").emit_clicked();
+        wait(400);
+        let dialog = harness.dialog().expect("a dialog");
+        let (mut entry, mut buttons) = (None, Vec::new());
+        descend(dialog.upcast_ref(), &mut |widget| {
+            if let Some(row) = widget.downcast_ref::<adw::EntryRow>() {
+                entry = Some(row.clone());
+            } else if let Some(button) = widget.downcast_ref::<gtk::Button>() {
+                buttons.push(button.clone());
+            }
+            true
+        });
+        let button = |label: &str| {
+            let named = |button: &&gtk::Button| button.label().is_some_and(|text| text == label);
+            buttons.iter().find(named).expect("a button").clone()
+        };
+        let accept = button("Save");
+        assert_eq!(dialog.default_widget().as_ref(), Some(accept.upcast_ref()));
+        assert!(!accept.is_sensitive());
+        entry.expect("the name").set_text(name);
+        assert!(accept.is_sensitive());
+        button(pressed).emit_clicked();
+        wait(600);
+        assert!(harness.dialog().is_none());
+        assert_eq!(listed(name).is_some(), pressed == "Save");
+    }
+
+    harness.send(Input::Open(Page::Appearance, None));
+    let theme: DialogRow = harness.row("Theme");
+    let value = harness.find(|label: &gtk::Label| label.label() == theme.value());
+    let value = value.expect("the value");
+    assert!(value.is_mapped());
+    theme.set_value("");
+    wait(100);
+    assert!(!value.is_mapped());
 }

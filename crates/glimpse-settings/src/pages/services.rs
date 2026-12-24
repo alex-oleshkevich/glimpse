@@ -10,12 +10,13 @@ use gtk4::gio;
 use relm4::prelude::*;
 use toml_edit::{Array, Item as Toml, Table, value};
 
-use super::{Output, attempt, prompt};
+use super::{Output, attempt};
 use crate::bind::{Bindings, name, path};
 use crate::item::{Item, List};
 use crate::live::{self, on_first_map};
 use crate::store::{Key, Store};
 use crate::ui::ui;
+use crate::widgets::{DialogRow, SettingsDialog};
 
 const LOCATION: Key = &["geolocation"];
 const DIRECTORY: Key = &["screenshot", "directory"];
@@ -26,10 +27,10 @@ ui!(View: adw::ToolbarView = "services" {
     provider: adw::ComboRow,
     weather_every: adw::SpinRow,
     forecast: adw::SpinRow,
-    calendars_value: gtk::Label,
+    calendars_value: DialogRow,
     calendars: adw::PreferencesGroup,
     calendar_every: adw::SpinRow,
-    clipboard_value: gtk::Label,
+    clipboard_value: DialogRow,
     clipboard: adw::SwitchRow,
     clipboard_options: adw::PreferencesGroup,
     entries: adw::SpinRow,
@@ -46,11 +47,9 @@ ui!(View: adw::ToolbarView = "services" {
     notify: adw::SwitchRow,
 });
 
-ui!(LocationDialog: adw::Dialog = "location" {
+ui!(LocationDialog: SettingsDialog = "location" {
     latitude: adw::EntryRow,
     longitude: adw::EntryRow,
-    cancel: gtk::Button,
-    accept: gtk::Button,
 });
 
 pub struct Services {
@@ -334,9 +333,9 @@ impl Services {
             let latitude = degrees(&latitude.upgrade()?.text(), 90.0)?;
             Some((latitude, degrees(&longitude.upgrade()?.text(), 180.0)?))
         };
-        ui.accept.set_sensitive(read().is_some());
+        ui.accept_button().set_sensitive(read().is_some());
         for entry in [&ui.latitude, &ui.longitude] {
-            let (accept, read) = (ui.accept.downgrade(), read.clone());
+            let (accept, read) = (ui.accept_button().downgrade(), read.clone());
             entry.connect_changed(move |_| {
                 if let Some(accept) = accept.upgrade() {
                     accept.set_sensitive(read().is_some());
@@ -350,17 +349,12 @@ impl Services {
             }
         });
         let input = sender.input_sender().clone();
-        prompt(
-            &ui,
-            &self.view.auto_location,
-            &ui.cancel,
-            &ui.accept,
-            move || {
-                if let Some((latitude, longitude)) = read() {
-                    let _ = input.send(Input::Place(latitude, longitude));
-                }
-            },
-        );
+        ui.connect_accepted(move |_| {
+            if let Some((latitude, longitude)) = read() {
+                let _ = input.send(Input::Place(latitude, longitude));
+            }
+        });
+        ui.present(Some(&self.view.auto_location));
     }
 
     fn render(&mut self) {
@@ -383,7 +377,7 @@ impl Services {
         });
         let on = config.clipboard.enabled;
         ui.clipboard_value
-            .set_label(&if on { gettext("On") } else { gettext("Off") });
+            .set_value(if on { gettext("On") } else { gettext("Off") });
         ui.screenshot_folder
             .set_subtitle(&match &config.screenshot.directory {
                 Some(folder) => glimpse_utils::clean(&folder.to_string_lossy(), 200),
@@ -391,7 +385,7 @@ impl Services {
             });
 
         let sources = &config.calendar.sources;
-        ui.calendars_value.set_label(&sources.len().to_string());
+        ui.calendars_value.set_value(sources.len().to_string());
         let mut calendars: Vec<Item> = sources
             .iter()
             .map(|source| Item {

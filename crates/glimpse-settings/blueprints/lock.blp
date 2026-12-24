@@ -68,14 +68,9 @@ Adw.ToolbarView root {
         title: _("Picture");
         activatable: true;
 
-        Gtk.Button background_clear {
+        $FlatButton background_clear {
           icon-name: "edit-clear-symbolic";
           tooltip-text: _("Use the Wallpaper");
-          valign: center;
-
-          styles [
-            "flat",
-          ]
         }
 
         Gtk.Image {
@@ -87,12 +82,7 @@ Adw.ToolbarView root {
       Adw.ActionRow {
         title: _("Blur");
 
-        Gtk.Scale blur {
-          width-request: 220;
-          hexpand: true;
-          valign: center;
-          digits: 0;
-
+        $Slider blur {
           adjustment: Gtk.Adjustment {
             lower: 0;
             upper: 128;
@@ -100,22 +90,13 @@ Adw.ToolbarView root {
             step-increment: 1;
             page-increment: 10;
           };
-
-          accessibility {
-            label: _("Blur");
-          }
         }
       }
 
       Adw.ActionRow {
         title: _("Dim in Light Style");
 
-        Gtk.Scale dim_light {
-          width-request: 220;
-          hexpand: true;
-          valign: center;
-          digits: 0;
-
+        $Slider dim_light {
           adjustment: Gtk.Adjustment {
             lower: 0;
             upper: 100;
@@ -123,22 +104,13 @@ Adw.ToolbarView root {
             step-increment: 1;
             page-increment: 10;
           };
-
-          accessibility {
-            label: _("Dim in Light Style");
-          }
         }
       }
 
       Adw.ActionRow {
         title: _("Dim in Dark Style");
 
-        Gtk.Scale dim_dark {
-          width-request: 220;
-          hexpand: true;
-          valign: center;
-          digits: 0;
-
+        $Slider dim_dark {
           adjustment: Gtk.Adjustment {
             lower: 0;
             upper: 100;
@@ -146,10 +118,6 @@ Adw.ToolbarView root {
             step-increment: 1;
             page-increment: 10;
           };
-
-          accessibility {
-            label: _("Dim in Dark Style");
-          }
         }
       }
     }

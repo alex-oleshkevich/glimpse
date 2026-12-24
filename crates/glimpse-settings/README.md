@@ -21,8 +21,9 @@ and show only with `--sample`, which saves nothing.
 - **The app always uses the Adwaita icons**, because other themes lack some of the names it needs.
 - **`[geolocation]` is written and reset as one table**; part of it is an invalid file.
 - **Every number row stays inside the range the schema accepts.**
-- **A page is one blueprint and one relm4 component.** `ui!` loads the blueprint as a relm4 widget
-  template, so the file is a plain object that `just preview` can open.
+- **A page is one blueprint and one relm4 component.** `ui!` loads the blueprint as a relm4 widget template
+  and keeps its dialogs in the order of the file. A block that repeats is a widget in `src/widgets`, so
+  `just preview` cannot open a page.
 - **The order of `Page` is the order of the sidebar** in `window.blp`; pages that are not ready stay hidden there.
 - **A collapsed window selects nothing in the sidebar.** `AdwSidebar` scrolls to its selection in an idle loop
   that never ends while the list is covered.
