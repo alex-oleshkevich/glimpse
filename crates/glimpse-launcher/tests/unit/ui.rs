@@ -2,7 +2,7 @@ use gtk4::prelude::*;
 
 use super::{ActionsMenu, AnswerRow, GridPage, ListPage};
 use crate::host::{
-    ActionSpec, Effect, Empty, Kind, PageKind, RowKey, RowSpec, Scope, SectionView, View,
+    ActionSpec, Effect, Empty, Kind, PageKind, QueryId, RowKey, RowSpec, Scope, SectionView, View,
 };
 
 fn start() {
@@ -14,6 +14,7 @@ fn start() {
 fn view(kind: PageKind, rows: Vec<RowSpec>, selected: &str) -> View {
     View {
         scope: Scope::Root,
+        query: QueryId(0),
         title: None,
         placeholder: None,
         text: String::new(),
@@ -51,7 +52,9 @@ fn settle(done: impl Fn() -> bool) {
         if done() {
             return;
         }
-        context.iteration(false);
+        if !context.iteration(false) {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
     }
 }
 
@@ -116,16 +119,83 @@ fn the_list_scrolls_only_to_reveal_and_reopens_at_the_top() {
     settle(|| scroller.vadjustment().upper() > scroller.vadjustment().page_size());
     page.show(&view(PageKind::List, rows(), "r1"));
     assert_eq!(value(), 0.0);
+    let layout = || {
+        let clock = page.frame_clock().expect("frame clock");
+        clock.emit_by_name::<()>("layout", &[]);
+        clock.emit_by_name::<()>("layout", &[]);
+    };
     page.show(&view(PageKind::List, rows(), "r29"));
+    layout();
     let bottom = value();
-    assert!(bottom > 0.0);
+    assert_eq!(
+        bottom,
+        scroller.vadjustment().upper() - scroller.vadjustment().page_size()
+    );
     page.show(&view(PageKind::List, rows(), "r28"));
+    layout();
     assert_eq!(value(), bottom);
+    scroller.vadjustment().set_value(0.0);
+    page.show(&view(PageKind::List, rows(), "r28"));
+    assert_eq!(value(), 0.0);
+    let mut moved = rows();
+    let row = moved.remove(28);
+    moved.push(row);
+    page.show(&view(PageKind::List, moved, "r28"));
+    layout();
+    assert_eq!(value(), bottom);
+    page.show(&view(PageKind::List, rows(), "r0"));
+    scroller.vadjustment().set_value(bottom);
+    let next = View {
+        query: QueryId(1),
+        ..view(PageKind::List, rows(), "r0")
+    };
+    page.show(&next);
+    assert_eq!(value(), 0.0);
     let mut empty = view(PageKind::List, Vec::new(), "r0");
     empty.sections.clear();
     page.show(&empty);
     page.show(&view(PageKind::List, rows(), "r0"));
     assert_eq!(value(), 0.0);
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_long_list_builds_the_rows_near_the_screen_and_asks_for_more() {
+    start();
+    let page = ListPage::new();
+    let show = |page: &ListPage| {
+        let rows = (0..300).map(|n| RowSpec::new(format!("r{n}"), Kind::Menu, "Row"));
+        page.show(&view(PageKind::List, rows.collect(), "r0"));
+    };
+    let built = |page: &ListPage| {
+        let mut count = 0;
+        let mut row = page.list().first_child();
+        while let Some(next) = row {
+            count += 1;
+            row = next.next_sibling();
+        }
+        count
+    };
+    show(&page);
+    assert_eq!(built(&page), 17);
+    let asked = std::rc::Rc::new(std::cell::Cell::new(0));
+    let seen = asked.clone();
+    page.connect_more(move || seen.set(seen.get() + 1));
+    let window = gtk4::Window::new();
+    window.set_default_size(320, 240);
+    window.set_child(Some(&page));
+    window.present();
+    let scroller = page
+        .list()
+        .ancestor(gtk4::ScrolledWindow::static_type())
+        .and_downcast::<gtk4::ScrolledWindow>()
+        .expect("scroller");
+    let adjustment = scroller.vadjustment();
+    settle(|| adjustment.upper() > adjustment.page_size());
+    adjustment.set_value(adjustment.upper());
+    assert_eq!(asked.get(), 1);
+    show(&page);
+    assert_eq!(built(&page), 33);
 }
 
 #[test]
@@ -238,6 +308,64 @@ fn the_grid_names_the_selected_cell() {
     assert!(page.activate_at(center.x().into(), center.y().into()));
     assert_eq!(*clicked.borrow(), ["fire"]);
     assert!(!grid.grab_focus() && !cell.parent().expect("item").grab_focus());
+}
+
+#[test]
+fn a_grid_replaces_only_the_cells_that_changed() {
+    let cells = |titles: &[&str]| -> Vec<super::grid_page::Cell> {
+        let rows = titles.iter().enumerate();
+        let rows = rows.map(|(at, title)| RowSpec::new(at.to_string(), Kind::Menu, *title));
+        super::grid_page::cells(&view(PageKind::Grid { columns: 8 }, rows.collect(), "0"))
+    };
+    let held = cells(&["a", "b", "c", "d"]);
+    let changed = |titles: &[&str]| super::grid_page::changed(&held, &cells(titles));
+    assert_eq!(changed(&["a", "b", "c", "d"]), 4..4);
+    assert_eq!(changed(&["a", "x", "c", "d"]), 1..2);
+    assert_eq!(changed(&["a", "x", "c", "y"]), 1..4);
+    assert_eq!(changed(&["a", "b"]), 0..2);
+}
+
+#[test]
+#[ignore = "needs a display"]
+fn a_grid_shows_icons_and_keeps_its_width_under_a_long_title() {
+    start();
+    let page = GridPage::new();
+    let icon = RowSpec {
+        icon: Some("edit-copy-symbolic".into()),
+        ..RowSpec::new("icon", Kind::Menu, "Copy")
+    };
+    let long = RowSpec::new(
+        "long",
+        Kind::Menu,
+        "A title much longer than one cell is wide",
+    );
+    page.show(&view(
+        PageKind::Grid { columns: 8 },
+        vec![icon, long],
+        "icon",
+    ));
+    let window = gtk4::Window::new();
+    window.set_default_size(480, 300);
+    window.set_child(Some(&page));
+    window.present();
+    settle(|| page.selected_widget().is_some_and(|cell| cell.width() > 0));
+    let cell = page.selected_widget().expect("the icon cell");
+    let image = cell
+        .first_child()
+        .and_downcast::<gtk4::Image>()
+        .expect("image");
+    assert_eq!(image.icon_name().as_deref(), Some("edit-copy-symbolic"));
+    assert!(image.is_visible() && !cell.last_child().expect("glyph").is_visible());
+    assert!(page.width() <= 480, "{}", page.width());
+    let long = page.grid().last_child().and_then(|item| item.first_child());
+    let long = long.expect("the long cell");
+    let glyph = long.last_child().and_downcast::<gtk4::Label>();
+    let glyph = glyph.expect("glyph");
+    assert!(glyph.is_visible() && glyph.layout().is_ellipsized());
+    assert_eq!(long.width(), cell.width());
+    let cell = cell.downcast::<super::GridCell>().expect("a cell");
+    cell.set_face(None, "Copy");
+    assert!(!image.is_visible() && cell.last_child().expect("glyph").is_visible());
 }
 
 #[test]

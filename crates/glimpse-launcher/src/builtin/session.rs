@@ -100,7 +100,6 @@ impl Plugin for Session {
         Manifest {
             id: ID,
             title: gettext("Session"),
-            icon: "system-shutdown-symbolic".to_owned(),
             prefix: None,
             priority: 64,
             global: true,

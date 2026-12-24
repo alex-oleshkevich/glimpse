@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Echo
+Icon=edit-copy-symbolic
+Exec=echo_plugin
+Implements=me.aresa.Glimpse.LauncherPlugin1;
+X-Glimpse-Launcher-Prefix=echo
+NoDisplay=true

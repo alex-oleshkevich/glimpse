@@ -667,7 +667,7 @@ fn dbus_introspection_interfaces_ship_and_uninstall_everywhere() {
         fs::copy(file.path(), &path).unwrap();
         installed.push(path);
     }
-    assert_eq!(installed.len(), 12);
+    assert_eq!(installed.len(), 14);
     let unrelated = interface_dir.join("me.aresa.Glimpse.Other1.xml");
     fs::write(&unrelated, "fixture").unwrap();
     let output = std::process::Command::new("bash")

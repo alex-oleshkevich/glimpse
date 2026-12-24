@@ -8,8 +8,9 @@ use clap::Parser;
 use cli::Cli;
 use errors::{AlreadyRunning, NoLayerShell};
 use glimpse_config::{Documents, PANEL_STYLESHEET};
-use glimpse_dbus::Buses;
 use glimpse_dbus::launcher::{LAUNCHER_BUS_NAME, LAUNCHER_PATH};
+use glimpse_dbus::{Buses, DEADLINE};
+use glimpse_launcher::remote::Remotes;
 use glimpse_launcher::{app, bus};
 use glimpse_utils::{init_app_tracing, init_translations};
 use gtk4::prelude::ApplicationExt;
@@ -48,7 +49,8 @@ fn daemon() -> Result<()> {
         .build()?;
     let _entered = runtime.enter();
     let (input, inbox) = relm4::channel();
-    let (session, buses) = runtime.block_on(connect(input))?;
+    let (remotes, requests) = Remotes::new();
+    let (session, buses) = runtime.block_on(connect(input, remotes.clone()))?;
     runtime.block_on(watch_shutdown())?;
 
     let theme =
@@ -73,12 +75,21 @@ fn daemon() -> Result<()> {
         session,
         buses,
         inbox,
+        remotes: remotes.clone(),
+        requests,
         version: cli::build::PKG_VERSION,
     });
+    let stopped = tokio::time::timeout(DEADLINE, remotes.stop());
+    if runtime.block_on(stopped).is_err() {
+        tracing::warn!("the launcher plugins did not stop in time");
+    }
     Ok(())
 }
 
-async fn connect(input: relm4::Sender<app::Input>) -> Result<(zbus::Connection, Buses)> {
+async fn connect(
+    input: relm4::Sender<app::Input>,
+    remotes: Remotes,
+) -> Result<(zbus::Connection, Buses)> {
     let buses = Buses::connect().await;
     let session = buses
         .session_bus()
@@ -87,7 +98,7 @@ async fn connect(input: relm4::Sender<app::Input>) -> Result<(zbus::Connection, 
         .clone();
     session
         .object_server()
-        .at(LAUNCHER_PATH, bus::Server::new(input))
+        .at(LAUNCHER_PATH, bus::Server::new(input, remotes))
         .await
         .context("export the launcher interface")?;
     if let Err(error) = glimpse_dbus::own_name(&session, LAUNCHER_BUS_NAME).await {

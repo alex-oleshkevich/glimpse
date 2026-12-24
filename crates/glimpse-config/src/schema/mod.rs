@@ -8,6 +8,7 @@ mod color_format;
 mod geolocation;
 mod idle;
 mod keyboard;
+mod launcher;
 mod lock;
 mod mpris;
 mod network;
@@ -47,6 +48,7 @@ pub use color_format::ColorFormat;
 pub use geolocation::Geolocation;
 pub use idle::{Idle, Listener as IdleListener, Profile as IdleProfile, Profiles as IdleProfiles};
 pub use keyboard::{Keyboard, Remember};
+pub use launcher::{Launcher as LauncherConfig, LauncherPlugin as LauncherPluginConfig};
 pub use lock::{Background as LockBackground, Lock};
 pub use mpris::Mpris as MprisConfig;
 pub use network::Network as NetworkSettings;
@@ -82,6 +84,7 @@ pub struct Config {
     pub osd: Osd,
     pub wallpaper: Wallpaper,
     pub lock: Lock,
+    pub launcher: LauncherConfig,
     pub places: Places,
     pub removable: Removable,
     pub panels: Vec<Panel>,
@@ -125,6 +128,11 @@ impl Config {
                 }
             }
         }
+        for name in self.launcher.plugins.keys() {
+            if !is_desktop_id(name) {
+                report(format!("launcher.plugins.{name}: not a desktop id"));
+            }
+        }
         for message in crate::unknown_applets(self) {
             report(message);
         }
@@ -152,6 +160,7 @@ impl Default for Config {
             osd: Osd::default(),
             wallpaper: Wallpaper::default(),
             lock: Lock::default(),
+            launcher: LauncherConfig::default(),
             places: Places::default(),
             removable: Removable::default(),
             panels: vec![Panel::default()],

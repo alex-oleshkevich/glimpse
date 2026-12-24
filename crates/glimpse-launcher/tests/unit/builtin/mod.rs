@@ -4,11 +4,11 @@ use glimpse_services::{Ctx, Input, NoConfig};
 use tokio::sync::mpsc;
 
 use super::*;
-use crate::host::{ActivationId, Envelope, Event, Generation, Kind, QueryId};
+use crate::host::{Envelope, Event, Kind, QueryId};
 
-struct Silent;
+struct Silent<const MISSING: bool>;
 
-impl Service for Silent {
+impl<const MISSING: bool> Service for Silent<MISSING> {
     const NAME: &'static str = "silent";
 
     type Config = NoConfig;
@@ -22,14 +22,17 @@ impl Service for Silent {
         0
     }
 
-    async fn start(_ctx: &Ctx<Self>, _config: NoConfig, _dependencies: ()) -> Self {
+    async fn start(ctx: &Ctx<Self>, _config: NoConfig, _dependencies: ()) -> Self {
+        if MISSING {
+            ctx.degraded("not running");
+        }
         Self
     }
 
     async fn handle(&mut self, _ctx: &Ctx<Self>, _input: Input<Self>) {}
 }
 
-fn lease(starts: Arc<AtomicUsize>) -> Lease<Silent> {
+fn lease<const MISSING: bool>(starts: Arc<AtomicUsize>) -> Lease<Silent<MISSING>> {
     Lease::new(move || {
         starts.fetch_add(1, Ordering::SeqCst);
         Running::spawn(&Config::default(), Buses::unavailable("test"), ())
@@ -39,48 +42,61 @@ fn lease(starts: Arc<AtomicUsize>) -> Lease<Silent> {
 #[tokio::test]
 async fn a_lease_starts_once_per_show_and_is_gone_after_release() {
     let starts = Arc::new(AtomicUsize::new(0));
-    let lease = lease(starts.clone());
+    let lease = lease::<false>(starts.clone());
 
-    lease.hold();
-    lease.hold();
+    lease.shown(true);
+    lease.shown(true);
     assert_eq!(starts.load(Ordering::SeqCst), 1);
 
-    lease.release();
+    lease.shown(false);
     assert!(lease.ready().await.is_none());
 
-    lease.hold();
+    lease.shown(true);
     assert_eq!(starts.load(Ordering::SeqCst), 2);
 }
 
 #[tokio::test]
 async fn a_shared_lease_lasts_until_its_last_holder_releases() {
     let starts = Arc::new(AtomicUsize::new(0));
-    let first = lease(starts.clone());
+    let first = lease::<false>(starts.clone());
     let second = first.clone();
 
-    first.hold();
-    second.hold();
+    first.shown(true);
+    second.shown(true);
     assert_eq!(starts.load(Ordering::SeqCst), 1);
 
-    first.release();
-    first.release();
+    first.shown(false);
+    first.shown(false);
     assert!(second.ready().await.is_some());
 
-    second.release();
+    second.shown(false);
     assert!(second.ready().await.is_none());
+
+    second.shown(true);
+    assert_eq!(starts.load(Ordering::SeqCst), 2);
 }
 
 #[tokio::test(start_paused = true)]
 async fn ready_waits_once_for_a_silent_service() {
-    let lease = lease(Arc::default());
+    let lease = lease::<false>(Arc::default());
     let started = Instant::now();
-    lease.hold();
+    lease.shown(true);
 
     assert!(lease.ready().await.is_some());
     assert_eq!(started.elapsed(), READY);
 
     assert!(lease.ready().await.is_some());
     assert_eq!(started.elapsed(), READY);
+}
+
+#[tokio::test(start_paused = true)]
+async fn ready_does_not_wait_for_a_missing_backend() {
+    let lease = lease::<true>(Arc::default());
+    let started = Instant::now();
+    lease.shown(true);
+
+    assert!(lease.ready().await.is_some());
+    assert_eq!(started.elapsed(), Duration::ZERO);
 }
 
 #[test]
@@ -111,12 +127,11 @@ fn a_file_uri_escapes_the_path() {
 #[test]
 fn hiding_removes_the_start_rows_once() {
     let (events, mut published) = mpsc::unbounded_channel();
-    let sink = Sink::new("test", Generation(0), events);
+    let sink = Sink::new("test", events);
     let query = Query {
         id: QueryId(0),
-        scope: Scope::Root,
+        page: None,
         text: String::new(),
-        activation: ActivationId(0),
     };
     let row = RowSpec {
         relevance: 90.0,
@@ -135,12 +150,12 @@ fn hiding_removes_the_start_rows_once() {
 
     let _answer = published.try_recv().expect("the answer");
     let Ok(Envelope {
-        event: Event::Publish { scope, remove, .. },
+        event: Event::Update { remove, .. },
         ..
     }) = published.try_recv()
     else {
         panic!("a removal");
     };
-    assert_eq!((scope, remove), (Scope::Root, vec!["a".to_owned()]));
+    assert_eq!(remove, ["a"]);
     assert!(published.try_recv().is_err());
 }

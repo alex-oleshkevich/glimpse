@@ -63,7 +63,6 @@ impl Plugin for Color {
         Manifest {
             id: "color",
             title: gettext("Color"),
-            icon: "color-select-symbolic".to_owned(),
             prefix: None,
             priority: 88,
             global: true,

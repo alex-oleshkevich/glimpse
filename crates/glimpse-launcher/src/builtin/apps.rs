@@ -12,26 +12,26 @@ use super::{Tokens, launch, remember, token};
 use crate::host::row::valid_key;
 use crate::host::{
     ActionSpec, ActivationId, Effect, Group, Kind, Manifest, Outcome, Plugin, Query, ROOT_ROWS_MAX,
-    Ranker, RowSpec, Scope, Sink, rank,
+    Ranker, RowSpec, Sink, rank,
 };
 
 pub const RECENT: usize = 20;
 pub const START: usize = 10;
+const DESKTOP_ACTIONS: usize = 5;
+const DESKTOP: &str = "desktop:";
+const FOCUS: &str = "focus";
+const FORGET: &str = "forget";
 
-type Index = watch::Receiver<Option<Arc<Vec<RowSpec>>>>;
-type Held = Arc<Mutex<Option<(Query, Sink)>>>;
-
+type Installed = (Vec<RowSpec>, HashMap<String, Option<String>>);
+type Index = watch::Receiver<Option<Arc<Installed>>>;
 type Names = Arc<Mutex<HashMap<String, String>>>;
-type Classes = Arc<Mutex<HashMap<String, Option<String>>>>;
 type Open = Arc<Mutex<HashSet<String>>>;
 
 pub struct Apps {
     index: Index,
     names: Names,
     recent: Arc<Mutex<Vec<String>>>,
-    start: Held,
     tokens: Tokens,
-    classes: Classes,
     open: Open,
     connection: zbus::Connection,
     windows: Mutex<Option<(CompositorProvider, JoinHandle<()>)>>,
@@ -41,27 +41,14 @@ impl Apps {
     pub fn new(tokens: Tokens, changed: Arc<Notify>, connection: zbus::Connection) -> Self {
         let (publish, index) = watch::channel(None);
         let recent = Arc::new(Mutex::new(Vec::new()));
-        let start = Held::default();
         let names = Names::default();
-        let classes = Classes::default();
-        let open = Open::default();
-        tokio::spawn(follow(
-            publish,
-            names.clone(),
-            classes.clone(),
-            open.clone(),
-            recent.clone(),
-            start.clone(),
-            changed,
-        ));
+        tokio::spawn(follow(publish, names.clone(), recent.clone(), changed));
         Self {
             index,
             names,
             recent,
-            start,
             tokens,
-            classes,
-            open,
+            open: Open::default(),
             connection,
             windows: Mutex::default(),
         }
@@ -77,6 +64,48 @@ impl Apps {
             .ok()
             .and_then(|names| names.get(id).cloned())
             .unwrap_or_else(|| id.to_owned())
+    }
+
+    async fn focus(&self, key: &str) -> Outcome {
+        let handle = self
+            .windows
+            .lock()
+            .ok()
+            .and_then(|windows| Some(Handle(windows.as_ref()?.0.handle())));
+        let class = self
+            .index
+            .borrow()
+            .as_ref()
+            .and_then(|index| index.1.get(key).cloned().flatten());
+        let Some(handle) = handle else {
+            return Outcome::Keep;
+        };
+        let window = handle.snapshot().windows.iter().find_map(|window| {
+            let app = window.app_id.as_ref()?;
+            owns(key, class.as_ref(), app).then_some(window.id)
+        });
+        match window {
+            Some(id) if handle.focus_window(id).await.is_ok() => Outcome::Hide,
+            _ => Outcome::Failed(
+                gettext("Could not switch to {window}").replace("{window}", &self.name(key)),
+            ),
+        }
+    }
+
+    async fn forget(&self, activation: ActivationId, key: &str, sink: Sink) {
+        if let Ok(mut recent) = self.recent.lock() {
+            recent.retain(|held| held != key);
+        }
+        let recent = self.recent();
+        save(&recent).await;
+        let index = self.index.borrow().clone();
+        if let Some(row) =
+            index.and_then(|index| index.0.iter().find(|row| row.key == key).cloned())
+        {
+            let row = dressed(&row, &recent, &opened(&self.open));
+            sink.update(vec![row]);
+        }
+        sink.finish(activation, Outcome::Keep);
     }
 }
 
@@ -103,9 +132,26 @@ pub fn row(id: &str, info: &DesktopAppInfo) -> Option<RowSpec> {
             .and_then(|icon| IconExt::to_string(&icon))
             .map(String::from),
         keywords,
-        actions: vec![ActionSpec::new("open", gettext("Open"), Effect::Run)],
+        actions: [ActionSpec::new("open", gettext("Open"), Effect::Run)]
+            .into_iter()
+            .chain(desktop_actions(info))
+            .collect(),
         ..RowSpec::new(id, Kind::Menu, info.display_name())
     })
+}
+
+fn desktop_actions(info: &DesktopAppInfo) -> Vec<ActionSpec> {
+    if info.boolean("Terminal") {
+        return Vec::new();
+    }
+    info.list_actions()
+        .iter()
+        .take(DESKTOP_ACTIONS)
+        .map(|action| {
+            let title = info.action_name(action);
+            ActionSpec::new(format!("{DESKTOP}{action}"), title, Effect::Run)
+        })
+        .collect()
 }
 
 pub fn relevance(id: &str, recent: &[String]) -> f32 {
@@ -119,29 +165,43 @@ pub fn start_rows(index: &[RowSpec], recent: &[String], running: &HashSet<String
     recent
         .iter()
         .filter_map(|id| index.iter().find(|row| row.key == *id))
+        .chain(index.iter().filter(|row| !recent.contains(&row.key)))
         .take(START)
-        .map(|row| start_row(row, recent, running))
+        .map(|row| dressed(row, recent, running))
         .collect()
 }
 
-fn start_row(row: &RowSpec, recent: &[String], running: &HashSet<String>) -> RowSpec {
+fn dressed(row: &RowSpec, recent: &[String], running: &HashSet<String>) -> RowSpec {
+    let running = running.contains(&row.key);
+    let mut row = row.clone();
+    if running {
+        let action = ActionSpec::new(FOCUS, gettext("Switch to window"), Effect::Run);
+        row.actions.insert(row.actions.len().min(1), action);
+    }
+    let known = recent.contains(&row.key);
+    if known {
+        row.actions.push(ActionSpec {
+            destructive: true,
+            ..ActionSpec::new(FORGET, gettext("Remove from Recent"), Effect::Run)
+        });
+    }
     RowSpec {
         relevance: relevance(&row.key, recent),
-        group: Some(Group::Recent),
-        running: running.contains(&row.key),
-        ..row.clone()
+        group: Some(if known { Group::Recent } else { Group::Apps }),
+        running,
+        ..row
     }
+}
+
+fn owns(id: &str, class: Option<&String>, app: &str) -> bool {
+    let stem = id.strip_suffix(".desktop").unwrap_or(id);
+    app.eq_ignore_ascii_case(stem) || class.is_some_and(|class| class == app)
 }
 
 pub fn running(classes: &HashMap<String, Option<String>>, app_ids: &[String]) -> HashSet<String> {
     classes
         .iter()
-        .filter(|(id, class)| {
-            let stem = id.strip_suffix(".desktop").unwrap_or(id);
-            app_ids
-                .iter()
-                .any(|app| app.eq_ignore_ascii_case(stem) || class.as_ref() == Some(app))
-        })
+        .filter(|(id, class)| app_ids.iter().any(|app| owns(id, class.as_ref(), app)))
         .map(|(id, _)| id.clone())
         .collect()
 }
@@ -155,11 +215,16 @@ pub fn changed(
     index
         .iter()
         .filter(|row| before.contains(&row.key) != after.contains(&row.key))
-        .map(|row| start_row(row, recent, after))
+        .map(|row| dressed(row, recent, after))
         .collect()
 }
 
-pub fn top(index: &[RowSpec], recent: &[String], text: &str) -> Vec<RowSpec> {
+pub fn top(
+    index: &[RowSpec],
+    recent: &[String],
+    running: &HashSet<String>,
+    text: &str,
+) -> Vec<RowSpec> {
     let mut found: Vec<(u32, f32, &RowSpec)> = Ranker::with(|ranker| {
         index
             .iter()
@@ -173,10 +238,7 @@ pub fn top(index: &[RowSpec], recent: &[String], text: &str) -> Vec<RowSpec> {
     found.truncate(ROOT_ROWS_MAX);
     found
         .into_iter()
-        .map(|(_, relevance, row)| RowSpec {
-            relevance,
-            ..row.clone()
-        })
+        .map(|(.., row)| dressed(row, recent, running))
         .collect()
 }
 
@@ -188,19 +250,9 @@ fn opened(open: &Mutex<HashSet<String>>) -> MutexGuard<'_, HashSet<String>> {
     open.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn answer_start(start: &Held, index: &[RowSpec], recent: &[String], open: &Open) {
-    if let Ok(held) = start.lock()
-        && let Some((query, sink)) = held.as_ref()
-    {
-        let open = opened(open);
-        sink.answer(query, start_rows(index, recent, &open));
-    }
-}
-
 async fn follow_windows(
     handle: Handle,
     mut index: Index,
-    classes: Classes,
     recent: Arc<Mutex<Vec<String>>>,
     open: Open,
     sink: Sink,
@@ -216,18 +268,15 @@ async fn follow_windows(
             .iter()
             .filter_map(|window| window.app_id.clone())
             .collect();
-        let after = classes
-            .lock()
-            .map(|classes| running(&classes, &app_ids))
-            .unwrap_or_default();
         let held = index.borrow().clone();
         if let Some(held) = held {
+            let after = running(&held.1, &app_ids);
             let recent = copied(&recent);
             let mut open = opened(&open);
-            let rows = changed(&held, &recent, &open, &after);
+            let rows = changed(&held.0, &recent, &open, &after);
             *open = after;
             if !rows.is_empty() {
-                sink.update(Scope::Root, rows);
+                sink.update(rows);
             }
         }
         if updates.changed().await.is_err() {
@@ -270,8 +319,8 @@ async fn save(recent: &[String]) {
     }
 }
 
-fn index() -> (Vec<RowSpec>, HashMap<String, Option<String>>) {
-    gio::AppInfo::all()
+fn index() -> Installed {
+    let mut found: Installed = gio::AppInfo::all()
         .into_iter()
         .filter_map(|info| {
             let info = info.downcast::<DesktopAppInfo>().ok()?;
@@ -280,16 +329,15 @@ fn index() -> (Vec<RowSpec>, HashMap<String, Option<String>>) {
             let held = (row.key.clone(), class);
             Some((row, held))
         })
-        .unzip()
+        .unzip();
+    found.0.sort_by_cached_key(|row| row.title.to_lowercase());
+    found
 }
 
 async fn follow(
-    publish: watch::Sender<Option<Arc<Vec<RowSpec>>>>,
+    publish: watch::Sender<Option<Arc<Installed>>>,
     names: Names,
-    classes: Classes,
-    open: Open,
     recent: Arc<Mutex<Vec<String>>>,
-    start: Held,
     changed: Arc<Notify>,
 ) {
     let loaded = load().await;
@@ -298,18 +346,14 @@ async fn follow(
     }
     loop {
         match tokio::task::spawn_blocking(index).await {
-            Ok((rows, found)) => {
-                if let Ok(mut classes) = classes.lock() {
-                    *classes = found;
-                }
+            Ok(found) => {
                 if let Ok(mut names) = names.lock() {
-                    names.extend(rows.iter().map(|row| (row.key.clone(), row.title.clone())));
+                    let rows = found.0.iter();
+                    names.extend(rows.map(|row| (row.key.clone(), row.title.clone())));
                 }
-                let rows = Arc::new(rows);
-                if publish.send(Some(rows.clone())).is_err() {
+                if publish.send(Some(Arc::new(found))).is_err() {
                     return;
                 }
-                answer_start(&start, &rows, &copied(&recent), &open);
             }
             Err(error) => tracing::warn!(%error, "cannot index the applications"),
         }
@@ -322,7 +366,6 @@ impl Plugin for Apps {
         Manifest {
             id: "apps",
             title: gettext("Applications"),
-            icon: "view-app-grid-symbolic".to_owned(),
             prefix: None,
             priority: 80,
             global: true,
@@ -330,17 +373,8 @@ impl Plugin for Apps {
     }
 
     async fn query(&self, query: Query, sink: Sink) {
-        if query.scope == Scope::Root && query.text.is_empty() {
-            if let Ok(mut held) = self.start.lock() {
-                if let Some(index) = self.index.borrow().as_ref() {
-                    let open = opened(&self.open);
-                    sink.answer(&query, start_rows(index, &self.recent(), &open));
-                }
-                *held = Some((query, sink));
-            }
-            return;
-        }
-        if query.text.trim().is_empty() {
+        let start = query.text.is_empty();
+        if !start && query.text.trim().is_empty() {
             return sink.answer(&query, Vec::new());
         }
         let mut index = self.index.clone();
@@ -349,26 +383,30 @@ impl Plugin for Apps {
             .await
             .ok()
             .and_then(|held| held.clone());
-        let mut rows = ready
-            .map(|index| top(&index, &self.recent(), &query.text))
-            .unwrap_or_default();
-        let open = opened(&self.open);
-        for row in &mut rows {
-            row.running = open.contains(&row.key);
-        }
+        let Some(index) = ready else {
+            return;
+        };
+        let (recent, open) = (self.recent(), opened(&self.open));
+        let rows = if start {
+            start_rows(&index.0, &recent, &open)
+        } else {
+            top(&index.0, &recent, &open, &query.text)
+        };
         sink.answer(&query, rows);
     }
 
     async fn activate(&self, activation: ActivationId, key: String, action: String, sink: Sink) {
-        if action != "open" {
-            return sink.finish(activation, Outcome::Keep);
+        let desktop = action.strip_prefix(DESKTOP).map(str::to_owned);
+        match action.as_str() {
+            FOCUS => return sink.finish(activation, self.focus(&key).await),
+            FORGET => return self.forget(activation, &key, sink).await,
+            _ => {}
         }
         let name = self.name(&key);
         let token = token(&self.tokens).await;
-        let (recent, index, start) = (self.recent.clone(), self.index.clone(), self.start.clone());
-        let open = self.open.clone();
+        let recent = self.recent.clone();
         let launched = tokio::spawn(async move {
-            if launch::open(key.clone(), token).await.is_err() {
+            if launch::open(key.clone(), desktop, token).await.is_err() {
                 let message = gettext("Could not open {app}").replace("{app}", &name);
                 return sink.finish(activation, Outcome::Failed(message));
             }
@@ -380,10 +418,6 @@ impl Plugin for Apps {
                 Err(_) => Vec::new(),
             };
             save(&recent).await;
-            let index = index.borrow().clone();
-            if let Some(index) = index {
-                answer_start(&start, &index, &recent, &open);
-            }
             sink.finish(activation, Outcome::Hide);
         });
         let _ = launched.await;
@@ -399,7 +433,6 @@ impl Plugin for Apps {
                 let task = tokio::spawn(follow_windows(
                     Handle(provider.handle()),
                     self.index.clone(),
-                    self.classes.clone(),
                     self.recent.clone(),
                     self.open.clone(),
                     sink,

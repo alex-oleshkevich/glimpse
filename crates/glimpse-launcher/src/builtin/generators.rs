@@ -87,7 +87,6 @@ impl Plugin for Generators {
         Manifest {
             id: "generators",
             title: gettext("Generators"),
-            icon: "dialog-password-symbolic".to_owned(),
             prefix: None,
             priority: 86,
             global: true,

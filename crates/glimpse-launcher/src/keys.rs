@@ -1,21 +1,14 @@
 use gtk4::gdk::{Key, ModifierType};
 
-use crate::host::PageKind;
+use crate::host::{PageKind, Step};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
-    Up,
-    Down,
-    Left,
-    Right,
-    PageUp,
-    PageDown,
+    Step(Step),
     Primary,
     Secondary,
     Actions,
     Nth(u8),
-    PreviousGroup,
-    NextGroup,
     Open,
     Escape,
     BackspaceEmpty,
@@ -37,16 +30,16 @@ pub fn map(
     let grid = matches!(page, PageKind::Grid { .. });
     match key {
         Key::Escape => Some(Command::Escape),
-        Key::Up | Key::KP_Up if control => Some(Command::PreviousGroup),
-        Key::Down | Key::KP_Down if control => Some(Command::NextGroup),
-        Key::Up | Key::KP_Up => Some(Command::Up),
-        Key::Down | Key::KP_Down => Some(Command::Down),
-        Key::p | Key::P if control => Some(Command::Up),
-        Key::n | Key::N if control => Some(Command::Down),
-        Key::Left | Key::KP_Left if grid && query_empty => Some(Command::Left),
-        Key::Right | Key::KP_Right if grid && query_empty => Some(Command::Right),
-        Key::Page_Up | Key::KP_Page_Up => Some(Command::PageUp),
-        Key::Page_Down | Key::KP_Page_Down => Some(Command::PageDown),
+        Key::Up | Key::KP_Up if control => Some(Command::Step(Step::PreviousGroup)),
+        Key::Down | Key::KP_Down if control => Some(Command::Step(Step::NextGroup)),
+        Key::Up | Key::KP_Up => Some(Command::Step(Step::Up)),
+        Key::Down | Key::KP_Down => Some(Command::Step(Step::Down)),
+        Key::p | Key::P if control => Some(Command::Step(Step::Up)),
+        Key::n | Key::N if control => Some(Command::Step(Step::Down)),
+        Key::Left | Key::KP_Left if grid && query_empty => Some(Command::Step(Step::Left)),
+        Key::Right | Key::KP_Right if grid && query_empty => Some(Command::Step(Step::Right)),
+        Key::Page_Up | Key::KP_Page_Up => Some(Command::Step(Step::PageUp)),
+        Key::Page_Down | Key::KP_Page_Down => Some(Command::Step(Step::PageDown)),
         Key::Return | Key::KP_Enter | Key::ISO_Enter if shift => Some(Command::Secondary),
         Key::Return | Key::KP_Enter | Key::ISO_Enter => Some(Command::Primary),
         Key::k | Key::K if control => Some(Command::Actions),

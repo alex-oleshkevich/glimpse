@@ -8,7 +8,7 @@ use glimpse_widgets::{day_note, phase};
 use tokio::task::JoinHandle;
 
 use super::hashed_key;
-use crate::host::{ActionSpec, Effect, Group, Kind, Manifest, Plugin, Query, RowSpec, Scope, Sink};
+use crate::host::{ActionSpec, Effect, Group, Kind, Manifest, Plugin, Query, RowSpec, Sink};
 
 const CITY_MIN: usize = 3;
 
@@ -123,7 +123,6 @@ impl Plugin for Clock {
         Manifest {
             id: "clock",
             title: gettext("Time zones"),
-            icon: "preferences-system-time-symbolic".to_owned(),
             prefix: None,
             priority: 72,
             global: true,
@@ -161,7 +160,7 @@ impl Plugin for Clock {
                 tokio::time::sleep(Duration::from_secs_f64((60.0 - seconds).max(0.1))).await;
                 if let Ok(now) = glib::DateTime::now_local() {
                     let twelve = glimpse_config::twelve_hour();
-                    sink.update(Scope::Root, zone_rows(&zones, &now, twelve));
+                    sink.update(zone_rows(&zones, &now, twelve));
                 }
             }
         }));

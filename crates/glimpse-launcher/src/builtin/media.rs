@@ -5,7 +5,7 @@ use super::glimpse::CONFIRM;
 use super::{Lease, Started, matching, settle, strings};
 use crate::host::{
     ActionSpec, ActivationId, Effect, Kind, Manifest, Outcome, Plugin, PluginId, Query, RowSpec,
-    Scope, Sink,
+    Sink,
 };
 
 pub const ID: PluginId = "media";
@@ -97,7 +97,6 @@ impl Plugin for Media {
         Manifest {
             id: ID,
             title: gettext("Media"),
-            icon: "multimedia-player-symbolic".to_owned(),
             prefix: None,
             priority: 74,
             global: true,
@@ -138,7 +137,7 @@ impl Plugin for Media {
             } else {
                 Playback::Playing
             };
-            sink.update(Scope::Root, vec![self.started.kept(row(&before, flipped))]);
+            sink.update(vec![self.started.kept(row(&before, flipped))]);
         }
         let changes = endpoint.subscribe();
         let done = endpoint.control(before.id.clone(), action).await;
@@ -154,9 +153,9 @@ impl Plugin for Media {
         match current(&endpoint.snapshot()) {
             Some(player) => {
                 let row = self.started.kept(row(player, player.playback));
-                sink.update(Scope::Root, vec![row]);
+                sink.update(vec![row]);
             }
-            None => sink.remove(Scope::Root, vec![KEY.to_owned()]),
+            None => sink.remove(vec![KEY.to_owned()]),
         }
         let outcome = match done {
             Ok(()) => Outcome::Keep,

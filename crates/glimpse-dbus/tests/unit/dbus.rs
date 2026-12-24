@@ -79,3 +79,31 @@ async fn dropping_the_wake_consumer_ends_the_forwarder() {
         .await
         .unwrap();
 }
+
+#[tokio::test]
+async fn vanish_returns_when_the_watched_connection_closes() {
+    let bus = crate::testing::PrivateBus::start();
+    let watcher = bus.connection().await;
+    let watched = bus.connection().await;
+    let name = watched.unique_name().expect("a unique name").to_string();
+    let vanish = Vanish::subscribe(&watcher, &name).await.expect("watch");
+    let waiting = tokio::spawn(vanish.wait());
+    watched.close().await.expect("close");
+    tokio::time::timeout(std::time::Duration::from_secs(5), waiting)
+        .await
+        .expect("the name vanished")
+        .expect("no panic");
+}
+
+#[tokio::test]
+async fn vanish_returns_for_a_name_already_gone() {
+    let bus = crate::testing::PrivateBus::start();
+    let watcher = bus.connection().await;
+    let watched = bus.connection().await;
+    let name = watched.unique_name().expect("a unique name").to_string();
+    watched.close().await.expect("close");
+    let vanish = Vanish::subscribe(&watcher, &name).await.expect("watch");
+    tokio::time::timeout(std::time::Duration::from_secs(5), vanish.wait())
+        .await
+        .expect("the name was gone");
+}

@@ -20,8 +20,7 @@ pub mod windows;
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
 use gettextrs::gettext;
@@ -33,15 +32,13 @@ use glimpse_dbus::idle::IdleProvider;
 use glimpse_dbus::weather::WeatherProvider;
 use glimpse_services::{
     Audio, Bluetooth, Compositor, Kdeconnect, Mpris, Network, Removable, Running, Service,
-    ServiceEndpoint, SessionActions, SessionActionsDependencies,
+    ServiceEndpoint, ServiceState, SessionActions, SessionActionsDependencies,
 };
 use gtk4::gio;
 use tokio::sync::{Notify, mpsc, oneshot, watch};
 use tokio::time::{Instant, timeout_at};
 
-use crate::host::{
-    Envelope, Generation, Kind, Outcome, PluginHandle, Query, Ranker, RowSpec, Scope, Sink,
-};
+use crate::host::{Envelope, Kind, Outcome, PluginHandle, Query, Ranker, RowSpec, Sink};
 
 pub type Tokens = mpsc::UnboundedSender<oneshot::Sender<Option<String>>>;
 
@@ -53,7 +50,7 @@ pub fn plugins(
     tokens: Tokens,
     apps_changed: Arc<Notify>,
 ) -> Vec<PluginHandle> {
-    let live = Sink::new(glimpse::ID, Generation(0), events.clone());
+    let live = Sink::new(glimpse::ID, events.clone());
     let network = lease::<Network>(config.clone(), buses);
     let bluetooth = lease::<Bluetooth>(config.clone(), buses);
     let mut removable = config.clone();
@@ -158,13 +155,8 @@ type Start<S> = dyn Fn() -> (Running<S>, ServiceEndpoint<S>) + Send + Sync;
 
 pub struct Lease<S: Service> {
     start: Arc<Start<S>>,
-    shared: Arc<Mutex<Shared<S>>>,
-    holding: AtomicBool,
-}
-
-struct Shared<S: Service> {
-    holders: usize,
-    held: Option<Held<S>>,
+    shared: Arc<Mutex<Weak<Held<S>>>>,
+    held: Mutex<Option<Arc<Held<S>>>>,
 }
 
 struct Held<S: Service> {
@@ -179,7 +171,7 @@ impl<S: Service> Clone for Lease<S> {
         Self {
             start: self.start.clone(),
             shared: self.shared.clone(),
-            holding: AtomicBool::new(false),
+            held: Mutex::default(),
         }
     }
 }
@@ -190,62 +182,53 @@ impl<S: Service> Lease<S> {
     ) -> Self {
         Self {
             start: Arc::new(start),
-            shared: Arc::new(Mutex::new(Shared {
-                holders: 0,
-                held: None,
-            })),
-            holding: AtomicBool::new(false),
-        }
-    }
-
-    pub fn hold(&self) {
-        let mut shared = self.shared();
-        if self.holding.swap(true, Ordering::Relaxed) {
-            return;
-        }
-        shared.holders += 1;
-        shared.held.get_or_insert_with(|| {
-            let (running, endpoint) = (self.start)();
-            Held {
-                _running: running,
-                first: endpoint.subscribe(),
-                endpoint,
-                deadline: Instant::now() + READY,
-            }
-        });
-    }
-
-    pub fn release(&self) {
-        let mut shared = self.shared();
-        if !self.holding.swap(false, Ordering::Relaxed) {
-            return;
-        }
-        shared.holders -= 1;
-        if shared.holders == 0 {
-            shared.held.take();
+            shared: Arc::default(),
+            held: Mutex::default(),
         }
     }
 
     pub fn shown(&self, shown: bool) {
-        if shown {
-            self.hold();
-        } else {
-            self.release();
+        let mut held = self.held();
+        if !shown {
+            held.take();
+            return;
         }
+        held.get_or_insert_with(|| {
+            let mut shared = self.shared.lock().unwrap_or_else(PoisonError::into_inner);
+            shared.upgrade().unwrap_or_else(|| {
+                let (running, endpoint) = (self.start)();
+                let held = Arc::new(Held {
+                    _running: running,
+                    first: endpoint.subscribe(),
+                    endpoint,
+                    deadline: Instant::now() + READY,
+                });
+                *shared = Arc::downgrade(&held);
+                held
+            })
+        });
     }
 
     pub async fn ready(&self) -> Option<ServiceEndpoint<S>> {
         let (endpoint, mut first, deadline) = {
-            let shared = self.shared();
-            let held = shared.held.as_ref()?;
+            let held = self.held();
+            let held = held.as_ref()?;
             (held.endpoint.clone(), held.first.clone(), held.deadline)
         };
-        let _ = timeout_at(deadline, first.changed()).await;
+        let mut health = endpoint.health();
+        let missing = health.wait_for(|health| matches!(health, ServiceState::Degraded { .. }));
+        let known = async {
+            tokio::select! {
+                _ = first.changed() => {}
+                _ = missing => {}
+            }
+        };
+        let _ = timeout_at(deadline, known).await;
         Some(endpoint)
     }
 
-    fn shared(&self) -> MutexGuard<'_, Shared<S>> {
-        self.shared.lock().unwrap_or_else(PoisonError::into_inner)
+    fn held(&self) -> MutexGuard<'_, Option<Arc<Held<S>>>> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -272,7 +255,7 @@ impl Started {
     pub fn hide(&self, sink: &Sink) {
         let keys: Vec<String> = self.sent().drain(..).map(|(key, _)| key).collect();
         if !keys.is_empty() {
-            sink.remove(Scope::Root, keys);
+            sink.remove(keys);
         }
     }
 

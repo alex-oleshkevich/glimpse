@@ -77,7 +77,6 @@ impl Plugin for Phone {
         Manifest {
             id: ID,
             title: gettext("Phone"),
-            icon: "phone-symbolic".to_owned(),
             prefix: None,
             priority: 61,
             global: true,

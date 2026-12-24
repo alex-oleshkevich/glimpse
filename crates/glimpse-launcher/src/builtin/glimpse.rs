@@ -10,7 +10,7 @@ use tokio::task::JoinHandle;
 
 use super::toggles::available;
 use super::{change_failed, matching, settle, toggle};
-use crate::host::{ActivationId, Manifest, Outcome, Plugin, PluginId, Query, RowSpec, Scope, Sink};
+use crate::host::{ActivationId, Manifest, Outcome, Plugin, PluginId, Query, RowSpec, Sink};
 
 pub const ID: PluginId = "glimpse";
 pub const CONFIRM: Duration = Duration::from_secs(2);
@@ -176,7 +176,7 @@ fn night_light_on(current: Option<&NightLightSnapshot>) -> Option<bool> {
 }
 
 fn dark(current: Option<&ModeStatus>) -> Option<bool> {
-    current.and_then(|status| status.observed.map(|mode| mode == Mode::Dark))
+    current.map(|status| status.observed == Some(Mode::Dark))
 }
 
 fn follow(backends: Backends, sink: Sink) -> impl Future<Output = ()> {
@@ -196,7 +196,7 @@ fn follow(backends: Backends, sink: Sink) -> impl Future<Output = ()> {
             }
             let rows = backends.rows();
             if rows != shown {
-                sink.update(Scope::Root, rows.clone());
+                sink.update(rows.clone());
                 shown = rows;
             }
         }
@@ -238,7 +238,6 @@ impl Plugin for Glimpse {
         Manifest {
             id: ID,
             title: gettext("Quick settings"),
-            icon: "emblem-system-symbolic".to_owned(),
             prefix: None,
             priority: 70,
             global: true,
@@ -268,7 +267,7 @@ impl Plugin for Glimpse {
                 tracing::debug!(%reason, setting = switch.key(), "cannot change a quick setting");
             }
         }
-        sink.update(Scope::Root, vec![row(switch, backends.on(switch))]);
+        sink.update(vec![row(switch, backends.on(switch))]);
         let outcome = match set {
             Ok(()) => Outcome::Keep,
             Err(_) => change_failed(&switch.title()),

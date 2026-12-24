@@ -3,6 +3,7 @@ pub mod builtin;
 pub mod bus;
 pub mod host;
 pub mod keys;
+pub mod remote;
 pub mod ui;
 
 use gtk4::{gio, glib, prelude::*};

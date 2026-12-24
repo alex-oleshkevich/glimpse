@@ -101,7 +101,6 @@ impl Plugin for Calculator {
         Manifest {
             id: "calculator",
             title: gettext("Calculator"),
-            icon: "accessories-calculator-symbolic".to_owned(),
             prefix: Some("="),
             priority: 90,
             global: true,
