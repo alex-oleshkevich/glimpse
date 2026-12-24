@@ -55,3 +55,16 @@ only. A start asks the window for a token; a `Terminal=` entry starts through GI
 An in-process service mirror runs only while the launcher is shown; `toggles` holds the Network
 and Bluetooth mirrors it shares with `devices`. The weather, calendar and idle followers are always
 on; clipboard, power profiles and the compositor are read only while shown.
+
+**An external plugin is a systemd unit that connects back over D-Bus.** A desktop entry with
+`Implements=me.aresa.Glimpse.LauncherPlugin1` runs only when `[launcher.plugins."<id>"]` exists and is
+enabled. The unit is the plugin's identity: `Register` accepts a caller whose cgroup names a unit the
+launcher started, and `Update` accepts only the bus name that registered last. One task, `remote::serve`,
+owns discovery, units and sessions. A session ends with its bus name: every row leaves and systemd
+restarts the process. Over 120 calls in a second kills the unit; a message over 64 KiB is refused
+before its rows are built. Typed text reaches a plugin with `global = true` in its table, or behind its
+`X-Glimpse-Launcher-Prefix`, a word of 2 to 16 lowercase letters and digits that works once a space
+follows it; every enabled plugin fills the start list. Its rows rank, group and look like a
+built-in's, and its icons are theme names.
+The protocol is `data/dbus-1/interfaces/me.aresa.Glimpse.LauncherPlugin1.xml` and
+`me.aresa.Glimpse.Shell.Launcher1.xml`; `examples/echo_plugin.rs` implements it.

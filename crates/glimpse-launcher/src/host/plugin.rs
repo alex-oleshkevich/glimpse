@@ -182,6 +182,7 @@ enum Call {
     Visibility(bool, Generation),
 }
 
+#[derive(Debug)]
 pub struct PluginHandle {
     pub manifest: Manifest,
     calls: mpsc::UnboundedSender<Call>,
@@ -298,5 +299,8 @@ async fn dispatch<P: Plugin>(
                 plugin.visibility(shown, sink(generation));
             }
         }
+    }
+    if let Some((_, task)) = running {
+        task.abort();
     }
 }

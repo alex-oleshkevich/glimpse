@@ -100,6 +100,28 @@ fn resolve_file_refuses_a_different_interface() {
 }
 
 #[test]
+fn a_plugin_entry_resolves_for_its_interface_and_not_as_an_applet() {
+    let (_dir, path) = desktop(
+        "[Desktop Entry]\nType=Application\nName=Echo\nExec=glimpse-applet\nImplements=me.aresa.Glimpse.LauncherPlugin1;\n",
+    );
+    let info = DesktopAppInfo::from_filename(&path).expect("desktop info");
+    entry_of(
+        &info,
+        "echo",
+        None,
+        glimpse_dbus::launcher::PLUGIN_INTERFACE,
+    )
+    .expect("plugin entry");
+    let error = DesktopCatalog
+        .resolve_file(&path)
+        .expect_err("not an applet");
+    assert!(
+        error.contains("Implements does not include me.aresa.Glimpse.Applet1"),
+        "{error}"
+    );
+}
+
+#[test]
 fn resolve_file_refuses_dbus_activatable() {
     let (path, error) = refusal(
         "[Desktop Entry]\nType=Application\nName=Pomodoro\nExec=glimpse-applet\nDBusActivatable=true\nImplements=me.aresa.Glimpse.Applet1;\n",

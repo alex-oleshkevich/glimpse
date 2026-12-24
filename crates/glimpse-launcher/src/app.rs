@@ -10,6 +10,7 @@ use glimpse_config::{
     Config, Documents, PANEL_STYLESHEET, Reload, Theme, watch_config, watch_theme,
 };
 use glimpse_dbus::{Buses, DEADLINE, freedesktop_notifications::FreedesktopNotificationsProxy};
+use glimpse_services::SystemdLauncher;
 use glimpse_widgets::{Styles, actions::ComponentActions, color_scheme};
 use gtk4::{accessible, gdk, gio, glib, graphene, prelude::*};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
@@ -20,6 +21,7 @@ use zbus::zvariant::Value;
 
 use crate::host::{Command, Envelope, Host, PageKind, RowKey, Scope, Step, Tick, View};
 use crate::keys;
+use crate::remote::{self, Remotes};
 use crate::ui::{ActionsMenu, GridPage, ListPage};
 
 const FOOTER_FOR: Duration = Duration::from_secs(2);
@@ -37,6 +39,7 @@ pub enum Input {
     Back,
     Outside(f64, f64),
     Plugin(Envelope),
+    Remote(remote::Change),
     Tick(Tick),
     Opened(u64, Result<(), String>),
     Frame,
@@ -54,6 +57,8 @@ pub struct Init {
     pub session: zbus::Connection,
     pub buses: Buses,
     pub inbox: relm4::Receiver<Input>,
+    pub remotes: Remotes,
+    pub requests: mpsc::UnboundedReceiver<remote::Request>,
     pub version: &'static str,
 }
 
@@ -143,6 +148,7 @@ pub struct App {
     styles: Styles,
     actions: ComponentActions,
     theme_watch: JoinHandle<()>,
+    remotes: Remotes,
     _apps: gio::AppInfoMonitor,
 }
 
@@ -187,6 +193,7 @@ impl SimpleComponent for App {
         let (events, mut published) = mpsc::unbounded_channel::<Envelope>();
         let (ticks, mut fired) = mpsc::unbounded_channel::<Tick>();
         let (tokens, mut requests) = mpsc::unbounded_channel();
+        let (changes, mut changed) = mpsc::unbounded_channel();
         let apps_changed = Arc::new(Notify::new());
         let host = Host::new(
             crate::builtin::plugins(
@@ -206,11 +213,21 @@ impl SimpleComponent for App {
             }
         });
         let apps = gio::AppInfoMonitor::get();
-        apps.connect_changed(move |_| apps_changed.notify_one());
+        let remotes = init.remotes.clone();
+        apps.connect_changed(move |_| {
+            apps_changed.notify_one();
+            remotes.rescan();
+        });
         let plugin_sender = sender.clone();
         relm4::spawn(async move {
             while let Some(envelope) = published.recv().await {
                 plugin_sender.input(Input::Plugin(envelope));
+            }
+        });
+        let remote_sender = sender.clone();
+        relm4::spawn(async move {
+            while let Some(change) = changed.recv().await {
+                remote_sender.input(Input::Remote(change));
             }
         });
         let tick_sender = sender.clone();
@@ -245,12 +262,22 @@ impl SimpleComponent for App {
             styles,
             actions,
             theme_watch,
+            remotes: init.remotes,
             _apps: apps,
         };
         model.reload_styles();
         model.flush_now(&sender);
         root.present();
         root.set_visible(false);
+        model.remotes.configure(model.config.launcher.clone());
+        let setup = remote::Setup {
+            connection: model.session.clone(),
+            units: Arc::new(SystemdLauncher::new(Some(model.session.clone()))),
+            discover: Arc::new(remote::discover),
+            events,
+            changes,
+        };
+        tokio::spawn(remote::serve(model.remotes.clone(), init.requests, setup));
         ComponentParts { model, widgets }
     }
 
@@ -315,6 +342,15 @@ impl SimpleComponent for App {
                 let (changed, command) = self.host.apply(envelope);
                 self.changed(changed, &sender);
                 self.run(command, &sender);
+            }
+            Input::Remote(change) => {
+                match change {
+                    remote::Change::Attach(plugin) => {
+                        self.host.attach(plugin, self.window.is_visible());
+                    }
+                    remote::Change::Detach(id) => self.host.detach(id),
+                }
+                self.changed(Some(()), &sender);
             }
             Input::Tick(tick) => {
                 let changed = self.host.tick(tick);
@@ -613,6 +649,10 @@ impl App {
 
     fn render(&mut self, view: View, sender: &ComponentSender<Self>) {
         self.kind.set(view.kind);
+        let last = self.view.as_ref();
+        if self.menu.is_visible() && last.is_some_and(|last| last.selected != view.selected) {
+            self.menu.popdown();
+        }
         let page = self.page(&view, sender);
         page.show(&view);
         let controlled = page.controlled();
@@ -695,6 +735,9 @@ impl App {
 
     fn configure(&mut self, config: Config, sender: &ComponentSender<Self>) {
         let renamed = config.appearance.theme != self.config.appearance.theme;
+        if config.launcher != self.config.launcher {
+            self.remotes.configure(config.launcher.clone());
+        }
         self.config = config;
         self.styles
             .set_color_scheme(color_scheme(self.config.appearance.color_scheme));
