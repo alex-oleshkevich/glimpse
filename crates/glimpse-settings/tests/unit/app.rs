@@ -508,6 +508,8 @@ fn live(user: &str, system: &str) -> Live {
         adapters: 1,
     });
     wait(500);
+    let answered = || harness.app.model().compositor.notice().is_some();
+    (0..100).take_while(|_| !answered()).for_each(|_| wait(100));
     Live {
         harness,
         file: own.join("config.toml"),
