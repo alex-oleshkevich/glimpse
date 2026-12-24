@@ -1234,7 +1234,7 @@ impl Network {
             if self.config.hide_unnamed && point.ssid.is_none() {
                 return None;
             }
-            let saved = self.profile_matching(point.ssid.as_deref(), Some(point));
+            let saved = self.saved_at(path, point);
             Some(Access {
                 id: NetworkId::new(path.clone()),
                 ssid: point.ssid.clone(),
@@ -1392,8 +1392,18 @@ impl Network {
             return Some(key.to_owned());
         }
         let point = self.access_points.get(key)?;
-        self.profile_matching(point.ssid.as_deref(), Some(point))
-            .map(|one| one.as_str().to_owned())
+        self.saved_at(key, point).map(|one| one.as_str().to_owned())
+    }
+
+    fn saved_at(&self, path: &str, point: &nm::AccessPointProperties) -> Option<NetworkId> {
+        let running = self
+            .wireless_device()
+            .filter(|(_, record)| record.wireless.active_access_point.as_deref() == Some(path))
+            .and_then(|(device, _)| self.attempted(device));
+        self.usable_profiles()
+            .find(|(path, profile)| Some(*path) == running.as_ref() && profile.ssid == point.ssid)
+            .map(|(path, _)| NetworkId::new(path.clone()))
+            .or_else(|| self.profile_matching(point.ssid.as_deref(), Some(point)))
     }
 
     fn profile_matching(

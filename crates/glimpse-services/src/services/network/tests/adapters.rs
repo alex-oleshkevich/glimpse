@@ -251,3 +251,26 @@ async fn a_network_stays_busy_while_its_password_is_asked_for_again() {
         assert_eq!(harness.state.borrow().networks[0].busy, busy);
     }
 }
+
+#[tokio::test]
+async fn a_running_network_opens_the_profile_it_runs_on_and_not_the_newest() {
+    let mut harness = two_adapters().await;
+    for (path, timestamp) in [("/s/1", 9), ("/s/2", 1)] {
+        let mut saved = profile("Birch", "802-11-wireless");
+        saved.timestamp = timestamp;
+        harness.service.profiles.insert(path.to_owned(), saved);
+    }
+    let active = nm::ActiveProperties {
+        connection: Some("/s/2".to_owned()),
+        devices: vec![FIRST.to_owned()],
+        ..Default::default()
+    };
+    harness.service.actives.insert("/a/1".to_owned(), active);
+    for (point, saved) in [(None, "/s/1"), (Some("/ap/1"), "/s/2")] {
+        let device = harness.service.devices.get_mut(FIRST).expect("a device");
+        device.wireless.active_access_point = point.map(str::to_owned);
+        harness.service.publish();
+        let shown = harness.state.borrow().networks[0].saved.clone();
+        assert_eq!(shown, Some(NetworkId::new(saved)));
+    }
+}
