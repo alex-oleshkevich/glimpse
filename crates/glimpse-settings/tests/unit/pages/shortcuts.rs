@@ -54,6 +54,8 @@ fn a_press_is_written_in_the_providers_spelling() {
     assert_eq!(pressed(Key::Print, none).as_deref(), Some("Print"));
     let mute = pressed(Key::AudioMute, none);
     assert_eq!(mute.as_deref(), Some("XF86AudioMute"));
+    let unnamed = unsafe { Key::from_glib(0x1008_11bc) };
+    assert_eq!(pressed(unnamed, none).as_deref(), Some("0x100811bc"));
 }
 
 #[test]

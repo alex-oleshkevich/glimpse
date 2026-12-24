@@ -480,19 +480,22 @@ pub fn badge(
     name: &str,
     codes: &BTreeMap<String, String>,
 ) -> String {
-    let derived = layout_code(code, codes);
-    let code_key = code.to_lowercase();
-    let derived_key = derived.to_lowercase();
-    let name_key = name.to_lowercase();
-    labels
-        .iter()
-        .find(|(key, _)| {
-            let key = key.to_lowercase();
-            key == code_key || key == derived_key || key == name_key
-        })
-        .map(|(_, label)| label.as_str())
+    label_key(labels, code, name, codes)
+        .map(|key| labels[key].clone())
         .filter(|label| !label.is_empty())
-        .map_or(derived, str::to_owned)
+        .unwrap_or_else(|| layout_code(code, codes))
+}
+
+pub fn label_key<'a>(
+    labels: &'a BTreeMap<String, String>,
+    code: &str,
+    name: &str,
+    codes: &BTreeMap<String, String>,
+) -> Option<&'a String> {
+    let names = [code, &layout_code(code, codes), name].map(str::to_lowercase);
+    labels
+        .keys()
+        .find(|key| names.contains(&key.to_lowercase()))
 }
 
 fn layout_code(layout: &str, codes: &BTreeMap<String, String>) -> String {

@@ -1220,6 +1220,49 @@ fn a_shortcut_is_added_replaced_removed_and_brought_back() {
 
 #[test]
 #[ignore = "needs a display"]
+fn a_key_from_config_kdl_is_not_copied_and_a_second_one_stays_listed() {
+    let harness = Harness::new();
+    harness.send(Input::Open(Page::Shortcuts, None));
+    let compositor = harness.app.model().compositor.clone();
+    let saved = || {
+        let shortcuts = compositor.shortcuts();
+        let saved = shortcuts.iter().filter(|held| held.saved);
+        saved.cloned().collect::<Vec<_>>()
+    };
+    let before = saved();
+    let lock: adw::ActionRow = harness.row("Lock the Screen");
+    adw::prelude::ActionRowExt::activate(&lock);
+    wait(400);
+    let dialog = harness.dialog().expect("a dialog");
+    let mut accept = None;
+    descend(dialog.upcast_ref(), &mut |widget| {
+        let button = widget.downcast_ref::<gtk::Button>();
+        let button = button.filter(|button| button.label().is_some_and(|text| text == "Save"));
+        accept = button.cloned().or(accept.take());
+        true
+    });
+    accept.expect("a button").emit_clicked();
+    wait(400);
+    assert!(harness.dialog().is_none());
+    assert_eq!(saved(), before);
+
+    let mut second = before.clone();
+    let screenshot = second.iter().find(|held| held.keys == "Shift+Super+S");
+    let screenshot = glimpse_compositors::model::Shortcut {
+        keys: "Print".to_owned(),
+        title: Some("Second".to_owned()),
+        ..screenshot.expect("the sample shortcut").clone()
+    };
+    second.push(screenshot);
+    compositor.save_shortcuts(second, |_| {});
+    wait(250);
+    let listed = |title: &str| harness.find(|row: &adw::ActionRow| row.title() == title);
+    assert!(listed("Take a Screenshot").is_some());
+    assert!(listed("Second").is_some());
+}
+
+#[test]
+#[ignore = "needs a display"]
 fn fonts_and_the_pointer_are_changed_reset_and_brought_back() {
     use gtk::pango::FontDescription;
     let harness = Harness::new();
@@ -1239,7 +1282,7 @@ fn fonts_and_the_pointer_are_changed_reset_and_brought_back() {
 
     size.set_selected(2);
     text.set_selected(3);
-    font.set_font_desc(&FontDescription::from_string("Serif 13"));
+    font.set_font_desc(&FontDescription::from_string("Serif Bold 13 @wght=700"));
     wait(250);
     let large = Some(glimpse_compositors::model::Setting::Number(48.0));
     assert_eq!((shown(&size).as_str(), pointer()), ("Large", large.clone()));
@@ -1249,5 +1292,5 @@ fn fonts_and_the_pointer_are_changed_reset_and_brought_back() {
     assert_eq!(font.font_desc(), first);
     harness.undo();
     assert_eq!((shown(&text).as_str(), pointer()), ("Larger", large));
-    assert_eq!(font.font_desc().expect("a font").to_str(), "Serif 13");
+    assert_eq!(font.font_desc().expect("a font").to_str(), "Serif Bold 13");
 }

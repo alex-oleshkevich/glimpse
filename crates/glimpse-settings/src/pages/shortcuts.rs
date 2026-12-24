@@ -45,6 +45,7 @@ static KEY_NAMES: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
         .chain(0x1008_fe00..0x1009_0000);
     symbols
         .filter_map(|symbol| xkb_name(unsafe { gdk::Key::from_glib(symbol) }))
+        .filter(|name| !name.starts_with("0x"))
         .map(|name| (name.to_lowercase(), name))
         .collect()
 });
@@ -52,7 +53,7 @@ static KEY_NAMES: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
 fn xkb_name(key: gdk::Key) -> Option<String> {
     let name = key.name()?;
     Some(match key.into_glib() >> 16 {
-        0x1008 => format!("XF86{name}"),
+        0x1008 if !name.starts_with("0x") => format!("XF86{name}"),
         _ => name.into(),
     })
 }
@@ -250,10 +251,12 @@ fn saved(compositor: &Compositor) -> Vec<Shortcut> {
     saved.cloned().collect()
 }
 
-fn bound(compositor: &Compositor, action: &[&str]) -> Option<Shortcut> {
+fn bound(compositor: &Compositor, name: &str, action: &[&str]) -> Option<Shortcut> {
     let shortcuts = compositor.shortcuts();
     let bound = shortcuts.iter().filter(|shortcut| runs(shortcut, action));
-    bound.max_by_key(|shortcut| shortcut.saved).cloned()
+    let own = |shortcut: &&Shortcut| shortcut.title.as_deref() == Some(name);
+    let bound = bound.min_by_key(|shortcut| (!shortcut.saved, !own(shortcut)));
+    bound.cloned()
 }
 
 fn keyed(keys: &str, item: Item) -> Item {
@@ -279,9 +282,11 @@ impl Shortcuts {
     }
 
     fn custom(&self) -> Vec<Shortcut> {
-        let mut custom = saved(self.bindings.compositor());
+        let compositor = self.bindings.compositor();
+        let builtin = actions().map(|(name, action)| bound(compositor, &name, action));
+        let mut custom = saved(compositor);
         custom.retain(|shortcut| {
-            !actions().iter().any(|(_, action)| runs(shortcut, action))
+            !builtin.contains(&Some(shortcut.clone()))
                 && self.found(&format!("{} {}", title(shortcut), command(&shortcut.run)))
         });
         custom
@@ -319,7 +324,7 @@ impl Shortcuts {
             Edited::Custom(_) => None,
         };
         let held = match (&action, edited) {
-            (Some((_, action)), _) => bound(&compositor, action),
+            (Some((name, action)), _) => bound(&compositor, name, action),
             (None, Edited::Custom(held)) => held,
             _ => None,
         };
@@ -343,6 +348,8 @@ impl Shortcuts {
 
         let builtin = action.is_some();
         let replaces = held.clone().filter(|held| held.saved);
+        let theirs = held.clone().filter(|held| !held.saved);
+        let theirs = theirs.map(|held| held.keys);
         let keys = Rc::new(RefCell::new(held.map_or(String::new(), |held| held.keys)));
         let review = {
             let (keys, replaces) = (Rc::clone(&keys), replaces.clone());
@@ -425,7 +432,7 @@ impl Shortcuts {
                     Run::Shell(text.trim().to_owned()),
                 ),
             };
-            if !keys.is_empty() {
+            if !keys.is_empty() && Some(&keys) != theirs.as_ref() {
                 shortcuts.push(Shortcut {
                     keys,
                     title: Some(title),
@@ -456,7 +463,7 @@ impl Shortcuts {
         let mut items: Vec<Item> = self
             .actions()
             .map(|(_, (name, action))| {
-                let bound = bound(&compositor, action);
+                let bound = bound(&compositor, &name, action);
                 let item = Item {
                     subtitle: match bound.as_ref().is_some_and(|bound| !bound.saved) {
                         true => gettext("Set in config.kdl"),

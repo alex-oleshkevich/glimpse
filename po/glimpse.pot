@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-23 23:45+0100\n"
+"POT-Creation-Date: 2026-12-24 08:39+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2550,8 +2550,8 @@ msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:46
 #: crates/glimpse-settings/blueprints/accessibility.blp:60
-#: crates/glimpse-settings/src/pages/appearance.rs:235
-#: crates/glimpse-settings/src/pages/appearance.rs:264
+#: crates/glimpse-settings/src/pages/appearance.rs:236
+#: crates/glimpse-settings/src/pages/appearance.rs:265
 msgid "Default"
 msgstr ""
 
@@ -2561,20 +2561,20 @@ msgid "Pointer Size"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:61
-#: crates/glimpse-settings/src/pages/appearance.rs:265
+#: crates/glimpse-settings/src/pages/appearance.rs:266
 #: crates/glimpse-widgets/blueprints/shot_preferences.blp:238
 msgid "Medium"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:62
-#: crates/glimpse-settings/src/pages/appearance.rs:236
-#: crates/glimpse-settings/src/pages/appearance.rs:266
+#: crates/glimpse-settings/src/pages/appearance.rs:237
+#: crates/glimpse-settings/src/pages/appearance.rs:267
 msgid "Large"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/accessibility.blp:63
-#: crates/glimpse-settings/src/pages/appearance.rs:238
-#: crates/glimpse-settings/src/pages/appearance.rs:268
+#: crates/glimpse-settings/src/pages/appearance.rs:239
+#: crates/glimpse-settings/src/pages/appearance.rs:269
 msgid "Largest"
 msgstr ""
 
@@ -3270,7 +3270,7 @@ msgstr ""
 #: crates/glimpse-settings/blueprints/keyboard.blp:33
 #: crates/glimpse-settings/blueprints/shortcut.blp:48
 #: crates/glimpse-settings/src/item.rs:255
-#: crates/glimpse-settings/src/pages/shortcuts.rs:376
+#: crates/glimpse-settings/src/pages/shortcuts.rs:383
 msgid "Not Set"
 msgstr ""
 
@@ -3391,7 +3391,7 @@ msgstr ""
 #: crates/glimpse-settings/blueprints/workspace.blp:21
 #: crates/glimpse-settings/src/pages/network.rs:259
 #: crates/glimpse-settings/src/pages/power.rs:664
-#: crates/glimpse-settings/src/pages/shortcuts.rs:385
+#: crates/glimpse-settings/src/pages/shortcuts.rs:392
 #: crates/glimpse-shot/src/gui/result.rs:982
 #: crates/glimpse-widgets/blueprints/shot_shortcuts.blp:141
 #: crates/glimpse-widgets/blueprints/shot_toolbar.blp:505
@@ -4396,7 +4396,7 @@ msgid "Apps and Commands"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/shortcuts.blp:25
-#: crates/glimpse-settings/src/pages/shortcuts.rs:341
+#: crates/glimpse-settings/src/pages/shortcuts.rs:346
 msgid "Add Shortcut"
 msgstr ""
 
@@ -4733,7 +4733,7 @@ msgid "Mouse & Touchpad"
 msgstr ""
 
 #: crates/glimpse-settings/blueprints/window.blp:153
-#: crates/glimpse-settings/src/pages/shortcuts.rs:214
+#: crates/glimpse-settings/src/pages/shortcuts.rs:215
 msgid "Shortcuts"
 msgstr ""
 
@@ -4872,7 +4872,7 @@ msgid "Show Notifications"
 msgstr ""
 
 #: crates/glimpse-settings/src/app.rs:147
-#: crates/glimpse-settings/src/compositor.rs:309
+#: crates/glimpse-settings/src/compositor.rs:321
 #: crates/glimpse-settings/src/pages/power.rs:635
 msgid "The setting was not saved"
 msgstr ""
@@ -4914,47 +4914,47 @@ msgstr ""
 msgid "Choose a Picture"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:368
+#: crates/glimpse-settings/src/compositor.rs:382
 msgid "The compositor service is not running"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:370
+#: crates/glimpse-settings/src/compositor.rs:384
 msgid "Not available on Hyprland yet"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:372
+#: crates/glimpse-settings/src/compositor.rs:386
 msgid "Not available with this compositor"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:373
+#: crates/glimpse-settings/src/compositor.rs:387
 msgid "niri’s configuration has an error"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:375
+#: crates/glimpse-settings/src/compositor.rs:389
 msgid "Add a line to config.kdl to change these settings"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:390
+#: crates/glimpse-settings/src/compositor.rs:404
 #: crates/glimpse-settings/src/pages/displays.rs:228
 msgid "Set Up…"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:407
+#: crates/glimpse-settings/src/compositor.rs:421
 #: crates/glimpse-settings/src/pages/about.rs:158
 #: crates/glimpse-shot/src/gui/overlay.rs:1979
 msgid "Copied"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:422
-#: crates/glimpse-settings/src/compositor.rs:426
+#: crates/glimpse-settings/src/compositor.rs:436
+#: crates/glimpse-settings/src/compositor.rs:440
 msgid "Found"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:423
+#: crates/glimpse-settings/src/compositor.rs:437
 msgid "Not found at the start of the file"
 msgstr ""
 
-#: crates/glimpse-settings/src/compositor.rs:427
+#: crates/glimpse-settings/src/compositor.rs:441
 msgid "Not found at the end of the file"
 msgstr ""
 
@@ -4990,16 +4990,16 @@ msgstr ""
 msgid "Set by the GLIMPSE_THEME variable"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/appearance.rs:234
+#: crates/glimpse-settings/src/pages/appearance.rs:235
 msgid "Small"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/appearance.rs:237
-#: crates/glimpse-settings/src/pages/appearance.rs:267
+#: crates/glimpse-settings/src/pages/appearance.rs:238
+#: crates/glimpse-settings/src/pages/appearance.rs:268
 msgid "Larger"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/appearance.rs:276
+#: crates/glimpse-settings/src/pages/appearance.rs:277
 msgid "Windows change. The compositor keeps its own pointer"
 msgstr ""
 
@@ -5026,7 +5026,7 @@ msgstr ""
 #: crates/glimpse-settings/src/pages/network.rs:333
 #: crates/glimpse-settings/src/pages/panel.rs:523
 #: crates/glimpse-settings/src/pages/power.rs:765
-#: crates/glimpse-settings/src/pages/shortcuts.rs:486
+#: crates/glimpse-settings/src/pages/shortcuts.rs:493
 #: crates/glimpse-settings/src/pages/windows.rs:134
 msgid "Remove"
 msgstr ""
@@ -5204,7 +5204,7 @@ msgstr ""
 
 #: crates/glimpse-settings/src/pages/network.rs:332
 #: crates/glimpse-settings/src/pages/power.rs:764
-#: crates/glimpse-settings/src/pages/shortcuts.rs:485
+#: crates/glimpse-settings/src/pages/shortcuts.rs:492
 msgid "Edit…"
 msgstr ""
 
@@ -5517,63 +5517,63 @@ msgstr ""
 msgid "No calendars"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/shortcuts.rs:62
+#: crates/glimpse-settings/src/pages/shortcuts.rs:63
 msgid "Take a Screenshot"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/shortcuts.rs:64
+#: crates/glimpse-settings/src/pages/shortcuts.rs:65
 msgid "Show or Hide the Panel"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/shortcuts.rs:67
+#: crates/glimpse-settings/src/pages/shortcuts.rs:68
 msgid "Lock the Screen"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/shortcuts.rs:69
+#: crates/glimpse-settings/src/pages/shortcuts.rs:70
 msgid "Pause Night Light"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/shortcuts.rs:72
+#: crates/glimpse-settings/src/pages/shortcuts.rs:73
 msgid "Open Settings"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/shortcuts.rs:308
+#: crates/glimpse-settings/src/pages/shortcuts.rs:313
 msgid "Shortcut removed"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/shortcuts.rs:332
+#: crates/glimpse-settings/src/pages/shortcuts.rs:337
 msgid "Set in config.kdl. A shortcut chosen here is added to it"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/shortcuts.rs:365
+#: crates/glimpse-settings/src/pages/shortcuts.rs:372
 msgid "Already used by “{name}”"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/shortcuts.rs:368
+#: crates/glimpse-settings/src/pages/shortcuts.rs:375
 msgid "Saving takes the shortcut away from it"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/shortcuts.rs:369
+#: crates/glimpse-settings/src/pages/shortcuts.rs:376
 msgid "It is set in config.kdl. Saving replaces it"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/shortcuts.rs:384
+#: crates/glimpse-settings/src/pages/shortcuts.rs:391
 msgid "Replace"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/shortcuts.rs:462
+#: crates/glimpse-settings/src/pages/shortcuts.rs:469
 msgid "Set in config.kdl"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/shortcuts.rs:495
+#: crates/glimpse-settings/src/pages/shortcuts.rs:502
 msgid "No shortcuts"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/shortcuts.rs:533
+#: crates/glimpse-settings/src/pages/shortcuts.rs:540
 msgid "Press the keys. Esc cancels, Backspace clears"
 msgstr ""
 
-#: crates/glimpse-settings/src/pages/shortcuts.rs:570
+#: crates/glimpse-settings/src/pages/shortcuts.rs:577
 msgid "Add Super, Ctrl or Alt"
 msgstr ""
 

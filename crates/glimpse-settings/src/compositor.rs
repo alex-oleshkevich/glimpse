@@ -38,6 +38,7 @@ struct State {
     reading: Reading,
     settings: Settings,
     shortcuts: Vec<Shortcut>,
+    saving: usize,
     outputs_included: Option<bool>,
     sent: SettingChanges,
     queued: SettingChanges,
@@ -204,7 +205,11 @@ impl Compositor {
                 };
             }
         }
-        state.shortcuts = shortcuts.unwrap_or_default();
+        if state.saving == 0
+            && let Ok(shortcuts) = shortcuts
+        {
+            state.shortcuts = shortcuts;
+        }
         state.outputs_included = outputs.ok();
     }
 
@@ -266,8 +271,7 @@ impl Compositor {
     }
 
     pub fn set(self: &Rc<Self>, name: &str, value: Option<Setting>) {
-        let same = value.is_some() && self.value(name) == value;
-        if same || self.quiet.get() || !self.ready() {
+        if self.quiet.get() || !self.ready() || self.asked(name, &value) {
             return;
         }
         if !self.live {
@@ -285,6 +289,14 @@ impl Compositor {
             this.busy.set(false);
             this.show();
         });
+    }
+
+    fn asked(&self, name: &str, value: &Option<Setting>) -> bool {
+        let state = self.state.borrow();
+        match state.queued.get(name).or_else(|| state.sent.get(name)) {
+            Some(asked) => asked == value,
+            None => value.is_some() && state.settings.values.get(name) == value.as_ref(),
+        }
     }
 
     async fn send(&self) -> bool {
@@ -344,6 +356,7 @@ impl Compositor {
         let Some(handle) = handle else {
             return done(!self.live);
         };
+        self.state.borrow_mut().saving += 1;
         let this = Rc::clone(self);
         relm4::spawn_local(async move {
             let saved = relm4::spawn(async move { handle.set_shortcuts(&shortcuts).await });
@@ -352,6 +365,7 @@ impl Compositor {
                     .inspect_err(|error| tracing::warn!(%error, "the shortcuts were not saved"))
                     .is_ok()
             });
+            this.state.borrow_mut().saving -= 1;
             if !saved {
                 this.fail();
             }

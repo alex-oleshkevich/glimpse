@@ -224,7 +224,8 @@ fn desktop(bindings: &Rc<Bindings>, settings: &gio::Settings, ui: &View) {
             .bind(key, button, "font-desc")
             .mapping(|font, _| Some(pango::FontDescription::from_string(font.str()?).to_value()))
             .set_mapping(|font, _| {
-                let font = font.get::<pango::FontDescription>().ok()?;
+                let mut font = font.get::<pango::FontDescription>().ok()?;
+                font.unset_fields(pango::FontMask::VARIATIONS);
                 Some(font.to_str().to_variant())
             })
             .build();

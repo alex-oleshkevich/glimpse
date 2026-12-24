@@ -340,4 +340,14 @@ On your laptop, after adding the last line to `config.kdl`:
 
 ## Deviations
 
-(none yet)
+1. `compositor.rs` has one `Compositor` object for the whole app instead of `Reading::Ready(Settings)` per page. It starts with the
+   window, because Changed Settings lists keyboard and pointer values too.
+2. `rows.rs` extends `Bindings` instead of adding a `Rows` type, and `Kept` has no `unchanged`: pages hand their `Lists` to the
+   bindings, which App already asks for Reset and Changed Settings.
+3. `shortcuts.rs` is a file of its own in the contract, next to `settings.rs`.
+4. Without the include line, Appearance has no banner. The Icons and Pointer group says "Windows change. The compositor keeps its
+   own pointer", because every other row of the page works.
+5. The app always uses the Adwaita icons for itself. With another icon theme, which the page now offers, several of its own icons
+   were missing.
+6. Fonts are saved without Pango's `@wght=` ending, which toolkits other than GTK read as the size.
+7. Neon could not review the finished diff (quota used up); an independent agent with the same brief did.

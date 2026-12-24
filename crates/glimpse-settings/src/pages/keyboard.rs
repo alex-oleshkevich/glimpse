@@ -322,7 +322,7 @@ impl Keyboard {
         let name = xkb::layout(code).name;
         let store = self.bindings.store();
         let labels = &store.config().keyboard.labels;
-        let held = labels.keys().find(|key| key.eq_ignore_ascii_case(&name));
+        let held = glimpse_services::keyboard_label_key(labels, &name, &name, &self.languages);
         let key = held.unwrap_or(&name).clone();
         let badge = sanitize(badge.trim(), BADGE_MAX);
         let edited = store.edit(move |document| {

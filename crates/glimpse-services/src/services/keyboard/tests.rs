@@ -726,3 +726,14 @@ async fn a_restore_driven_change_publishes_restored_and_a_later_keybind_does_not
     );
     assert_eq!(again.current, Some(0));
 }
+
+#[test]
+fn a_label_is_found_under_the_code_or_the_name() {
+    let map = |key: &str, value: &str| BTreeMap::from([(key.to_owned(), value.to_owned())]);
+    let (labels, codes) = (map("en", "US"), map("english", "EN"));
+    let name = "English (US)";
+    let key = label_key(&labels, name, name, &codes);
+    assert_eq!(key.map(String::as_str), Some("en"));
+    assert_eq!(badge(&labels, name, name, &codes), "US");
+    assert_eq!(label_key(&labels, "Polish", "Polish", &codes), None);
+}

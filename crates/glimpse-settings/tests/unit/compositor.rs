@@ -74,4 +74,6 @@ fn a_value_on_its_way_is_shown_instead_of_the_one_in_force() {
     assert_eq!(compositor.value(setting::MOUSE_SPEED), number(0.4));
     ask(None, None);
     assert_eq!(compositor.value(setting::MOUSE_SPEED), number(0.0));
+    assert!(!compositor.asked(setting::MOUSE_SPEED, &number(0.0)));
+    assert!(compositor.asked(setting::MOUSE_SPEED, &None));
 }
