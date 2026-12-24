@@ -1,12 +1,12 @@
 use std::time::Duration;
 
-use glimpse_dbus::Provider;
 use glimpse_dbus::night_light::NightLightSnapshot;
+use glimpse_dbus::{PENDING, Provider};
 use relm4::{ComponentController, Controller};
 
 use super::*;
-use crate::compositor::Compositor;
 use crate::store::Store;
+use glimpse_compositors::client::Handle;
 
 #[test]
 fn the_countdown_says_one_second_in_the_singular() {
@@ -30,7 +30,17 @@ fn night(serving: bool, manual: bool) -> NightLightSnapshot {
     }
 }
 
+fn arranged() -> Link {
+    Link {
+        name: "niri".to_owned(),
+        layout: true,
+        outputs: sample::outputs(),
+        ..Link::default()
+    }
+}
+
 struct Live {
+    compositor: Rc<Compositor>,
     page: Controller<Displays>,
     window: adw::Window,
     toasts: relm4::Receiver<Output>,
@@ -62,10 +72,12 @@ impl Live {
         let page = Displays::builder()
             .launch(Rc::new(Bindings::new(&Store::open(), &compositor)))
             .forward(&output, std::convert::identity);
+        page.state().get_mut().model.lit = true;
         let window = adw::Window::builder().content(&**page.widget()).build();
         window.present();
         wait(300);
         Self {
+            compositor,
             page,
             window,
             toasts,
@@ -73,10 +85,9 @@ impl Live {
         }
     }
 
-    fn show(&self, state: State) {
-        let provider = Provider::unavailable("a test");
-        self.page
-            .emit(Input::State(Handle(provider.handle()), state));
+    fn show(&self, link: Link) {
+        let handle = Handle(Provider::unavailable("a test").handle());
+        self.compositor.linked(Some(handle), link);
         wait(100);
     }
 
@@ -99,21 +110,27 @@ fn only_a_compositor_that_can_arrange_shows_displays() {
     let live = Live::start();
     let view = live.page.widget().clone();
     let listed = || view.displays.get_visible() || view.arrange.get_visible();
+    assert!(!listed() && live.banner().is_none());
+
+    live.show(Link {
+        unavailable: Some("gone".to_owned()),
+        ..Link::default()
+    });
     assert!(!listed());
     assert_eq!(
         live.banner().as_deref(),
         Some("The display service is not running")
     );
 
-    live.show(State {
+    live.show(Link {
         unavailable: Some(PENDING.to_owned()),
-        ..State::default()
+        ..Link::default()
     });
     assert!(!listed() && live.banner().is_none());
 
-    live.show(State {
-        compositor: "hyprland".to_owned(),
-        ..State::default()
+    live.show(Link {
+        name: "hyprland".to_owned(),
+        ..Link::default()
     });
     assert!(!listed());
     assert_eq!(
@@ -125,18 +142,12 @@ fn only_a_compositor_that_can_arrange_shows_displays() {
     wait(500);
     assert!(live.window.visible_dialog().is_none());
 
-    let (state, _) = sample::state();
+    let state = arranged();
     live.show(state.clone());
     assert!(view.displays.get_visible() && view.arrange.get_visible());
     assert!(!view.light.get_visible());
     assert!(live.banner().is_none());
-    live.page.emit(Input::Included(false));
-    wait(100);
-    assert_eq!(
-        live.banner().as_deref(),
-        Some("Display changes last until you log out")
-    );
-    live.show(State {
+    live.show(Link {
         outputs: state.outputs[..1].to_vec(),
         ..state
     });
@@ -148,7 +159,7 @@ fn only_a_compositor_that_can_arrange_shows_displays() {
 fn unsaved_edits_are_dropped_when_the_displays_change() {
     let live = Live::start();
     let view = live.page.widget().clone();
-    let (state, _) = sample::state();
+    let state = arranged();
     live.show(state.clone());
     view.scale.set_selected(4);
     wait(100);
@@ -156,7 +167,7 @@ fn unsaved_edits_are_dropped_when_the_displays_change() {
     live.show(state.clone());
     assert!(view.apply.get_visible());
 
-    live.show(State {
+    live.show(Link {
         outputs: state.outputs[1..].to_vec(),
         ..state
     });
@@ -168,8 +179,8 @@ fn unsaved_edits_are_dropped_when_the_displays_change() {
 #[ignore = "needs a display"]
 fn a_layout_that_waits_is_asked_about_until_the_provider_ends_it() {
     let live = Live::start();
-    let (state, _) = sample::state();
-    live.show(State {
+    let state = arranged();
+    live.show(Link {
         pending_until: now() + 5000,
         ..state.clone()
     });
@@ -204,7 +215,7 @@ fn a_layout_that_waits_is_asked_about_until_the_provider_ends_it() {
 fn a_failed_change_goes_back_and_says_what_happened() {
     let live = Live::start();
     let view = live.page.widget().clone();
-    live.show(sample::state().0);
+    live.show(arranged());
     let failed = || Err(Error::Failed("a test".to_owned()));
     view.scale.set_selected(4);
     wait(100);

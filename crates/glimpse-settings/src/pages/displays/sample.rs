@@ -1,9 +1,7 @@
 use glimpse_compositors::model::{Logical, Mode, Output as Monitor, OutputMode, Transform};
 use glimpse_services::{BrightnessKind, BrightnessSource};
 
-use super::State;
-
-pub fn state() -> (State, Vec<BrightnessSource>) {
+pub fn outputs() -> Vec<Monitor> {
     let monitor = |connector: &str, scale, x, modes: &[(u32, u32, u32)]| {
         let modes: Vec<OutputMode> = modes
             .iter()
@@ -44,6 +42,17 @@ pub fn state() -> (State, Vec<BrightnessSource>) {
         (1920, 1080, 60),
     ];
     let laptop = [(2880, 1800, 120), (2880, 1800, 60), (1920, 1200, 120)];
+    vec![
+        Monitor {
+            model: Some("Desk Display".to_owned()),
+            serial: Some("SAMPLE1".to_owned()),
+            ..monitor("DP-2", 1.25, 0, &desk)
+        },
+        monitor("eDP-1", 1.5, 3072, &laptop),
+    ]
+}
+
+pub fn sources() -> Vec<BrightnessSource> {
     let source = |id: &str, connector: Option<&str>, current| BrightnessSource {
         id: id.to_owned(),
         kind: BrightnessKind::Display,
@@ -52,19 +61,5 @@ pub fn state() -> (State, Vec<BrightnessSource>) {
         max: 100,
         floor: 0,
     };
-    let state = State {
-        compositor: "niri".to_owned(),
-        supported: true,
-        outputs: vec![
-            Monitor {
-                model: Some("Desk Display".to_owned()),
-                serial: Some("SAMPLE1".to_owned()),
-                ..monitor("DP-2", 1.25, 0, &desk)
-            },
-            monitor("eDP-1", 1.5, 3072, &laptop),
-        ],
-        ..State::default()
-    };
-    let sources = vec![source("desk", Some("DP-2"), 70), source("laptop", None, 45)];
-    (state, sources)
+    vec![source("desk", Some("DP-2"), 70), source("laptop", None, 45)]
 }

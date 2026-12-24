@@ -10,10 +10,10 @@ fn the_state_of_the_provider_decides_what_a_page_says() {
     let link = |name: &str, supported, unavailable: Option<&str>| {
         Link {
             name: name.to_owned(),
-            supported,
             unavailable: unavailable.map(str::to_owned),
+            ..Link::default()
         }
-        .reading()
+        .reading(supported)
     };
     assert_eq!(link("", false, Some(PENDING)), Reading::Waiting);
     assert_eq!(link("", false, None), Reading::Waiting);
@@ -36,6 +36,20 @@ fn the_state_of_the_provider_decides_what_a_page_says() {
     assert!(compositor.notice().is_some_and(|(_, set_up)| !set_up));
     compositor.state.borrow_mut().reading = link("niri", false, None);
     assert_eq!(compositor.notice(), Some((outdated(), false)));
+}
+
+#[test]
+fn displays_say_why_they_cannot_be_changed_or_kept() {
+    let (compositor, _toasts) = opened(cli::Compositor::Niri);
+    let notice = || compositor.outputs_notice();
+    let until_logout = "Display changes last until you log out";
+    assert_eq!(notice().as_deref(), Some(until_logout));
+    compositor.state.borrow_mut().outputs_included = Some(true);
+    assert_eq!(notice(), None);
+    compositor.state.borrow_mut().link.layout = false;
+    assert_eq!(notice(), Some(outdated()));
+    compositor.state.borrow_mut().link.unavailable = Some(PENDING.to_owned());
+    assert_eq!(notice(), None);
 }
 
 #[test]

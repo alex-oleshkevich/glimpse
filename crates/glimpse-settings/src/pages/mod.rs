@@ -5,7 +5,7 @@ mod apps;
 mod bluetooth;
 mod color;
 mod datetime;
-mod displays;
+pub mod displays;
 mod keyboard;
 mod lock;
 mod mouse;

@@ -5,12 +5,15 @@ use adw::prelude::*;
 use gettextrs::gettext;
 use glimpse_compositors::client::{CompositorProvider, CompositorState, Handle};
 use glimpse_compositors::contract::{Capability, Error, setting};
-use glimpse_compositors::model::{Run, Setting, SettingChanges, Settings, Shortcut};
+use glimpse_compositors::model::{
+    Output as Monitor, Run, Setting, SettingChanges, Settings, Shortcut,
+};
 use glimpse_compositors::shortcuts::same;
 use glimpse_dbus::PENDING;
 
 use crate::cli;
-use crate::pages::Output;
+use crate::live;
+use crate::pages::{Output, displays};
 use crate::ui::ui;
 
 type Listener = Rc<dyn Fn(&Rc<Compositor>)>;
@@ -35,6 +38,7 @@ pub enum Reading {
 
 #[derive(Default)]
 struct State {
+    link: Link,
     reading: Reading,
     settings: Settings,
     shortcuts: Vec<Shortcut>,
@@ -55,59 +59,59 @@ pub struct Compositor {
     output: relm4::Sender<Output>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
-struct Link {
-    name: String,
-    supported: bool,
-    unavailable: Option<String>,
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Link {
+    pub name: String,
+    pub settings: bool,
+    pub layout: bool,
+    pub outputs: Vec<Monitor>,
+    pub pending_until: u64,
+    pub unavailable: Option<String>,
 }
 
-impl From<CompositorState> for Link {
-    fn from(state: CompositorState) -> Self {
+impl From<&CompositorState> for Link {
+    fn from(state: &CompositorState) -> Self {
         Self {
-            supported: state.capabilities.contains(&Capability::Settings),
-            name: state.name,
-            unavailable: state.unavailable,
+            name: state.name.clone(),
+            settings: state.capabilities.contains(&Capability::Settings),
+            layout: state.capabilities.contains(&Capability::OutputLayout),
+            outputs: state.outputs.clone(),
+            pending_until: state.outputs_pending_until,
+            unavailable: state.unavailable.clone(),
         }
     }
 }
 
 impl Link {
-    fn reading(&self) -> Reading {
+    pub fn reading(&self, supported: bool) -> Reading {
         match self.unavailable.as_deref() {
             Some(PENDING) => Reading::Waiting,
             Some(_) => Reading::Missing,
             None if self.name.is_empty() => Reading::Waiting,
-            None if self.supported => Reading::Ready,
+            None if supported => Reading::Ready,
             None => Reading::Unsupported(self.name.clone()),
         }
     }
 }
 
-pub fn outdated() -> String {
+fn outdated() -> String {
     gettext("The compositor service is older than this app. Log out and in again to update it")
 }
 
-pub async fn follow<T: PartialEq>(
-    view: impl Fn(CompositorState) -> T,
-    mut changed: impl FnMut(&Handle, &T) -> bool,
-) -> zbus::Result<()> {
-    let provider = CompositorProvider::start(zbus::Connection::session().await?);
+async fn follow(links: relm4::Sender<(Handle, Link)>) -> zbus::Result<()> {
+    let provider = CompositorProvider::start(live::session().await?);
     let handle = Handle(provider.handle());
-    let mut states = handle.subscribe();
     let mut sent = None;
-    loop {
-        let state = view(states.borrow_and_update().clone());
-        if sent.as_ref() != Some(&state) {
-            if !changed(&handle, &state) {
-                return Ok(());
-            }
-            sent = Some(state);
+    live::each(handle.subscribe(), |state| {
+        let link = Link::from(state);
+        if sent.as_ref() == Some(&link) {
+            return true;
         }
-        if states.changed().await.is_err() {
-            return Ok(());
-        }
-    }
+        sent = Some(link.clone());
+        links.send((handle.clone(), link)).is_ok()
+    })
+    .await;
+    Ok(())
 }
 
 impl Compositor {
@@ -116,12 +120,20 @@ impl Compositor {
     }
 
     pub fn sample(compositor: cli::Compositor, output: &relm4::Sender<Output>) -> Rc<Self> {
-        let reading = match compositor {
-            cli::Compositor::Niri => Reading::Ready,
-            cli::Compositor::Hyprland => Reading::Unsupported("hyprland".to_owned()),
+        let name = match compositor {
+            cli::Compositor::Niri => "niri",
+            cli::Compositor::Hyprland => "hyprland",
+        };
+        let link = Link {
+            name: name.to_owned(),
+            settings: name == "niri",
+            layout: name == "niri",
+            outputs: displays::sample_outputs(),
+            ..Link::default()
         };
         let state = State {
-            reading,
+            reading: link.reading(link.settings),
+            link,
             settings: sample(),
             shortcuts: sample_shortcuts(),
             outputs_included: Some(false),
@@ -145,29 +157,43 @@ impl Compositor {
 
     pub fn start(self: &Rc<Self>) {
         let (links, received) = relm4::channel();
-        relm4::spawn(async move {
-            let sent = |handle: &Handle, link: &Link| links.send((handle.clone(), link.clone()));
-            if let Err(error) = follow(Link::from, |handle, link| sent(handle, link).is_ok()).await
-            {
-                tracing::warn!(%error, "cannot follow the compositor");
-            }
-        });
+        live::spawn("the compositor", follow(links));
         let this = Rc::clone(self);
         relm4::spawn_local(async move {
             while let Some((handle, link)) = received.recv().await {
-                this.handle.replace(Some(handle));
-                match link.reading() {
-                    Reading::Ready => this.refresh(),
-                    reading => this.read(reading),
-                }
+                this.linked(Some(handle), link);
             }
-            this.read(Reading::Missing);
+            let unavailable = Some("the provider cannot be followed".to_owned());
+            this.linked(
+                None,
+                Link {
+                    unavailable,
+                    ..Link::default()
+                },
+            );
         });
     }
 
-    fn read(self: &Rc<Self>, reading: Reading) {
-        self.state.borrow_mut().reading = reading;
+    pub fn linked(self: &Rc<Self>, handle: Option<Handle>, link: Link) {
+        self.handle.replace(handle);
+        let reading = link.reading(link.settings);
+        let before = std::mem::replace(&mut self.state.borrow_mut().link, link);
+        let ready = reading == Reading::Ready;
+        if !ready {
+            self.state.borrow_mut().reading = reading;
+        }
         self.show();
+        if ready && before.reading(before.settings) != Reading::Ready {
+            self.refresh();
+        }
+    }
+
+    pub fn handle(&self) -> Option<Handle> {
+        self.handle.borrow().clone()
+    }
+
+    pub fn link(&self) -> Link {
+        self.state.borrow().link.clone()
     }
 
     pub fn refresh(self: &Rc<Self>) {
@@ -179,10 +205,10 @@ impl Compositor {
     }
 
     async fn ask(&self) {
-        let Some(handle) = self.handle.borrow().clone() else {
+        let (Some(handle), link) = (self.handle(), self.link()) else {
             return;
         };
-        if Link::from(handle.snapshot()).reading() != Reading::Ready {
+        if link.reading(link.settings) != Reading::Ready {
             return;
         }
         let answers = relm4::spawn(async move {
@@ -239,10 +265,6 @@ impl Compositor {
 
     pub fn shortcuts(&self) -> Ref<'_, Vec<Shortcut>> {
         Ref::map(self.state.borrow(), |state| &state.shortcuts)
-    }
-
-    pub fn outputs_included(&self) -> Option<bool> {
-        self.state.borrow().outputs_included
     }
 
     pub fn ready(&self) -> bool {
@@ -396,6 +418,21 @@ impl Compositor {
         Some((text, state.reading == Reading::Ready))
     }
 
+    pub fn outputs_notice(&self) -> Option<String> {
+        let state = self.state.borrow();
+        match state.link.reading(state.link.layout) {
+            Reading::Missing => Some(gettext("The display service is not running")),
+            Reading::Unsupported(name) if name == "hyprland" => Some(gettext(
+                "Display settings are not available on Hyprland yet",
+            )),
+            Reading::Unsupported(name) if name == "niri" => Some(outdated()),
+            Reading::Ready if state.outputs_included == Some(false) => {
+                Some(gettext("Display changes last until you log out"))
+            }
+            _ => None,
+        }
+    }
+
     pub fn banner(self: &Rc<Self>) -> adw::Banner {
         let banner = adw::Banner::new("");
         let this = Rc::clone(self);
@@ -525,7 +562,8 @@ fn sample() -> Settings {
 impl Compositor {
     pub fn pretend_ready(self: &Rc<Self>) {
         self.state.borrow_mut().settings = sample();
-        self.read(Reading::Ready);
+        self.state.borrow_mut().reading = Reading::Ready;
+        self.show();
     }
 }
 

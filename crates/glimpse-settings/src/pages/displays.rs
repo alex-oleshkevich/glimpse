@@ -9,10 +9,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use adw::prelude::*;
 use gettextrs::{gettext, ngettext};
-use glimpse_compositors::client::{CompositorState, Handle};
-use glimpse_compositors::contract::{Capability, Error};
-use glimpse_compositors::model::Output as Monitor;
-use glimpse_dbus::PENDING;
+use glimpse_compositors::contract::Error;
 use glimpse_dbus::night_light::{NightLightProviderHandle, NightLightProviderState};
 use glimpse_services::{
     Backlight, Brightness, BrightnessDependencies, BrightnessHandle, BrightnessKind,
@@ -23,12 +20,13 @@ use relm4::prelude::*;
 use super::{Output, later, offer};
 use crate::arrangement::{Arrangement, Move, Tile, snap};
 use crate::bind::Bindings;
-use crate::compositor;
+use crate::compositor::{Compositor, Link, Reading};
 use crate::identify;
 use crate::item::{Event, Item, List};
-use crate::live::{Latest, SETTLE, follow};
+use crate::live::{self, Latest, SETTLE, follow, on_first_map};
 use crate::ui::ui;
 use monitor::{Display, displays, percent, rate, rects};
+pub use sample::outputs as sample_outputs;
 
 ui!(View: adw::ToolbarView = "displays" {
     cancel: gtk::Button,
@@ -65,45 +63,15 @@ ui!(View: adw::ToolbarView = "displays" {
 
 ui!(ConfirmDialog: adw::AlertDialog = "displays_confirm" {});
 
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct State {
-    pub compositor: String,
-    pub supported: bool,
-    pub outputs: Vec<Monitor>,
-    pub pending_until: u64,
-    pub unavailable: Option<String>,
-}
-
-impl State {
-    fn ready(&self) -> bool {
-        self.supported && self.unavailable.is_none()
-    }
-}
-
-impl From<CompositorState> for State {
-    fn from(state: CompositorState) -> Self {
-        Self {
-            compositor: state.name,
-            supported: state.capabilities.contains(&Capability::OutputLayout),
-            outputs: state.outputs,
-            pending_until: state.outputs_pending_until,
-            unavailable: state.unavailable,
-        }
-    }
-}
-
 pub struct Displays {
     view: View,
     bindings: Rc<Bindings>,
     live: bool,
-    started: bool,
-    handle: Option<Handle>,
-    state: State,
+    state: Link,
     applied: Vec<Display>,
     draft: Vec<Display>,
     selected: usize,
     applying: bool,
-    included: Option<bool>,
     question: Option<adw::AlertDialog>,
     answered: u64,
     arrangement: Arrangement,
@@ -120,9 +88,7 @@ pub struct Displays {
 
 pub enum Input {
     Shown,
-    State(Handle, State),
-    Ready,
-    Unreachable(String),
+    State(Link),
     Moved(Move),
     List(Event),
     Edit(Edit),
@@ -134,7 +100,6 @@ pub enum Input {
     Answered(bool, Result<(), Error>),
     Identify,
     SetUp,
-    Included(bool),
     Lights(BrightnessHandle, Vec<BrightnessSource>),
     Brightness(f64),
     BrightnessSet(String, bool),
@@ -174,17 +139,6 @@ fn countdown(left: u32) -> String {
     .replace("{seconds}", &left.to_string())
 }
 
-async fn compositor(input: relm4::Sender<Input>) -> zbus::Result<()> {
-    let mut was_ready = false;
-    compositor::follow(State::from, move |handle, state| {
-        let first = state.ready() && !was_ready;
-        was_ready = state.ready();
-        let shown = Input::State(handle.clone(), state.clone());
-        input.send(shown).is_ok() && (!first || input.send(Input::Ready).is_ok())
-    })
-    .await
-}
-
 #[relm4::component(pub)]
 impl SimpleComponent for Displays {
     type Init = Rc<Bindings>;
@@ -195,7 +149,6 @@ impl SimpleComponent for Displays {
         #[root]
         #[template]
         View {
-            connect_map => Input::Shown,
             #[template_child]
             header {
                 #[watch]
@@ -222,11 +175,11 @@ impl SimpleComponent for Displays {
             #[template_child]
             banner {
                 #[watch]
-                set_title: &model.notice().unwrap_or_default(),
+                set_title: &model.compositor().outputs_notice().unwrap_or_default(),
                 #[watch]
                 set_button_label: model.ready().then(|| gettext("Set Up…")).as_deref(),
                 #[watch]
-                set_revealed: model.notice().is_some(),
+                set_revealed: model.compositor().outputs_notice().is_some(),
                 connect_button_clicked => Input::SetUp,
             },
             #[template_child]
@@ -266,9 +219,9 @@ impl SimpleComponent for Displays {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let live = bindings.live();
-        let (state, sources) = match live {
-            true => Default::default(),
-            false => sample::state(),
+        let sources = match live {
+            true => Vec::new(),
+            false => sample::sources(),
         };
         let input = sender.input_sender().clone();
         let arrangement = Arrangement::new(&root.arrangement, move |moved| {
@@ -278,14 +231,11 @@ impl SimpleComponent for Displays {
             view: root.clone(),
             live,
             bindings,
-            started: false,
-            handle: None,
-            state: State::default(),
+            state: Link::default(),
             applied: Vec::new(),
             draft: Vec::new(),
             selected: 0,
             applying: false,
-            included: None,
             question: None,
             answered: 0,
             arrangement,
@@ -299,48 +249,32 @@ impl SimpleComponent for Displays {
             preview: None,
             quiet: Rc::new(Cell::new(false)),
         };
-        if !live {
-            model.show(state, &sender);
-        }
         let widgets = view_output!();
         night_light::bind(&model.bindings, &model.view);
         model.connect(&sender);
         let input = sender.input_sender().clone();
-        model
-            .bindings
-            .compositor()
-            .connect_changed(move |compositor| {
-                if let Some(included) = compositor.outputs_included() {
-                    let _ = input.send(Input::Included(included));
-                }
+        let compositor = Rc::clone(model.compositor());
+        on_first_map(&*root, move || {
+            let sent = input.clone();
+            compositor.connect_changed(move |compositor| {
+                let _ = sent.send(Input::State(compositor.link()));
             });
+            if live {
+                live::spawn("night light", night_light::follow(input));
+            }
+        });
         model.render();
         ComponentParts { model, widgets }
     }
 
     fn update(&mut self, message: Input, sender: ComponentSender<Self>) {
         match message {
-            Input::Shown => {
-                self.start(&sender);
-                self.bindings.compositor().refresh();
-            }
-            Input::State(handle, state) => {
-                self.handle = Some(handle);
+            Input::Shown => {}
+            Input::State(state) => {
                 self.show(state, &sender);
-            }
-            Input::Ready => {
-                self.bindings.compositor().refresh();
-                self.follow_brightness(&sender);
-            }
-            Input::Unreachable(reason) => {
-                let unavailable = Some(reason);
-                self.show(
-                    State {
-                        unavailable,
-                        ..State::default()
-                    },
-                    &sender,
-                );
+                if self.live && self.ready() {
+                    self.follow_brightness(&sender);
+                }
             }
             Input::Moved(moved) => {
                 let (at, place) = match moved {
@@ -376,7 +310,7 @@ impl SimpleComponent for Displays {
                 }
             }
             Input::Answered(keep, result) => match result {
-                Ok(()) if keep => self.bindings.compositor().refresh(),
+                Ok(()) if keep => self.compositor().refresh(),
                 Ok(()) | Err(Error::Refused(_)) => restored(&sender),
                 Err(error) => {
                     tracing::warn!(%error, keep, "the layout was not answered");
@@ -396,8 +330,7 @@ impl SimpleComponent for Displays {
                     identify::show(&numbers);
                 }
             }
-            Input::SetUp => self.bindings.compositor().set_up(&*self.view),
-            Input::Included(included) => self.included = Some(included),
+            Input::SetUp => self.compositor().set_up(&*self.view),
             Input::Lights(handle, sources) => {
                 self.lights = Some(handle);
                 self.sources = sources;
@@ -438,56 +371,21 @@ fn restored(sender: &ComponentSender<Displays>) {
 }
 
 impl Displays {
-    fn ready(&self) -> bool {
-        self.state.ready()
+    fn compositor(&self) -> &Rc<Compositor> {
+        self.bindings.compositor()
     }
 
-    fn waiting(&self) -> bool {
-        let state = &self.state;
-        let reason = state.unavailable.as_deref();
-        reason.map_or(state.compositor.is_empty(), |reason| reason == PENDING)
+    fn ready(&self) -> bool {
+        self.state.reading(self.state.layout) == Reading::Ready
     }
 
     fn dirty(&self) -> bool {
         self.draft != self.applied
     }
 
-    fn notice(&self) -> Option<String> {
-        match &self.state.unavailable {
-            _ if self.waiting() => None,
-            Some(_) => Some(gettext("The display service is not running")),
-            None if self.ready() => (self.included == Some(false))
-                .then(|| gettext("Display changes last until you log out")),
-            None if self.state.compositor == "hyprland" => Some(gettext(
-                "Display settings are not available on Hyprland yet",
-            )),
-            None if self.state.compositor == "niri" => Some(crate::compositor::outdated()),
-            None => None,
-        }
-    }
-
-    fn start(&mut self, sender: &ComponentSender<Self>) {
-        if !self.live || std::mem::replace(&mut self.started, true) {
-            return;
-        }
-        let input = sender.input_sender().clone();
-        relm4::spawn(async move {
-            if let Err(error) = compositor(input.clone()).await {
-                tracing::warn!(%error, "cannot follow the compositor");
-                let _ = input.send(Input::Unreachable(error.to_string()));
-            }
-        });
-        let input = sender.input_sender().clone();
-        relm4::spawn(async move {
-            if let Err(error) = night_light::follow(input).await {
-                tracing::warn!(%error, "cannot follow night light");
-            }
-        });
-    }
-
-    fn show(&mut self, state: State, sender: &ComponentSender<Self>) {
-        let shown = displays(&state.outputs);
-        if shown != self.applied {
+    fn show(&mut self, state: Link, sender: &ComponentSender<Self>) {
+        if state.outputs != self.state.outputs {
+            let shown = displays(&state.outputs);
             let selected = self.draft.get(self.selected);
             let selected = selected.map(|display| display.output.connector.clone());
             let kept = shown
@@ -515,7 +413,7 @@ impl Displays {
     }
 
     fn apply(&mut self, sender: &ComponentSender<Self>) {
-        let Some(handle) = self.handle.clone() else {
+        let Some(handle) = self.compositor().handle() else {
             self.applied.clone_from(&self.draft);
             return;
         };
@@ -557,7 +455,7 @@ impl Displays {
     }
 
     fn answer(&mut self, keep: bool, sender: &ComponentSender<Self>) {
-        let Some(handle) = self.handle.clone() else {
+        let Some(handle) = self.compositor().handle() else {
             return;
         };
         let input = sender.input_sender().clone();
@@ -770,7 +668,9 @@ impl Displays {
 
     fn fill(&mut self) {
         let Some(display) = self.draft.get(self.selected).cloned() else {
-            if !self.waiting() && self.view.detail.is_mapped() {
+            if self.state.reading(self.state.layout) != Reading::Waiting
+                && self.view.detail.is_mapped()
+            {
                 self.view.detail.close();
             }
             return;

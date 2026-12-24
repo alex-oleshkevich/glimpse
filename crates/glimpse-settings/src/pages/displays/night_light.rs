@@ -9,6 +9,7 @@ use toml_edit::value;
 
 use super::{Input, View};
 use crate::bind::Bindings;
+use crate::live;
 use crate::store::Key;
 
 const SCHEDULE: Key = &["night-light", "schedule"];
@@ -67,19 +68,14 @@ pub fn bind(bindings: &Bindings, view: &View) {
 }
 
 pub async fn follow(input: relm4::Sender<Input>) -> zbus::Result<()> {
-    let provider = NightLightProvider::start(zbus::Connection::session().await?);
+    let provider = NightLightProvider::start(live::session().await?);
     let handle = provider.handle();
-    let mut states = handle.subscribe();
-    loop {
-        let state = states.borrow_and_update().clone();
-        if input
-            .send(Input::NightLight(handle.clone(), Box::new(state)))
-            .is_err()
-            || states.changed().await.is_err()
-        {
-            return Ok(());
-        }
-    }
+    live::each(handle.subscribe(), |state| {
+        let state = Box::new(state.clone());
+        input.send(Input::NightLight(handle.clone(), state)).is_ok()
+    })
+    .await;
+    Ok(())
 }
 
 pub fn can_preview(state: &NightLightProviderState) -> bool {
