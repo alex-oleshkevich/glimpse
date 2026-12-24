@@ -1,7 +1,7 @@
 use gettextrs::{gettext, ngettext};
 
 use glimpse_dbus::network_manager as nm;
-use glimpse_services::{Access, NetworkBusy, NetworkFailure, NetworkState};
+use glimpse_services::{Access, NetworkBusy, NetworkState};
 use glimpse_widgets::{
     Fact, NetworkDetails as Details, NetworkEntry as Entry, NetworkLine as Line,
     NetworkPlace as Place,
@@ -81,21 +81,6 @@ pub fn default_tooltip() -> String {
         gettext("VPN: {vpn}"),
     ]
     .join("\n")
-}
-
-pub fn wording(failure: NetworkFailure) -> Option<String> {
-    Some(match failure {
-        NetworkFailure::NeedSecrets => gettext("That network needs a password."),
-        NetworkFailure::WrongKey => gettext("The password was not accepted."),
-        NetworkFailure::NotFound => gettext("That network is no longer in range."),
-        NetworkFailure::Timeout => gettext("The connection timed out."),
-        NetworkFailure::ConfigFailed => gettext("The connection could not be configured."),
-        NetworkFailure::Dropped => gettext("The connection was dropped."),
-        NetworkFailure::Removed => gettext("That network has been forgotten."),
-        NetworkFailure::NoDevice => gettext("There is no network device to use."),
-        NetworkFailure::Refused => gettext("NetworkManager refused that."),
-        NetworkFailure::Unknown => gettext("That did not work."),
-    })
 }
 
 pub fn security(security: nm::Security) -> String {
