@@ -39,9 +39,11 @@ use crate::bind::Bindings;
 use crate::cli::Sample;
 use crate::compositor::Compositor;
 use crate::store::{Access, Store};
-use crate::ui::Dialogs;
+use crate::ui::{Dialogs, ui};
 
 const SHOWN: usize = 50;
+
+ui!(RemoveDialog: adw::AlertDialog = "remove" {});
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, ValueEnum)]
 pub enum Page {
@@ -275,6 +277,28 @@ fn reveal(combo: &adw::ComboRow, target: &impl IsA<gtk4::Widget>, shown: fn(u32)
     combo.connect_selected_notify(move |combo| target.set_visible(shown(combo.selected())));
 }
 
+fn arrange<K: Clone + PartialEq>(held: &[K], near: impl Iterator<Item = K>) -> Vec<K> {
+    let near: Vec<K> = near.take(SHOWN).collect();
+    let kept = held.iter().filter(|key| near.contains(key));
+    let new = near.iter().filter(|key| !held.contains(key));
+    kept.chain(new).cloned().collect()
+}
+
+fn ask(
+    view: &impl IsA<gtk4::Widget>,
+    heading: &str,
+    body: &str,
+    accept: &str,
+    accepted: impl Fn() + 'static,
+) {
+    let question = <RemoveDialog as relm4::WidgetTemplate>::init(());
+    question.set_heading(Some(heading));
+    question.set_body(body);
+    question.set_response_label("remove", accept);
+    question.connect_response(Some("remove"), move |_, _| accepted());
+    question.present(Some(view));
+}
+
 fn pick_from(row: &adw::ComboRow, names: &[&str]) {
     row.set_model(Some(&gtk4::StringList::new(names)));
     row.set_visible(names.len() > 1);
@@ -454,3 +478,7 @@ fn require(entries: &[&adw::EntryRow], accept: &gtk4::Button) {
         entry.connect_changed(move |_| check());
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/pages.rs"]
+mod tests;

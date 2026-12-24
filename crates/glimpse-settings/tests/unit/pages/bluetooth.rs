@@ -1,39 +1,11 @@
-use relm4::{ComponentController, Controller};
+use relm4::ComponentController;
 
+use super::super::tests::{Live, wait};
 use super::*;
-use crate::compositor::Compositor;
-use crate::store::Store;
 
 fn device(at: usize, name: &str) -> Device {
     let mut devices = sample(at).devices.into_iter();
     devices.find(|device| device.name == name).expect(name)
-}
-
-#[test]
-fn nearby_devices_keep_their_place_and_new_ones_come_last() {
-    let near = |names: &[&str]| -> Vec<Device> {
-        let named = names.iter().map(|name| Device {
-            id: DeviceId::new(*name),
-            ..device(0, "Phone")
-        });
-        named.collect()
-    };
-    let ids = |names: &[&str]| -> Vec<DeviceId> {
-        names.iter().map(|name| DeviceId::new(*name)).collect()
-    };
-    let held = arrange(&[], &near(&["a", "b", "c"]));
-    assert_eq!(held, ids(&["a", "b", "c"]));
-    assert_eq!(
-        arrange(&held, &near(&["c", "d", "a"])),
-        ids(&["a", "c", "d"])
-    );
-
-    let many: Vec<String> = (0..60).map(|at| format!("n{at}")).collect();
-    let many: Vec<&str> = many.iter().map(String::as_str).collect();
-    let shown = arrange(&ids(&["n59", "n3"]), &near(&many));
-    assert_eq!(shown.len(), SHOWN);
-    assert_eq!(shown[0], DeviceId::new("n3"));
-    assert!(!shown.contains(&DeviceId::new("n59")));
 }
 
 #[test]
@@ -68,50 +40,7 @@ fn the_end_of_visibility_is_said_only_when_there_is_one() {
     }
 }
 
-struct Live {
-    page: Controller<Bluetooth>,
-    window: adw::Window,
-    toasts: relm4::Receiver<Output>,
-    _dir: tempfile::TempDir,
-}
-
-fn wait(milliseconds: u64) {
-    let context = gtk::glib::MainContext::default();
-    let end = Instant::now() + Duration::from_millis(milliseconds);
-    while Instant::now() < end {
-        context.iteration(false);
-        std::thread::sleep(Duration::from_millis(1));
-    }
-}
-
-impl Live {
-    fn start() -> Self {
-        let dir = tempfile::tempdir().expect("a temporary directory");
-        std::fs::write(dir.path().join("config.toml"), "").expect("a configuration");
-        let nowhere = format!("unix:path={}/bus", dir.path().display());
-        for name in ["DBUS_SESSION_BUS_ADDRESS", "DBUS_SYSTEM_BUS_ADDRESS"] {
-            unsafe { std::env::set_var(name, &nowhere) };
-        }
-        glimpse_config::init(Some(dir.path().to_owned()));
-        adw::init().expect("a display");
-        gtk::gio::resources_register_include!("glimpse-settings.gresource").expect("resources");
-        let (output, toasts) = relm4::channel();
-        let compositor = Compositor::open(&output);
-        let page = Bluetooth::builder()
-            .launch(Rc::new(Bindings::new(&Store::open(), &compositor)))
-            .forward(&output, std::convert::identity);
-        let window = adw::Window::builder().content(&**page.widget()).build();
-        window.present();
-        wait(2 * SETTLE.as_millis() as u64 + 500);
-        assert!(page.model().handle.is_some());
-        Self {
-            page,
-            window,
-            toasts,
-            _dir: dir,
-        }
-    }
-
+impl Live<Bluetooth> {
     fn show(&self, state: BluetoothState) {
         let handle = self.page.model().handle.clone().expect("the service");
         self.page
@@ -130,13 +59,6 @@ impl Live {
         let device = devices.find(|device| device.name == name).expect(name);
         model.item(&device.id).expect(name).subtitle
     }
-
-    fn toast(&self) -> Option<String> {
-        match futures_util::FutureExt::now_or_never(self.toasts.recv()) {
-            Some(Some(Output::Toast(title))) => Some(title),
-            _ => None,
-        }
-    }
 }
 
 fn powered(power: Power) -> BluetoothState {
@@ -151,7 +73,7 @@ fn powered(power: Power) -> BluetoothState {
 #[test]
 #[ignore = "needs a display"]
 fn the_page_says_why_it_cannot_be_used() {
-    let live = Live::start();
+    let live = Live::<Bluetooth>::start();
     let view = live.page.widget().clone();
     assert_eq!(
         live.banner().as_deref(),
@@ -182,7 +104,7 @@ fn the_page_says_why_it_cannot_be_used() {
 #[test]
 #[ignore = "needs a display"]
 fn the_adapter_choice_comes_and_goes_with_the_second_adapter() {
-    let live = Live::start();
+    let live = Live::<Bluetooth>::start();
     let view = live.page.widget().clone();
     let one = powered(Power::On);
     live.show(one.clone());
@@ -199,7 +121,7 @@ fn the_adapter_choice_comes_and_goes_with_the_second_adapter() {
 #[test]
 #[ignore = "needs a display"]
 fn a_refused_scan_is_asked_for_again_when_the_adapter_changes() {
-    let live = Live::start();
+    let live = Live::<Bluetooth>::start();
     let view = live.page.widget().clone();
     live.show(powered(Power::On));
     wait(200);
@@ -218,7 +140,7 @@ fn a_refused_scan_is_asked_for_again_when_the_adapter_changes() {
 #[test]
 #[ignore = "needs a display"]
 fn a_name_being_typed_stays_until_another_adapter_is_followed() {
-    let live = Live::start();
+    let live = Live::<Bluetooth>::start();
     let row = live.page.widget().name.clone();
     live.show(sample(0));
     assert_eq!(row.text(), "Built-in");
@@ -240,7 +162,7 @@ fn a_name_being_typed_stays_until_another_adapter_is_followed() {
 #[test]
 #[ignore = "needs a display"]
 fn an_open_device_closes_when_it_is_gone() {
-    let live = Live::start();
+    let live = Live::<Bluetooth>::start();
     let mut state = sample(0);
     live.show(state.clone());
     live.page.emit(Input::Paired(Event::Activate(0)));
@@ -256,7 +178,7 @@ fn an_open_device_closes_when_it_is_gone() {
 #[test]
 #[ignore = "needs a display"]
 fn only_a_failure_of_an_own_command_is_shown() {
-    let live = Live::start();
+    let live = Live::<Bluetooth>::start();
     let with = |busy, connected, failure| {
         let mut state = sample(0);
         let device = &mut state.devices[0];
@@ -295,7 +217,7 @@ fn only_a_failure_of_an_own_command_is_shown() {
 #[test]
 #[ignore = "needs a display"]
 fn a_refused_switch_goes_back_and_says_so() {
-    let live = Live::start();
+    let live = Live::<Bluetooth>::start();
     let view = live.page.widget().clone();
     live.show(sample(0));
     for (row, text) in [
@@ -313,7 +235,7 @@ fn a_refused_switch_goes_back_and_says_so() {
 #[test]
 #[ignore = "needs a display"]
 fn a_dialog_opens_tall_enough_for_the_battery() {
-    let live = Live::start();
+    let live = Live::<Bluetooth>::start();
     live.window.set_default_size(640, 1000);
     live.show(sample(0));
     live.page.emit(Input::Paired(Event::Activate(0)));

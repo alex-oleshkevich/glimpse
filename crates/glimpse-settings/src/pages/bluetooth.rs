@@ -12,7 +12,7 @@ use glimpse_services::{
 };
 use relm4::prelude::*;
 
-use super::{Output, SHOWN, later, offer, open_filled};
+use super::{Output, arrange, later, offer, open_filled};
 use crate::bind::{Bindings, fill};
 use crate::item::{Event, Item, List};
 use crate::live::{Latest, SETTLE, follow, on_first_map};
@@ -43,8 +43,6 @@ ui!(View: adw::ToolbarView = "bluetooth" {
     toggle: adw::ButtonRow,
     forget: adw::ButtonRow,
 });
-
-ui!(ForgetDialog: adw::AlertDialog = "bluetooth_forget" {});
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Switch {
@@ -217,18 +215,6 @@ fn visible_for(adapter: &Adapter) -> String {
         minutes as u32,
     )
     .replace("{minutes}", &minutes.to_string())
-}
-
-fn arrange(held: &[DeviceId], devices: &[Device]) -> Vec<DeviceId> {
-    let near: Vec<&DeviceId> = devices
-        .iter()
-        .filter(|device| !mine(device))
-        .map(|device| &device.id)
-        .take(SHOWN)
-        .collect();
-    let kept = held.iter().filter(|id| near.contains(id));
-    let new = near.iter().copied().filter(|id| !held.contains(id));
-    kept.chain(new).cloned().collect()
 }
 
 #[relm4::component(pub)]
@@ -805,16 +791,15 @@ impl Bluetooth {
         let Some(device) = &self.opened else {
             return;
         };
-        let question = <ForgetDialog as relm4::WidgetTemplate>::init(());
         let body = gettext(
             "To use “{name}” again, you will have to pair it, with the device in pairing mode.",
-        );
-        question.set_body(&body.replace("{name}", &title(device)));
+        )
+        .replace("{name}", &title(device));
         let input = sender.input_sender().clone();
-        question.connect_response(Some("forget"), move |_, _| {
+        let (heading, accept) = (gettext("Forget This Device?"), gettext("Forget"));
+        super::ask(&self.view.detail, &heading, &body, &accept, move || {
             let _ = input.send(Input::Forget);
         });
-        question.present(Some(&self.view.detail));
     }
 
     fn render(&mut self) {
@@ -858,7 +843,8 @@ impl Bluetooth {
         let mut own: Vec<&Device> = self.state.devices.iter().filter(|it| mine(it)).collect();
         own.sort_by_cached_key(|it| (!it.connected, title(it).to_lowercase(), it.address.clone()));
         self.mine = own.into_iter().map(|device| device.id.clone()).collect();
-        self.found = arrange(&self.found, &self.state.devices);
+        let near = self.state.devices.iter().filter(|device| !mine(device));
+        self.found = arrange(&self.found, near.map(|device| device.id.clone()));
         let rows = |ids: &[DeviceId], empty: String| match ids.is_empty() {
             true => vec![Item::empty(empty)],
             false => ids.iter().filter_map(|id| self.item(id)).collect(),
