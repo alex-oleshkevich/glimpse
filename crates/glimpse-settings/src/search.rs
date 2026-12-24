@@ -1,6 +1,6 @@
 use adw::prelude::*;
 
-use crate::pages::{self, Loaded, Page};
+use crate::pages::{Loaded, Page};
 
 #[derive(Debug, Clone)]
 pub struct Target {
@@ -34,7 +34,8 @@ pub fn reveal(widget: &gtk4::Widget) {
 pub fn index(page: Page, loaded: &Loaded) -> Vec<Target> {
     let mut targets = Vec::new();
     rows(page, loaded.view.upcast_ref(), None, &mut targets);
-    for dialog in pages::general(&loaded.dialogs) {
+    let dialogs = loaded.dialogs.iter();
+    for dialog in dialogs.filter(|dialog| !dialog.has_css_class("item")) {
         let name = dialog.buildable_id().map(Into::into);
         if let Some(content) = dialog.child() {
             rows(page, &content, name, &mut targets);

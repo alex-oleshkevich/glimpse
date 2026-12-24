@@ -28,15 +28,13 @@ and show only with `--sample`, which saves nothing.
   that never ends while the list is covered.
 - **Whatever a row leads to is a dialog**, never a page that slides in. Rows open one with the
   `dialog.open` action and its blueprint id. A dialog about one chosen item (a network, an applet)
-  has the `item` class, which keeps it out of search and Reset.
-- **Reset covers what a page owns.** A widget with the `no-reset` class only shows the current
-  display, panel or tab. A page that owns lists implements `Kept`, which resets them as data.
+  has the `item` class, which keeps it out of search.
+- **Reset covers what the page's `Bindings` hold**: config keys, and a `Kept` for a value that lives elsewhere (a
+  compositor setting, a font, the shortcuts).
 - **A choice of one is hidden.** `pick_from` fills a device picker and shows it only with two or more.
 - **A row that belongs to a list is an `Item`** shown through `List`. Fixed rows stay in the blueprint.
 - **Building a page touches nothing.** Search and Changed Settings build every page, so services, buses and the
   microphone start when a page is first mapped. Only `Compositor` starts with the window, for Changed Settings. The input level runs only while Sound is mapped.
-- **A page backed by a service is loaded with `launch_bound`**, even with no key bound. Otherwise Reset would send
-  the old widget values to the system.
 - **A slider sends through `Latest`**: one command in flight, then the newest value. The service replies before it
   publishes, so the sent value stays on screen until the new state arrives.
 - **A value set from code never sends**: the row blocks the signal, or `quiet` is on.

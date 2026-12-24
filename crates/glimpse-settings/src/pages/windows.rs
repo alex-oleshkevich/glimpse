@@ -2,7 +2,7 @@ use adw::prelude::*;
 use gettextrs::gettext;
 use relm4::prelude::*;
 
-use super::{Kept, Output, undo};
+use super::{Output, undo};
 use crate::item::{Act, Event, Item, List, reposition, shift};
 use crate::ui::ui;
 
@@ -89,22 +89,6 @@ impl SimpleComponent for Windows {
             Input::Restore(workspaces) => self.workspaces = workspaces,
         }
         self.render();
-    }
-}
-
-impl Kept for Windows {
-    type State = Vec<String>;
-
-    fn title() -> String {
-        gettext("Named Workspaces")
-    }
-
-    fn state(&self) -> Self::State {
-        self.workspaces.clone()
-    }
-
-    fn restore(state: Self::State) -> Input {
-        Input::Restore(state)
     }
 }
 

@@ -6,7 +6,7 @@ use adw::prelude::*;
 use gettextrs::gettext;
 use relm4::prelude::*;
 
-use super::{Kept, Output, picker, undo};
+use super::{Output, picker, undo};
 use crate::item::{Act, Event, Item, List, reposition, shift};
 use crate::ui::ui;
 
@@ -454,22 +454,6 @@ impl SimpleComponent for Panel {
             }
         }
         self.render();
-    }
-}
-
-impl Kept for Panel {
-    type State = Vec<Bar>;
-
-    fn title() -> String {
-        gettext("Panels")
-    }
-
-    fn state(&self) -> Self::State {
-        self.bars.clone()
-    }
-
-    fn restore(state: Self::State) -> Input {
-        Input::Restore(state)
     }
 }
 

@@ -7,10 +7,9 @@ use gettextrs::gettext;
 use gtk4::{gio, glib};
 use relm4::prelude::*;
 
-use crate::changes::Snapshot;
 use crate::cli::Sample;
 use crate::compositor::Compositor;
-use crate::pages::{self, Lists, Loaded, Output, Page, Restore};
+use crate::pages::{self, Loaded, Output, Page, Restore};
 use crate::search::{self, Target};
 use crate::store::{Access, Store};
 use crate::ui::ui;
@@ -340,51 +339,32 @@ impl App {
     }
 
     fn reset(&self) {
-        let Some(loaded) = self.current.and_then(|page| self.pages.get(&page)) else {
+        let loaded = self.current.and_then(|page| self.pages.get(&page));
+        let Some(bindings) = loaded.and_then(|loaded| loaded.bindings.as_ref()) else {
+            self.toast(plain(&gettext("Nothing to reset on this page")));
             return;
         };
-        if let Some(bindings) = &loaded.bindings {
-            let lists = bindings.lists();
-            let lists: Vec<_> = lists.iter().filter(|lists| lists.changed()).collect();
-            let locked = !bindings.is_empty() && self.store.access() != Access::Ready;
-            if locked && lists.is_empty() {
-                self.toast(plain(&gettext(
-                    "Your configuration can’t be changed right now",
-                )));
-                return;
-            }
-            let changed = bindings.changed();
-            let keys: Vec<_> = changed.into_iter().flat_map(|(_, keys)| keys).collect();
-            if keys.is_empty() && lists.is_empty() {
-                self.toast(plain(&gettext("Nothing to reset on this page")));
-                return;
-            }
-            let before: Vec<_> = lists.iter().map(|lists| lists.current()).collect();
-            lists.iter().for_each(|lists| (lists.reset)());
-            let undo = (!keys.is_empty()).then(|| self.store.reset(&keys));
-            self.offer(&gettext("Page reset"), move || {
-                undo.iter().for_each(|undo| undo());
-                before.iter().for_each(|restore| restore());
-            });
+        let kept = bindings.kept();
+        let kept: Vec<_> = kept.iter().filter(|kept| (kept.changed)()).collect();
+        let locked = !bindings.is_empty() && self.store.access() != Access::Ready;
+        if locked && kept.is_empty() {
+            self.toast(plain(&gettext(
+                "Your configuration can’t be changed right now",
+            )));
             return;
         }
-        let lists = loaded.lists.as_ref().filter(|lists| lists.changed());
-        if loaded.defaults.changed().is_empty() && lists.is_none() {
-            let title = gettext("Nothing to reset on this page");
-            self.toast(plain(&title));
+        let changed = bindings.changed();
+        let keys: Vec<_> = changed.into_iter().flat_map(|(_, keys)| keys).collect();
+        if keys.is_empty() && kept.is_empty() {
+            self.toast(plain(&gettext("Nothing to reset on this page")));
             return;
         }
-        let before = loaded.defaults.current();
-        let lists_before = lists.map(Lists::current);
-        loaded.defaults.restore();
-        if let Some(lists) = lists {
-            (lists.reset)();
-        }
+        let before: Vec<_> = kept.iter().map(|kept| (kept.current)()).collect();
+        kept.iter().for_each(|kept| (kept.reset)());
+        let undo = (!keys.is_empty()).then(|| self.store.reset(&keys));
         self.offer(&gettext("Page reset"), move || {
-            before.restore();
-            if let Some(restore) = &lists_before {
-                restore();
-            }
+            undo.iter().for_each(|undo| undo());
+            before.iter().for_each(|restore| restore());
         });
     }
 
@@ -393,29 +373,18 @@ impl App {
         let mut found = false;
         for (page, name) in self.titles() {
             let store = Rc::clone(&self.store);
-            let loaded = self.load(page);
-            let bound = loaded
-                .bindings
-                .iter()
-                .flat_map(|bindings| bindings.changed());
-            let bound = bound.map(|(title, keys)| {
+            let Some(bindings) = self.load(page).bindings.clone() else {
+                continue;
+            };
+            let kept = bindings.kept();
+            let kept = kept.iter().filter(|kept| (kept.changed)());
+            let kept = kept.map(|kept| (kept.title.clone(), Rc::clone(&kept.reset)));
+            let bound = bindings.changed().into_iter().map(|(title, keys)| {
                 let store = Rc::clone(&store);
                 let reset = Rc::new(move || drop(store.reset(&keys))) as Restore;
                 (title, reset)
             });
-            let kept = loaded.bindings.as_ref().map(|bindings| bindings.lists());
-            let kept = kept.iter().flat_map(|lists| lists.iter());
-            let lists = loaded.lists.iter().chain(kept);
-            let lists = lists.filter(|lists| lists.changed());
-            let lists = lists.map(|lists| (lists.title.clone(), Rc::clone(&lists.reset)));
-            let defaults = match loaded.bindings {
-                Some(_) => Snapshot::default(),
-                None => loaded.defaults.changed(),
-            };
-            let settings = defaults.split().into_iter();
-            let settings = settings
-                .map(|(title, default)| (title, Rc::new(move || default.restore()) as Restore));
-            for (title, reset) in settings.chain(lists).chain(bound) {
+            for (title, reset) in kept.chain(bound) {
                 found = true;
                 let row = adw::ActionRow::builder()
                     .use_markup(false)

@@ -6,7 +6,7 @@ use gettextrs::gettext;
 use glimpse_compositors::model::Setting;
 
 use crate::bind::Bindings;
-use crate::pages::{Lists, Restore};
+use crate::pages::{Kept, Restore};
 
 impl Bindings {
     pub fn setting(
@@ -36,7 +36,7 @@ impl Bindings {
             Rc::clone(self.compositor()),
             Rc::clone(self.compositor()),
         );
-        self.keep(Lists {
+        self.keep(Kept {
             title,
             changed: Box::new(move || now.changed(name)),
             reset: Rc::new(move || back.set(name, None)),

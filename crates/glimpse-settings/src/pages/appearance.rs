@@ -11,7 +11,7 @@ use gtk4::{gio, pango};
 use relm4::prelude::*;
 use toml_edit::value;
 
-use super::{Lists, Output, Restore};
+use super::{Kept, Output, Restore};
 use crate::bind::{Bindings, name};
 use crate::store::Key;
 use crate::themes;
@@ -297,7 +297,7 @@ fn keep(
 ) {
     let both = || (settings.clone(), Rc::clone(bindings.compositor()));
     let ((now, own), (reset, theirs), (held, asked)) = (both(), both(), both());
-    bindings.keep(Lists {
+    bindings.keep(Kept {
         title: title.to_owned(),
         changed: Box::new(move || {
             now.user_value(key).is_some() || pointer.is_some_and(|name| own.changed(name))

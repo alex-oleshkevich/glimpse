@@ -9,7 +9,7 @@ use serde::Serialize;
 use toml_edit::{Item, value};
 
 use crate::compositor::Compositor;
-use crate::pages::{self, Lists};
+use crate::pages::{self, Kept};
 use crate::store::{Access, Key, Store};
 
 type Changed = Rc<dyn Fn() -> bool>;
@@ -19,7 +19,7 @@ pub struct Bindings {
     compositor: Rc<Compositor>,
     follows_compositor: Cell<bool>,
     rows: RefCell<Vec<(String, Vec<Key>)>>,
-    lists: RefCell<Vec<Lists>>,
+    kept: RefCell<Vec<Kept>>,
 }
 
 pub fn name(value: &impl Serialize) -> String {
@@ -51,7 +51,7 @@ impl Bindings {
             compositor: Rc::clone(compositor),
             follows_compositor: Cell::default(),
             rows: RefCell::default(),
-            lists: RefCell::default(),
+            kept: RefCell::default(),
         }
     }
 
@@ -68,12 +68,12 @@ impl Bindings {
         self.follows_compositor.get()
     }
 
-    pub fn keep(&self, lists: Lists) {
-        self.lists.borrow_mut().push(lists);
+    pub fn keep(&self, kept: Kept) {
+        self.kept.borrow_mut().push(kept);
     }
 
-    pub fn lists(&self) -> Ref<'_, Vec<Lists>> {
-        self.lists.borrow()
+    pub fn kept(&self) -> Ref<'_, Vec<Kept>> {
+        self.kept.borrow()
     }
 
     pub fn store(&self) -> &Rc<Store> {

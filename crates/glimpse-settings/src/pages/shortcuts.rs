@@ -11,7 +11,7 @@ use gtk4::glib::translate::{FromGlib, IntoGlib};
 use gtk4::{gdk, glib};
 use relm4::prelude::*;
 
-use super::{Lists, Output, Restore, undo};
+use super::{Kept, Output, Restore, undo};
 use crate::bind::Bindings;
 use crate::compositor::Compositor;
 use crate::item::{Act, Event, Item, List};
@@ -211,7 +211,7 @@ impl SimpleComponent for Shortcuts {
         });
         let compositor = Rc::clone(model.bindings.compositor());
         let (held, back) = (Rc::clone(&compositor), Rc::clone(&compositor));
-        model.bindings.keep(Lists {
+        model.bindings.keep(Kept {
             title: gettext("Shortcuts"),
             changed: Box::new(move || !saved(&compositor).is_empty()),
             reset: Rc::new(move || back.save_shortcuts(Vec::new(), |_| {})),

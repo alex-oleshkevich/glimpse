@@ -33,10 +33,9 @@ use adw::prelude::*;
 use clap::ValueEnum;
 use gettextrs::gettext;
 use gtk4::{gio, glib};
-use relm4::{Component, ComponentController, Controller};
+use relm4::{Component, ComponentController};
 
 use crate::bind::Bindings;
-use crate::changes::Snapshot;
 use crate::cli::Sample;
 use crate::compositor::Compositor;
 use crate::store::{Access, Store};
@@ -124,79 +123,17 @@ pub fn undo<M: Clone + Send + 'static>(
 pub struct Loaded {
     pub view: adw::ToolbarView,
     pub dialogs: Vec<adw::Dialog>,
-    pub defaults: Snapshot,
-    pub lists: Option<Lists>,
     pub bindings: Option<Rc<Bindings>>,
-    _controller: Rc<dyn Any>,
-}
-
-pub trait Kept: Component {
-    type State: Clone + PartialEq + 'static;
-
-    fn title() -> String;
-    fn state(&self) -> Self::State;
-    fn restore(state: Self::State) -> Self::Input;
+    _controller: Box<dyn Any>,
 }
 
 pub type Restore = Rc<dyn Fn()>;
 
-pub struct Lists {
+pub struct Kept {
     pub title: String,
     pub reset: Restore,
     pub current: Box<dyn Fn() -> Restore>,
     pub changed: Box<dyn Fn() -> bool>,
-}
-
-impl Lists {
-    fn new<C: Kept>(controller: &Rc<Controller<C>>) -> Self {
-        let restore = {
-            let controller = Rc::clone(controller);
-            move |state: C::State| -> Restore {
-                let controller = Rc::clone(&controller);
-                Rc::new(move || controller.emit(C::restore(state.clone())))
-            }
-        };
-        let default = controller.model().state();
-        let (now, held) = (Rc::clone(controller), Rc::clone(controller));
-        Self {
-            title: C::title(),
-            reset: restore(default.clone()),
-            current: Box::new(move || restore(now.model().state())),
-            changed: Box::new(move || held.model().state() != default),
-        }
-    }
-
-    pub fn current(&self) -> Restore {
-        (self.current)()
-    }
-
-    pub fn changed(&self) -> bool {
-        (self.changed)()
-    }
-}
-
-pub fn general(dialogs: &[adw::Dialog]) -> impl Iterator<Item = &adw::Dialog> {
-    dialogs
-        .iter()
-        .filter(|dialog| !dialog.has_css_class("item"))
-}
-
-fn launch<C>(init: C::Init, sender: &relm4::Sender<Output>) -> Loaded
-where
-    C: Component<Output = Output>,
-    C::Root: Deref<Target = adw::ToolbarView> + Dialogs,
-{
-    start::<C>(init, sender).1
-}
-
-fn launch_kept<C>(init: C::Init, sender: &relm4::Sender<Output>) -> Loaded
-where
-    C: Kept<Output = Output>,
-    C::Root: Deref<Target = adw::ToolbarView> + Dialogs,
-{
-    let (controller, mut loaded) = start::<C>(init, sender);
-    loaded.lists = Some(Lists::new(&controller));
-    loaded
 }
 
 fn launch_bound<C>(
@@ -250,12 +187,12 @@ where
     loaded
 }
 
-fn start<C>(init: C::Init, sender: &relm4::Sender<Output>) -> (Rc<Controller<C>>, Loaded)
+fn launch<C>(init: C::Init, sender: &relm4::Sender<Output>) -> Loaded
 where
     C: Component<Output = Output>,
     C::Root: Deref<Target = adw::ToolbarView> + Dialogs,
 {
-    let controller = Rc::new(
+    let controller = Box::new(
         C::builder()
             .launch(init)
             .forward(sender, std::convert::identity),
@@ -278,17 +215,12 @@ where
     let actions = gio::SimpleActionGroup::new();
     actions.add_action(&open);
     view.insert_action_group("dialog", Some(&actions));
-    let mut roots = vec![view.clone().upcast()];
-    roots.extend(general(&dialogs).map(|dialog| dialog.clone().upcast()));
-    let loaded = Loaded {
-        defaults: Snapshot::take(&roots),
+    Loaded {
         view,
         dialogs,
-        lists: None,
         bindings: None,
-        _controller: controller.clone(),
-    };
-    (controller, loaded)
+        _controller: controller,
+    }
 }
 
 pub fn load(
@@ -308,13 +240,13 @@ pub fn load(
         Page::Appearance => launch_bound::<appearance::Appearance>(live, sender),
         Page::Wallpaper => launch_bound::<wallpaper::Wallpaper>(live, sender),
         Page::Lock => launch_bound::<lock::Lock>(live, sender),
-        Page::Panel => launch_kept::<panel::Panel>((), sender),
+        Page::Panel => launch::<panel::Panel>((), sender),
         Page::Notifications => launch_bound::<notifications::Notifications>(live, sender),
         Page::Services => launch_bound::<services::Services>(live, sender),
         Page::Keyboard => launch_bound::<keyboard::Keyboard>(live, sender),
         Page::Mouse => launch_bound::<mouse::Mouse>(live, sender),
         Page::Shortcuts => launch_bound::<shortcuts::Shortcuts>(live, sender),
-        Page::Windows => launch_kept::<windows::Windows>((), sender),
+        Page::Windows => launch::<windows::Windows>((), sender),
         Page::Apps => launch_bound::<apps::Apps>(live, sender),
         Page::Privacy => launch::<privacy::Privacy>((), sender),
         Page::Accessibility => launch::<accessibility::Accessibility>((), sender),
