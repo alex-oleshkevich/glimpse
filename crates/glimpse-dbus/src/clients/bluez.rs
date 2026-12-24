@@ -8,7 +8,6 @@ pub const BATTERY1: &str = "org.bluez.Battery1";
 pub const MEDIA_TRANSPORT1: &str = "org.bluez.MediaTransport1";
 
 pub const ROOT: &str = "/";
-pub const ADAPTERS: &str = "/org/bluez";
 pub const SERVICE: &str = "org.bluez";
 
 #[zbus::proxy(interface = "org.bluez.Adapter1", default_service = "org.bluez")]

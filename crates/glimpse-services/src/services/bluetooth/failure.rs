@@ -95,12 +95,12 @@ fn from_token(token: &str) -> Failure {
     };
 
     match reason {
-        "page-timeout" | "timeout" | "sync-timeout" => Failure::Unreachable,
+        "page-timeout" | "timeout" | "sync-timeout" | "abort-by-local" => Failure::Unreachable,
         "profile-unavailable" | "not-supported" | "not-suported" => Failure::NoService,
         "refused" => Failure::Refused,
         "key-missing" => Failure::BondBroken,
         "busy" | "too-many-connections" | "create-socket" => Failure::Busy,
-        "canceled" | "aborted-by-remote" => Failure::Dropped,
+        "canceled" | "aborted-by-remote" | "abort-by-remote" => Failure::Dropped,
         "adapter-not-powered" => Failure::NotReady,
         "bad-socket" | "memory-allocation" | "invalid-source" | "invalid-argument"
         | "invalid-arguments" => Failure::LocalSetup,

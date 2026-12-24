@@ -71,14 +71,13 @@ fn a_non_failure_for_one_action_is_still_a_failure_for_another() {
 }
 
 #[test]
-fn a_page_timeout_says_the_device_is_away_rather_than_naming_the_token() {
-    assert_eq!(
-        classify(
-            Action::Connect,
-            &method("Failed", Some("br-connection-page-timeout"))
-        ),
-        Err(Failure::Unreachable)
-    );
+fn an_attempt_that_times_out_says_the_device_is_away_rather_than_naming_the_token() {
+    for token in ["br-connection-page-timeout", "le-connection-abort-by-local"] {
+        assert_eq!(
+            classify(Action::Connect, &method("Failed", Some(token))),
+            Err(Failure::Unreachable)
+        );
+    }
 }
 
 #[test]

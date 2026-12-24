@@ -253,7 +253,7 @@ fn look(bluetooth: BluetoothHandle, prompting: bool) {
             false => bluetooth.start_scan(Hold::Timed).await,
         };
         if let Err(BluetoothError::Service(_)) = scanned {
-            return scanned;
+            return Ok(());
         }
         if let Err(error) = bluetooth.set_discoverable(true).await {
             tracing::warn!(%error, "could not make the adapter visible");

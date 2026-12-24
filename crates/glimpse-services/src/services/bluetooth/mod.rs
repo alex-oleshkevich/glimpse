@@ -189,8 +189,6 @@ impl From<&glimpse_config::Config> for Config {
 pub enum Watch {
     NameOwner,
     Objects(u64),
-    Properties(u64),
-    Disconnects(u64),
     Scan(u64),
     ScanDeadline(u64),
 }
@@ -475,8 +473,6 @@ impl Service for Bluetooth {
         let mut subs = vec![
             Sub::stream(Watch::NameOwner, source::name_owner),
             Sub::stream(Watch::Objects(self.generation), source::objects),
-            Sub::stream(Watch::Properties(self.generation), source::properties),
-            Sub::stream(Watch::Disconnects(self.generation), source::disconnects),
         ];
         if let Some(scan) = &self.scan {
             let (adapter, generation) = (scan.adapter.clone(), scan.generation);
@@ -541,6 +537,7 @@ impl Service for Bluetooth {
                     self.publish();
                 }
                 None => {
+                    self.adopted = false;
                     self.confirm = None;
                     self.end_scan();
                     self.adapters.clear();
