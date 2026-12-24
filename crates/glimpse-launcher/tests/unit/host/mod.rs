@@ -1082,6 +1082,20 @@ async fn an_unanswered_start_query_is_asked_again_once_the_root_is_empty() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn typing_over_a_start_query_that_answered_early_asks_it_again() {
+    let mut rig = Rig::new(&["one"]);
+    settle().await;
+    rig.host.shown(None);
+    rig.answer(0, rig.host.start, vec![menu("early")]);
+    settle().await;
+    assert_eq!(rig.empty_queries(0), 2);
+    rig.host.search("x");
+    rig.host.search("");
+    settle().await;
+    assert_eq!(rig.empty_queries(0), 3);
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_plugin_attached_while_hidden_alone_gets_the_start_query_and_joins_the_suggestions() {
     let mut rig = Rig::new(&["one"]);
     settle().await;

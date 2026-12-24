@@ -50,12 +50,13 @@ entry; Tab opens a row that pushes a page, else moves to the Actions button when
 actions. Fixed structure lives in Blueprint, and styles live in the glimpse theme under the
 `launcher-` classes.
 
-Built-ins run in-process: the host sends the empty query at boot and on every show, and equal scores rank by
-relevance. Apps keeps desktop ids in `state_dir()/launcher/recent-apps`; shell history is memory
-only. A start asks the window for a token; a `Terminal=` entry starts through GIO in a scope.
-An in-process service mirror runs only while the launcher is shown; `toggles` holds the Network
-and Bluetooth mirrors it shares with `devices`. The weather, calendar and idle followers are always
-on; clipboard, power profiles and the compositor are read only while shown.
+Built-ins run in-process: the host sends the empty query at boot and on every show, and equal scores
+rank by relevance. Apps keeps desktop ids in `state_dir()/launcher/recent-apps`; shell history is
+memory only. A start asks the window for a token; a `Terminal=` entry starts through GIO in a scope.
+An in-process service mirror runs only while the launcher is shown; `toggles` holds the Network and
+Bluetooth mirrors it shares with `devices`. The weather, calendar, idle, night light, color mode and
+notification followers are always on; clipboard, power profiles and the compositor are read only
+while shown.
 
 **An external plugin is a systemd unit that connects back over D-Bus.** A desktop entry with
 `Implements=me.aresa.Glimpse.LauncherPlugin1` runs only when `[launcher.plugins."<id>"]` exists and

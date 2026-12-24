@@ -324,6 +324,7 @@ impl Host {
             let plugin_id = plugin.manifest.id;
             if !start && targets.contains(&plugin_id) {
                 level.pending.insert(plugin_id);
+                self.start_done.remove(plugin_id);
                 plugin.query(Query {
                     id,
                     page: level.page_key(),

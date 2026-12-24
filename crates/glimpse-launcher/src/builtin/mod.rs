@@ -7,7 +7,6 @@ pub mod color;
 pub mod devices;
 pub mod emoji;
 pub mod generators;
-pub mod glimpse;
 pub mod launch;
 pub mod media;
 pub mod phone;
@@ -28,7 +27,6 @@ use gio::prelude::FileExt;
 use glimpse_config::Config;
 use glimpse_dbus::Buses;
 use glimpse_dbus::calendar::CalendarProvider;
-use glimpse_dbus::idle::IdleProvider;
 use glimpse_dbus::weather::WeatherProvider;
 use glimpse_services::{
     Audio, Bluetooth, Compositor, Kdeconnect, Mpris, Network, Removable, Running, Service,
@@ -50,7 +48,6 @@ pub fn plugins(
     tokens: Tokens,
     apps_changed: Arc<Notify>,
 ) -> Vec<PluginHandle> {
-    let live = Sink::new(glimpse::ID, events.clone());
     let network = lease::<Network>(config.clone(), buses);
     let bluetooth = lease::<Bluetooth>(config.clone(), buses);
     let mut removable = config.clone();
@@ -88,7 +85,6 @@ pub fn plugins(
             apps::Apps::new(tokens.clone(), apps_changed, connection.clone()),
             events.clone(),
         ),
-        PluginHandle::spawn(glimpse::Glimpse::new(connection, live), events.clone()),
         PluginHandle::spawn(shell::Shell::new(tokens), events.clone()),
         PluginHandle::spawn(
             answers::Answers::new(
@@ -104,10 +100,10 @@ pub fn plugins(
         ),
         PluginHandle::spawn(
             toggles::Toggles::new(
+                connection,
                 network.clone(),
                 bluetooth.clone(),
                 lease::<Audio>(config.clone(), buses),
-                IdleProvider::start(connection.clone()),
                 buses.system_bus().ok().cloned(),
             ),
             events.clone(),
@@ -150,6 +146,7 @@ pub fn remember(list: &mut Vec<String>, item: &str, cap: usize) {
 }
 
 pub const READY: Duration = Duration::from_secs(1);
+pub const CONFIRM: Duration = Duration::from_secs(2);
 
 type Start<S> = dyn Fn() -> (Running<S>, ServiceEndpoint<S>) + Send + Sync;
 

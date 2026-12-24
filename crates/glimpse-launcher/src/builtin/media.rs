@@ -1,8 +1,7 @@
 use gettextrs::gettext;
 use glimpse_services::{Mpris, MprisPlayers, Playback, PlayerAction, PlayerStatus};
 
-use super::glimpse::CONFIRM;
-use super::{Lease, Started, matching, settle, strings};
+use super::{CONFIRM, Lease, Started, matching, settle, strings};
 use crate::host::{
     ActionSpec, ActivationId, Effect, Kind, Manifest, Outcome, Plugin, PluginId, Query, RowSpec,
     Sink,

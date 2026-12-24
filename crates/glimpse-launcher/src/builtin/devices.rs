@@ -7,8 +7,7 @@ use glimpse_services::{
     RemovableState, removable_drive_icon, removable_main_volume, removable_shown,
 };
 
-use super::glimpse::CONFIRM;
-use super::{Lease, Started, file_uri, matching, settle, strings, toggle};
+use super::{CONFIRM, Lease, Started, file_uri, matching, settle, strings, toggle};
 use crate::host::{
     ActionSpec, ActivationId, Effect, Kind, Manifest, Outcome, Plugin, PluginId, Query, RowSpec,
     Sink,
