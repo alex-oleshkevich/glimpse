@@ -6,8 +6,12 @@ use zbus::zvariant::OwnedObjectPath;
 use super::Properties;
 
 const SOURCE: &str = "org.gnome.evolution.dataserver.Source";
+
+// The keyfile groups of a source's `Data`. Every source has the first one, only a calendar has
+// the second.
 const DATA_SOURCE: &str = "Data Source";
 const CALENDAR: &str = "Calendar";
+
 const NAME: usize = 120;
 
 #[zbus::proxy(
@@ -27,6 +31,7 @@ pub trait Sources {
     default_path = "/org/gnome/evolution/dataserver/CalendarFactory"
 )]
 pub trait CalendarFactory {
+    /// Answers the object path and the bus name the opened calendar is served at.
     fn open_calendar(&self, uid: &str) -> zbus::Result<(String, String)>;
 }
 
@@ -36,6 +41,8 @@ pub trait CalendarFactory {
 )]
 pub trait Calendar {
     fn open(&self) -> zbus::Result<Vec<String>>;
+
+    /// Answers one iCalendar component per event matching the S-expression `query`.
     fn get_object_list(&self, query: &str) -> zbus::Result<Vec<String>>;
 }
 
@@ -57,28 +64,32 @@ pub fn decode_calendars(
             let source = interfaces.get(SOURCE)?;
             let uid = <&str>::try_from(source.get("UID")?).ok()?;
             let data = <&str>::try_from(source.get("Data")?).ok()?;
-            decode_calendar(uid, data)
+            decode(uid, data, None)
         })
         .collect();
+
+    // The object map has no order of its own; sorting keeps every read in the same order.
     calendars.sort_by(|left, right| left.uid.cmp(&right.uid));
     calendars
 }
 
-pub fn decode_calendar(uid: &str, data: &str) -> Option<EdsCalendar> {
-    decode(uid, data, None)
-}
-
+/// Reads one source's keyfile, or `None` when it is not a calendar. A `locale` of `None` picks
+/// the display name in the session's language.
 fn decode(uid: &str, data: &str, locale: Option<&str>) -> Option<EdsCalendar> {
     let keys = KeyFile::new();
     keys.load_from_data(data, KeyFileFlags::KEEP_TRANSLATIONS)
         .ok()?;
+
     if !keys.has_group(DATA_SOURCE) || !keys.has_group(CALENDAR) {
         return None;
     }
+
+    // A flag the source leaves out counts as set.
     let flag = |group, key| match keys.has_key(group, key) {
         Ok(true) => keys.boolean(group, key).unwrap_or(false),
         _ => true,
     };
+
     Some(EdsCalendar {
         uid: uid.to_owned(),
         name: keys

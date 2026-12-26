@@ -140,6 +140,8 @@ const WINDOWS: &[(&str, &str)] = &[
     ("Yukon Standard Time", "America/Whitehorse"),
 ];
 
+// libical, and so EDS, names its built-in zones `<prefix>Europe/Berlin` or, in older versions,
+// `<prefix>Tzfile/Europe/Berlin`.
 const LIBICAL: &str = "/freeassociation.sourceforge.net/";
 
 fn unprefixed(name: &str) -> &str {

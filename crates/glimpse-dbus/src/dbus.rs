@@ -26,6 +26,8 @@ impl Buses {
         }
     }
 
+    /// An already open session connection and no system bus, for a process that needs only the
+    /// former.
     pub fn for_session(connection: Connection) -> Self {
         Self {
             session: Ok(connection),

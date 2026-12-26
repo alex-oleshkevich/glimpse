@@ -100,6 +100,8 @@ pub struct Fetch {
     remote: bool,
 }
 
+/// One parsed calendar of a source. The name and color are the calendar's own, which only an
+/// EDS calendar has.
 struct Document {
     calendar: Arc<ICalendar>,
     name: Option<String>,
@@ -226,6 +228,7 @@ fn distinct(sources: &[CalendarSource]) -> Vec<CalendarSource> {
         .collect()
 }
 
+/// Why a source's `type` and `uri` do not fit together, if they do not.
 fn misconfigured(source: &CalendarSource) -> Option<&'static str> {
     match (source.kind, source.uri.is_empty()) {
         (CalendarSourceKind::Eds, false) => Some("an `eds` source takes no `uri`"),
@@ -236,6 +239,8 @@ fn misconfigured(source: &CalendarSource) -> Option<&'static str> {
     }
 }
 
+/// The `calendars` lists of the working `eds` sources among `earlier`. An EDS calendar belongs
+/// to the first source that matches it, so a later one must skip what these take.
 fn claimed(earlier: &[CalendarSource]) -> Vec<Vec<String>> {
     earlier
         .iter()
@@ -316,6 +321,7 @@ impl Service for Calendar {
         let mut declared = Vec::new();
 
         for (index, source) in self.sources.iter().enumerate() {
+            // Nothing to watch or poll: the source fails once with the reason.
             if let Some(reason) = misconfigured(source) {
                 let id = source.id.clone();
                 declared.push(Sub::stream(
@@ -328,6 +334,7 @@ impl Service for Calendar {
                 continue;
             }
 
+            // An `eds` source is only ever polled, over the session bus.
             if source.kind == CalendarSourceKind::Eds {
                 let period = source.poll_interval.unwrap_or(self.poll).max(MIN_POLL);
                 let id = source.id.clone();
@@ -566,14 +573,17 @@ impl Calendar {
 
     fn loaded(&self) -> Vec<Loaded> {
         let mut loaded = Vec::new();
+
         for (source, color) in self.sources.iter().zip(colors(&self.sources)) {
             let Some(fetch) = self.fetched.get(&source.id) else {
                 continue;
             };
+
             for document in &fetch.documents {
                 loaded.push(Loaded {
                     id: source.id.clone(),
                     name: source.name.clone().or_else(|| document.name.clone()),
+                    // A configured color wins, then the calendar's own, then the palette's.
                     color: match (&source.color, &document.color) {
                         (None, Some(own)) => own.clone(),
                         _ => color.clone(),
@@ -582,6 +592,7 @@ impl Calendar {
                 });
             }
         }
+
         loaded
     }
 }
@@ -817,6 +828,7 @@ async fn read(
             (vec![document], remote)
         }
         CalendarSourceKind::Directory => (directory(&uri).await?, false),
+        // `subscriptions` hands an `eds` source to `eds::read` and never comes here.
         CalendarSourceKind::Eds => {
             return Err("an `eds` source is not read from a `uri`".to_owned().into());
         }
@@ -832,6 +844,7 @@ async fn read(
             })
         })
         .collect::<Result<_, String>>()?;
+
     Ok(Fetch { documents, remote })
 }
 

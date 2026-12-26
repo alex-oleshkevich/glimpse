@@ -64,7 +64,7 @@ fn a_comment_or_a_repeated_group_does_not_confuse_the_reading() {
 
 #[test]
 fn data_that_is_not_a_keyfile_is_not_a_calendar() {
-    assert_eq!(decode_calendar("abc", "DisplayName=Work\n"), None);
+    assert_eq!(decode("abc", "DisplayName=Work\n", None), None);
 }
 
 #[test]
@@ -72,13 +72,13 @@ fn a_source_without_a_calendar_group_is_not_a_calendar() {
     let data =
         "[Data Source]\nDisplayName=Mail\nEnabled=true\n\n[Mail Account]\nBackendName=imapx\n";
 
-    assert_eq!(decode_calendar("mail", data), None);
+    assert_eq!(decode("mail", data, None), None);
 }
 
 #[test]
 fn missing_flags_read_as_true() {
     let data = "[Data Source]\nDisplayName=Personal\n\n[Calendar]\nBackendName=local\n";
-    let calendar = decode_calendar("system-calendar", data).expect("a calendar");
+    let calendar = decode("system-calendar", data, None).expect("a calendar");
 
     assert!(calendar.enabled);
     assert!(calendar.selected);
@@ -89,13 +89,13 @@ fn missing_flags_read_as_true() {
 fn a_disabled_source_reads_as_disabled() {
     let data = "[Data Source]\nDisplayName=Old\nEnabled=false\n\n[Calendar]\n";
 
-    assert!(!decode_calendar("old", data).expect("a calendar").enabled);
+    assert!(!decode("old", data, None).expect("a calendar").enabled);
 }
 
 #[test]
 fn a_key_is_read_from_its_own_group_only() {
     let data = "[Data Source]\nDisplayName=Home\n\n[Calendar]\n\n[Alarms]\nColor=#112233\nSelected=false\n";
-    let calendar = decode_calendar("home", data).expect("a calendar");
+    let calendar = decode("home", data, None).expect("a calendar");
 
     assert_eq!(calendar.color, None);
     assert!(calendar.selected);
@@ -106,10 +106,7 @@ fn a_color_that_is_not_six_hex_digits_is_dropped() {
     for color in ["red", "#12345", "#12345g", "rgb(1,2,3)", "#11223344"] {
         let data = format!("[Data Source]\nDisplayName=Home\n\n[Calendar]\nColor={color}\n");
 
-        assert_eq!(
-            decode_calendar("home", &data).expect("a calendar").color,
-            None
-        );
+        assert_eq!(decode("home", &data, None).expect("a calendar").color, None);
     }
 }
 
@@ -122,7 +119,7 @@ fn a_hostile_name_is_capped_and_a_missing_one_falls_back_to_the_uid() {
     let unnamed = "[Data Source]\n\n[Calendar]\n";
 
     assert!(
-        decode_calendar("a", &long)
+        decode("a", &long, None)
             .expect("a calendar")
             .name
             .chars()
@@ -130,7 +127,7 @@ fn a_hostile_name_is_capped_and_a_missing_one_falls_back_to_the_uid() {
             <= NAME + 1
     );
     assert_eq!(
-        decode_calendar("abc", unnamed).expect("a calendar").name,
+        decode("abc", unnamed, None).expect("a calendar").name,
         "abc"
     );
 }
