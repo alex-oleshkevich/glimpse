@@ -405,6 +405,15 @@ popover separator {
     padding: var(--popover-shell-header-padding);
 }
 
+.audio-popover .popover-shell__header,
+.calendar-popover .popover-shell__header,
+.display-popover .popover-shell__header,
+.network-popover .popover-shell__header,
+.notifications-popover .popover-shell__header,
+.power-popover .popover-shell__header {
+    margin: 0 -0.05rem 0.15rem;
+}
+
 listrow {
     min-height: var(--row-height, 2.85rem);
     padding: var(--row-padding, 0 0.8rem);
@@ -567,6 +576,10 @@ listrow.row--destructive progressbar.meter-row__bar progress {
     margin-right: var(--row-gap, 0.625rem);
 }
 
+.audio-popover .slider-row__start {
+    margin-left: -0.65rem;
+}
+
 .row__check {
     min-width: 1.1rem;
 }
@@ -605,6 +618,7 @@ listrow.row--destructive progressbar.meter-row__bar progress {
 }
 
 .notifications-popover__group .section__header {
+    padding-top: 0.4rem;
     margin-bottom: 0.4rem;
 }
 
@@ -717,8 +731,12 @@ listrow.row--destructive progressbar.meter-row__bar progress {
     background-color: var(--gl-hover);
 }
 
+.calendar-popover {
+    --gl-calendar-weekend-fg: var(--gl-surface-fg, currentColor);
+}
+
 .calendar__day--weekend .calendar__number {
-    color: var(--gl-muted);
+    color: var(--gl-calendar-weekend-fg, var(--gl-muted));
 }
 
 .calendar__day--out .calendar__number {
@@ -797,12 +815,41 @@ listrow.row--destructive progressbar.meter-row__bar progress {
     color: var(--gl-dim);
 }
 
-.bluetooth-popover .hero__title {
-    font-size: var(--gl-text-title);
-    font-weight: 700;
+.audio-popover .section__header,
+.calendar-popover .section__header,
+.display-popover .section__header,
+.mpris-popover .section__header,
+.network-popover .section__header,
+.power-popover .section__header {
+    padding-bottom: 0.4rem;
 }
 
-.clipboard-popover .hero__title {
+.audio-popover .section__title,
+.calendar-popover .section__title,
+.display-popover .section__title,
+.mpris-popover .section__title,
+.network-popover .section__title,
+.notifications-popover .section__title,
+.power-popover .section__title {
+    font-weight: 600;
+}
+
+.mpris-popover .section + .mpris-popover__open,
+.power-popover__keep:not(:first-child) {
+    border-top: 1px solid var(--gl-border, currentColor);
+    border-radius: 0;
+    padding-top: 0.4rem;
+    margin-top: 0.35rem;
+}
+
+.audio-popover .hero__title,
+.bluetooth-popover .hero__title,
+.calendar-popover .hero__title,
+.clipboard-popover .hero__title,
+.display-popover .hero__title,
+.network-popover .hero__title,
+.notifications-popover .hero__title,
+.power-popover .hero__title {
     font-size: var(--gl-text-title);
     font-weight: 700;
 }
@@ -861,11 +908,6 @@ expandable.open > .clip-tile .clip-tile__badge image {
     margin: 0.4rem 0.75rem;
     font-size: var(--gl-text-caption);
     color: var(--gl-muted);
-}
-
-.network-popover .hero__title {
-    font-size: var(--gl-text-title);
-    font-weight: 700;
 }
 
 .network-popover__rule {
@@ -1181,6 +1223,11 @@ expandable > revealer listrow {
     color: var(--gl-dim);
 }
 
+.notifications-popover .notification__when,
+.notifications-popover .notification__close {
+    color: var(--gl-muted, currentColor);
+}
+
 .notification__close:hover {
     color: var(--gl-surface-fg);
     background-color: var(--gl-active);
@@ -1475,11 +1522,6 @@ window.notification-popup {
 .slider-row--warm .slider-row__scale:not(:disabled) slider {
     background-color: var(--gl-warning-text);
     transition: background-color var(--gl-duration) var(--gl-ease);
-}
-
-.audio-popover .hero__title {
-    font-size: var(--gl-text-title);
-    font-weight: 700;
 }
 
 .audio-popover__header--muted .hero__icon {

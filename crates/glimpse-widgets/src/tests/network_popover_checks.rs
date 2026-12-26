@@ -54,6 +54,7 @@ pub(super) fn check() {
         },
     ];
     network.set_entries(&entries);
+    assert!(network.imp().wifi_section.title().is_none());
     network.set_others(1, false, None);
     let held = all_named(&network, "network-popover__row");
     assert_eq!(held.len(), 2);
@@ -361,6 +362,7 @@ pub(super) fn check() {
         ..Default::default()
     });
     network.set_entries(&refreshed);
+    assert_eq!(network.imp().wifi_section.title().as_deref(), Some("Wi-Fi"));
     assert!(
         net_head("/wired/1").open(),
         "a Wi-Fi refresh keeps an open connect-only Ethernet drawer"
@@ -389,6 +391,7 @@ pub(super) fn check() {
     assert!(network.imp().other.get_visible() && network.imp().other.empty());
     network.set_scanning(false);
     network.set_entries(&entries);
+    assert!(network.imp().wifi_section.title().is_none());
 
     let answers = Rc::new(RefCell::new(Vec::new()));
     network.connect_answered({

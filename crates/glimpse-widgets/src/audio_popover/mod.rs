@@ -66,12 +66,9 @@ impl AudioPopover {
         dress_level(&imp.input, &imp.input_mute, volume, muted, icon);
     }
 
-    /// The header follows the output: its glyph, the device it plays on, and the warning colour
-    /// while it is muted — the same muted glyph and colour every muted fader and app carries.
-    pub fn set_heading(&self, icon: &str, device: Option<&str>, muted: bool) {
+    pub fn set_heading(&self, icon: &str, muted: bool) {
         let shell = &self.imp().shell;
         shell.set_icon_name(Some(icon));
-        shell.set_subtitle(device);
         crate::set_css_class(&**shell, MUTED, muted);
     }
 

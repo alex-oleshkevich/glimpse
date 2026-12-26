@@ -207,7 +207,7 @@ fn assert_laptop(power: &PowerPopover, history: &PowerHistory) {
     );
 
     assert!(power.imp().keep.get_visible());
-    assert_eq!(power.imp().keep.title().as_deref(), Some("Keep awake"));
+    assert!(power.imp().keep.title().is_none());
     assert!(power.imp().hold.active());
     assert_eq!(
         face(&*power.imp().hold).title().as_deref(),
