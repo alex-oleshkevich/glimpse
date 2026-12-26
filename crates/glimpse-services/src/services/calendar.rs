@@ -96,8 +96,14 @@ pub enum Event {
 }
 
 pub struct Fetch {
-    calendars: Vec<Arc<ICalendar>>,
+    documents: Vec<Document>,
     remote: bool,
+}
+
+struct Document {
+    calendar: Arc<ICalendar>,
+    name: Option<String>,
+    color: Option<String>,
 }
 
 #[derive(Debug)]
@@ -220,6 +226,24 @@ fn distinct(sources: &[CalendarSource]) -> Vec<CalendarSource> {
         .collect()
 }
 
+fn misconfigured(source: &CalendarSource) -> Option<&'static str> {
+    match (source.kind, source.uri.is_empty()) {
+        (CalendarSourceKind::Eds, false) => Some("an `eds` source takes no `uri`"),
+        (CalendarSourceKind::Ical | CalendarSourceKind::Directory, true) => {
+            Some("it has no `uri` to read")
+        }
+        _ => None,
+    }
+}
+
+fn claimed(earlier: &[CalendarSource]) -> Vec<Vec<String>> {
+    earlier
+        .iter()
+        .filter(|source| source.kind == CalendarSourceKind::Eds && misconfigured(source).is_none())
+        .map(|source| source.calendars.clone())
+        .collect()
+}
+
 struct Declares {
     watch: bool,
     timer: bool,
@@ -245,6 +269,17 @@ pub enum Watch {
         id: String,
         uri: String,
         attempt: u64,
+    },
+    Eds {
+        id: String,
+        calendars: Vec<String>,
+        claimed: Vec<Vec<String>>,
+        period: u64,
+        attempt: u64,
+    },
+    Misconfigured {
+        id: String,
+        reason: &'static str,
     },
     Expand {
         generation: u64,
@@ -280,7 +315,47 @@ impl Service for Calendar {
     fn subscriptions(&self) -> Vec<Sub<Self>> {
         let mut declared = Vec::new();
 
-        for source in &self.sources {
+        for (index, source) in self.sources.iter().enumerate() {
+            if let Some(reason) = misconfigured(source) {
+                let id = source.id.clone();
+                declared.push(Sub::stream(
+                    Watch::Misconfigured {
+                        id: source.id.clone(),
+                        reason,
+                    },
+                    move |_ctx| async move { failed_fetch(id, reason.to_owned()) },
+                ));
+                continue;
+            }
+
+            if source.kind == CalendarSourceKind::Eds {
+                let period = source.poll_interval.unwrap_or(self.poll).max(MIN_POLL);
+                let id = source.id.clone();
+                let calendars = source.calendars.clone();
+                let claimed = claimed(&self.sources[..index]);
+
+                declared.push(Sub::interval(
+                    Watch::Eds {
+                        id: source.id.clone(),
+                        calendars: calendars.clone(),
+                        claimed: claimed.clone(),
+                        period,
+                        attempt: self.attempt,
+                    },
+                    Duration::from_secs(period),
+                    move |ctx| {
+                        let id = id.clone();
+                        let calendars = calendars.clone();
+                        let claimed = claimed.clone();
+                        async move {
+                            let result = eds::read(&ctx, &calendars, &claimed).await;
+                            Event::Fetched { id, result }
+                        }
+                    },
+                ));
+                continue;
+            }
+
             let remote = self
                 .fetched
                 .get(&source.id)
@@ -490,19 +565,24 @@ impl Calendar {
     }
 
     fn loaded(&self) -> Vec<Loaded> {
-        self.sources
-            .iter()
-            .zip(colors(&self.sources))
-            .filter_map(|(source, color)| {
-                let fetch = self.fetched.get(&source.id)?;
-                Some(Loaded {
+        let mut loaded = Vec::new();
+        for (source, color) in self.sources.iter().zip(colors(&self.sources)) {
+            let Some(fetch) = self.fetched.get(&source.id) else {
+                continue;
+            };
+            for document in &fetch.documents {
+                loaded.push(Loaded {
                     id: source.id.clone(),
-                    name: source.name.clone(),
-                    color,
-                    calendars: fetch.calendars.clone(),
-                })
-            })
-            .collect()
+                    name: source.name.clone().or_else(|| document.name.clone()),
+                    color: match (&source.color, &document.color) {
+                        (None, Some(own)) => own.clone(),
+                        _ => color.clone(),
+                    },
+                    calendar: document.calendar.clone(),
+                });
+            }
+        }
+        loaded
     }
 }
 
@@ -518,7 +598,7 @@ struct Loaded {
     id: String,
     name: Option<String>,
     color: String,
-    calendars: Vec<Arc<ICalendar>>,
+    calendar: Arc<ICalendar>,
 }
 
 async fn queried(
@@ -549,25 +629,23 @@ async fn queried(
 fn expanding(generation: u64, loaded: Vec<Loaded>, window: Window) -> Event {
     let mut events = Vec::new();
     for source in &loaded {
-        for calendar in &source.calendars {
-            for occurrence in expand(calendar, window) {
-                events.push(CalendarEvent {
-                    source: source.id.clone(),
-                    calendar: source.name.clone().unwrap_or_else(|| source.id.clone()),
-                    summary: occurrence.summary,
-                    location: occurrence.location,
-                    description: occurrence.description,
-                    meeting_url: occurrence.meeting_url,
-                    event_url: occurrence.event_url,
-                    organizer: occurrence.organizer,
-                    guests: occurrence.guests,
-                    tentative: occurrence.tentative,
-                    start: occurrence.start,
-                    end: occurrence.end,
-                    all_day: occurrence.all_day,
-                    color: Some(source.color.clone()),
-                });
-            }
+        for occurrence in expand(&source.calendar, window) {
+            events.push(CalendarEvent {
+                source: source.id.clone(),
+                calendar: source.name.clone().unwrap_or_else(|| source.id.clone()),
+                summary: occurrence.summary,
+                location: occurrence.location,
+                description: occurrence.description,
+                meeting_url: occurrence.meeting_url,
+                event_url: occurrence.event_url,
+                organizer: occurrence.organizer,
+                guests: occurrence.guests,
+                tentative: occurrence.tentative,
+                start: occurrence.start,
+                end: occurrence.end,
+                all_day: occurrence.all_day,
+                color: Some(source.color.clone()),
+            });
         }
     }
     events.sort_by(|left, right| {
@@ -739,16 +817,29 @@ async fn read(
             (vec![document], remote)
         }
         CalendarSourceKind::Directory => (directory(&uri).await?, false),
+        CalendarSourceKind::Eds => {
+            return Err("an `eds` source is not read from a `uri`".to_owned().into());
+        }
     };
 
-    let mut calendars = Vec::new();
-    for document in &documents {
-        let calendar: ICalendar = zones::iana_names(document)
-            .parse()
-            .map_err(|_| "its document is not iCalendar".to_owned())?;
-        calendars.push(Arc::new(calendar));
-    }
-    Ok(Fetch { calendars, remote })
+    let documents = documents
+        .iter()
+        .map(|document| {
+            Ok(Document {
+                calendar: parse(document)?,
+                name: None,
+                color: None,
+            })
+        })
+        .collect::<Result<_, String>>()?;
+    Ok(Fetch { documents, remote })
+}
+
+fn parse(document: &str) -> Result<Arc<ICalendar>, String> {
+    zones::iana_names(document)
+        .parse()
+        .map(Arc::new)
+        .map_err(|_| "its document is not iCalendar".to_owned())
 }
 
 fn expand(calendar: &ICalendar, window: Window) -> Vec<Occurrence> {
@@ -1116,6 +1207,7 @@ fn under(host: &str, domain: &str) -> bool {
             .is_some_and(|rest| rest.ends_with('.'))
 }
 
+mod eds;
 mod zones;
 
 #[cfg(test)]

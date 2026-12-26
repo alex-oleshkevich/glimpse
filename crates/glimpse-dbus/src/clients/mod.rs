@@ -163,6 +163,7 @@ pub mod bluez;
 pub mod calendar;
 pub mod clipboard;
 pub mod dbusmenu;
+pub mod eds;
 mod follower;
 pub use follower::{
     Changes, Follow, PENDING, PropertyProvider, Provider, ProviderError, ProviderHandle, Snapshots,

@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
 pub struct Calendar {
-    /// How often online calendars update, in seconds, unless a source sets its own interval.
-    /// Local calendars update when their files change.
+    /// How often online and EDS calendars update, in seconds, unless a source sets its own
+    /// interval. Local calendars update when their files change.
     pub poll_interval: u64,
     /// The calendars you read events from.
     pub sources: Vec<Source>,
@@ -29,28 +29,37 @@ impl Default for Calendar {
 pub struct Source {
     /// A unique name for this calendar source.
     pub id: String,
-    /// Choose `ical` for a calendar file or online feed, or `directory` for a folder of `.ics`
-    /// files.
+    /// Choose `ical` for a calendar file or online feed, `directory` for a folder of `.ics`
+    /// files, or `eds` for the calendars of an Evolution Data Server (EDS) compatible app, such
+    /// as GNOME Calendar or Evolution.
     #[serde(rename = "type")]
     pub kind: SourceKind,
-    /// Your calendar feed URL, local file or folder. To keep a secret feed URL out of shared
-    /// config, use a `file://` path to a file containing the URL on one line.
+    /// Your calendar feed URL, local file or folder; `ical` and `directory` need one and `eds`
+    /// takes none. To keep a secret feed URL out of shared config, use a `file://` path to a
+    /// file containing the URL on one line.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub uri: String,
-    /// What to call this calendar on screen. Unset falls back to `id`.
+    /// The EDS calendars an `eds` source reads, each by its name or its EDS source UID. Unset
+    /// reads every calendar that is enabled and selected in your calendar app.
+    /// A calendar belongs to the first `eds` source that matches it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub calendars: Vec<String>,
+    /// What to call this calendar on screen. Unset falls back to `id`, and for `eds` to each
+    /// calendar's own name.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// How often this online calendar updates, in seconds, instead of using the shared
+    /// How often this online or `eds` calendar updates, in seconds, instead of using the shared
     /// interval.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub poll_interval: Option<u64>,
     /// The color of the dot beside this calendar's events, such as `purple` or `#336699`.
     /// Unset takes the next color of a fixed palette, starting with green, yellow and purple;
-    /// only calendars without a color count.
+    /// only calendars without a color count. For `eds`, unset keeps each calendar's own color.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
 }
 
-/// What a source's `uri` points at.
+/// Where a source's events come from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum SourceKind {
@@ -60,4 +69,10 @@ pub enum SourceKind {
     Ical,
     /// A folder of `.ics` calendar files.
     Directory,
+    /// The calendars of an Evolution Data Server (EDS) compatible app, such as GNOME Calendar or
+    /// Evolution, read on `poll-interval`.
+    Eds,
 }
+
+#[cfg(test)]
+mod tests;

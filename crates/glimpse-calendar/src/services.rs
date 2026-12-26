@@ -18,7 +18,7 @@ impl CalendarServices {
         let session = zbus::Connection::session()
             .await
             .context("calendar provider needs the session bus")?;
-        let mut services = Self::start_with_buses(document);
+        let mut services = Self::start_with_buses(document, Buses::for_session(session.clone()));
         match provider::start(session.clone(), services.calendar.clone()).await {
             Ok(provider) => services.provider = Some(provider),
             Err(error) => {
@@ -33,12 +33,8 @@ impl CalendarServices {
         Ok(services)
     }
 
-    fn start_with_buses(document: &Config) -> Self {
-        let (calendar_service, calendar) = Running::<Calendar>::spawn(
-            document,
-            Buses::unavailable("calendar has no D-Bus backend"),
-            (),
-        );
+    fn start_with_buses(document: &Config, buses: Buses) -> Self {
+        let (calendar_service, calendar) = Running::<Calendar>::spawn(document, buses, ());
 
         tracing::info!("calendar service graph started");
         Self {

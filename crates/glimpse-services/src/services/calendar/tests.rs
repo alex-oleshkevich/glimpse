@@ -54,6 +54,7 @@ fn source(id: &str, kind: CalendarSourceKind, uri: &str) -> CalendarSource {
         id: id.to_owned(),
         kind,
         uri: uri.to_owned(),
+        calendars: Vec::new(),
         name: None,
         poll_interval: None,
         color: None,
@@ -104,7 +105,7 @@ fn loaded(id: &str, calendar: Arc<ICalendar>) -> Loaded {
         id: id.to_owned(),
         name: None,
         color: "#e0563f".to_owned(),
-        calendars: vec![calendar],
+        calendar,
     }
 }
 
@@ -130,12 +131,11 @@ async fn crowd(count: usize) -> CalendarEvents {
 
     payload(expanding(
         0,
-        vec![Loaded {
-            id: "crowd".to_owned(),
-            name: None,
-            color: "#e0563f".to_owned(),
-            calendars: fetch.calendars,
-        }],
+        fetch
+            .documents
+            .into_iter()
+            .map(|document| loaded("crowd", document.calendar))
+            .collect(),
         window(),
     ))
 }
@@ -359,6 +359,7 @@ fn ics(uid: &str, summary: &str, at: DateTime<Utc>) -> String {
 }
 
 mod details;
+mod eds;
 mod expansion;
 mod service;
 mod sources;
