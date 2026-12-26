@@ -84,12 +84,8 @@ async fn document(
         .map_err(|_| unanswered())?
         .map_err(refused)?;
 
-    let parsed = tokio::task::spawn_blocking(move || parse(&wrapped(&objects)))
-        .await
-        .map_err(|_| "reading its events panicked".to_owned())??;
-
     Ok(Document {
-        calendar: parsed,
+        calendar: parse(&wrapped(&objects))?,
         name: Some(calendar.name.clone()),
         color: calendar.color.clone(),
     })
