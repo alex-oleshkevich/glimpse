@@ -338,6 +338,7 @@ pub(super) fn check() {
         !brightness.imp().devices.get_visible(),
         "AC-1: one source keeps the source list hidden"
     );
+    assert!(brightness.imp().readout.get_visible());
     assert_eq!(brightness.imp().primary.value(), 42.0);
     assert_eq!(
         brightness.imp().readout.value().as_deref(),
@@ -400,6 +401,7 @@ pub(super) fn check() {
         level("dp-1", "DP-1", 60.0),
         level("dp-2", "DP-2", 80.0),
     ]);
+    assert!(!brightness.imp().readout.get_visible());
     assert!(
         brightness.imp().primary.get_visible() && brightness.imp().devices.get_visible(),
         "AC-1: three sources render both the primary fader and the source list"
@@ -893,7 +895,7 @@ fn laptop_fixture() {
     }));
 
     let imp = popover.imp();
-    assert!(imp.readout.get_visible());
+    assert!(!imp.readout.get_visible());
     assert!(imp.brightness.get_visible());
     assert!(imp.primary.get_visible());
     assert!(imp.primary_name.get_visible());

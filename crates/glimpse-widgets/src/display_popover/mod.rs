@@ -237,7 +237,7 @@ impl DisplayPopover {
         let primary = sources.first();
 
         imp.primary.set_visible(primary.is_some());
-        imp.readout.set_visible(primary.is_some());
+        imp.readout.set_visible(sources.len() == 1);
         imp.primary_name.set_visible(sources.len() > 1);
 
         if let Some(source) = primary {

@@ -697,9 +697,6 @@ impl Audio {
                 output.map_or(0, |device| device.volume),
                 output.is_none_or(|device| device.muted),
             ),
-            output
-                .map(|device| glimpse_utils::clean(&device.name, AUDIO_NAME_CAP))
-                .as_deref(),
             output.is_some_and(|device| device.muted),
         );
 

@@ -8,16 +8,15 @@ pub(super) fn check() {
         "neither slider is accented; both take the default track the brightness slider uses"
     );
 
-    audio.set_heading("audio-volume-muted-symbolic", Some("Speakers"), true);
+    audio.set_heading("audio-volume-muted-symbolic", true);
+    assert!(audio.imp().shell.subtitle().is_none());
     assert!(
-        audio.imp().shell.subtitle().as_deref() == Some("Speakers")
-            && audio
-                .imp()
-                .shell
-                .has_css_class("audio-popover__header--muted"),
-        "the header follows the output: its device, and the warning colour while muted"
+        audio
+            .imp()
+            .shell
+            .has_css_class("audio-popover__header--muted")
     );
-    audio.set_heading("audio-volume-high-symbolic", Some("Speakers"), false);
+    audio.set_heading("audio-volume-high-symbolic", false);
     assert!(
         !audio
             .imp()

@@ -1,6 +1,7 @@
 mod imp;
 mod row;
 
+use gettextrs::gettext;
 use gtk4::{glib, prelude::*, subclass::prelude::*};
 
 use crate::{Row, RowTone, none_if_empty, reconcile};
@@ -315,6 +316,8 @@ impl NetworkPopover {
                 section.set_visible(!wanted.is_empty());
             }
         }
+        let mixed = imp.wired.get_visible() || imp.vpn.get_visible();
+        imp.wifi_section.set_title(mixed.then(|| gettext("Wi-Fi")));
         self.settle_other();
     }
 

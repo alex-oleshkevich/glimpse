@@ -70,7 +70,9 @@ template $PowerPopover: Gtk.Widget {
       }
 
       $Section keep {
-        title: _("Keep awake");
+        styles [
+          "power-popover__keep",
+        ]
 
         Gtk.Box {
           orientation: vertical;

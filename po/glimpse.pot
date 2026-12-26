@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glimpse 0.19.1\n"
 "Report-Msgid-Bugs-To: https://github.com/alex-oleshkevich/glimpse/issues\n"
-"POT-Creation-Date: 2026-12-18 14:04+0100\n"
+"POT-Creation-Date: 2026-12-26 16:07+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -45,7 +45,7 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:99
 #: crates/glimpse-shot/src/gui/result.rs:980
 #: crates/glimpse-widgets/blueprints/bluetooth_popover.blp:112
-#: crates/glimpse-widgets/blueprints/network_popover.blp:160
+#: crates/glimpse-widgets/blueprints/network_popover.blp:159
 #: crates/glimpse-widgets/blueprints/session_sheet.blp:107
 #: crates/glimpse-widgets/blueprints/session_sheet.blp:157
 #: crates/glimpse-widgets/blueprints/session_sheet.blp:207
@@ -101,7 +101,7 @@ msgstr ""
 #: crates/glimpse-panel/src/applets/bluetooth/render.rs:248
 #: crates/glimpse-panel/src/applets/network/indicator.rs:192
 #: crates/glimpse-panel/src/applets/network/render.rs:250
-#: crates/glimpse-widgets/blueprints/network_popover.blp:164
+#: crates/glimpse-widgets/blueprints/network_popover.blp:163
 msgid "Connect"
 msgstr ""
 
@@ -1331,7 +1331,7 @@ msgstr ""
 
 #: crates/glimpse-panel/src/applets/network/indicator.rs:151
 #: crates/glimpse-widgets/blueprints/network_popover.blp:16
-#: crates/glimpse-widgets/blueprints/network_popover.blp:54
+#: crates/glimpse-widgets/src/network_popover/mod.rs:320
 msgid "Wi-Fi"
 msgstr ""
 
@@ -2617,7 +2617,7 @@ msgstr ""
 #: crates/glimpse-widgets/blueprints/audio_popover.blp:35
 #: crates/glimpse-widgets/blueprints/audio_popover.blp:65
 #: crates/glimpse-widgets/blueprints/widget_demo_popover.blp:215
-#: crates/glimpse-widgets/src/audio_popover/mod.rs:411
+#: crates/glimpse-widgets/src/audio_popover/mod.rs:408
 #: crates/glimpse-widgets/src/widget_demo_popover/imp.rs:68
 msgid "Mute"
 msgstr ""
@@ -2684,39 +2684,38 @@ msgid "Blank the screens"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/idle_popover.blp:16
-#: crates/glimpse-widgets/blueprints/power_popover.blp:73
-#: crates/glimpse-widgets/blueprints/power_popover.blp:80
+#: crates/glimpse-widgets/blueprints/power_popover.blp:82
 msgid "Keep awake"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/idle_popover.blp:28
-#: crates/glimpse-widgets/blueprints/power_popover.blp:84
+#: crates/glimpse-widgets/blueprints/power_popover.blp:86
 #: crates/glimpse-widgets/src/idle_popover/mod.rs:59
 msgid "Keep awake for…"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/idle_popover.blp:32
-#: crates/glimpse-widgets/blueprints/power_popover.blp:88
+#: crates/glimpse-widgets/blueprints/power_popover.blp:90
 msgid "15 minutes"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/idle_popover.blp:37
-#: crates/glimpse-widgets/blueprints/power_popover.blp:93
+#: crates/glimpse-widgets/blueprints/power_popover.blp:95
 msgid "30 minutes"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/idle_popover.blp:42
-#: crates/glimpse-widgets/blueprints/power_popover.blp:98
+#: crates/glimpse-widgets/blueprints/power_popover.blp:100
 msgid "1 hour"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/idle_popover.blp:47
-#: crates/glimpse-widgets/blueprints/power_popover.blp:103
+#: crates/glimpse-widgets/blueprints/power_popover.blp:105
 msgid "2 hours"
 msgstr ""
 
 #: crates/glimpse-widgets/blueprints/idle_popover.blp:52
-#: crates/glimpse-widgets/blueprints/power_popover.blp:108
+#: crates/glimpse-widgets/blueprints/power_popover.blp:110
 msgid "4 hours"
 msgstr ""
 
@@ -2736,15 +2735,15 @@ msgstr ""
 msgid "VPN"
 msgstr ""
 
-#: crates/glimpse-widgets/blueprints/network_popover.blp:66
+#: crates/glimpse-widgets/blueprints/network_popover.blp:65
 msgid "Other networks"
 msgstr ""
 
-#: crates/glimpse-widgets/blueprints/network_popover.blp:85
+#: crates/glimpse-widgets/blueprints/network_popover.blp:84
 msgid "Looking for networks…"
 msgstr ""
 
-#: crates/glimpse-widgets/blueprints/network_popover.blp:99
+#: crates/glimpse-widgets/blueprints/network_popover.blp:98
 msgid "Connect to a hidden network…"
 msgstr ""
 
@@ -2810,7 +2809,7 @@ msgstr ""
 msgid "Power mode"
 msgstr ""
 
-#: crates/glimpse-widgets/blueprints/power_popover.blp:116
+#: crates/glimpse-widgets/blueprints/power_popover.blp:118
 msgid "Devices"
 msgstr ""
 
@@ -3469,7 +3468,7 @@ msgstr ""
 msgid "Name this workspace"
 msgstr ""
 
-#: crates/glimpse-widgets/src/audio_popover/mod.rs:410
+#: crates/glimpse-widgets/src/audio_popover/mod.rs:407
 #: crates/glimpse-widgets/src/widget_demo_popover/imp.rs:66
 msgid "Unmute"
 msgstr ""
