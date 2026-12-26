@@ -1481,6 +1481,7 @@ version = "0.19.1"
 dependencies = [
  "chrono",
  "futures-util",
+ "glib",
  "glimpse-dbus",
  "glimpse-utils",
  "rustix",

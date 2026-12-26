@@ -374,7 +374,7 @@
       "type": "object",
       "properties": {
         "poll-interval": {
-          "description": "How often online calendars update, in seconds, unless a source sets its own interval.\nLocal calendars update when their files change.",
+          "description": "How often online and EDS calendars update, in seconds, unless a source sets its own\ninterval. Local calendars update when their files change.",
           "type": "integer",
           "format": "uint64",
           "default": 600,
@@ -1084,8 +1084,15 @@
       "description": "One calendar to read.",
       "type": "object",
       "properties": {
+        "calendars": {
+          "description": "The EDS calendars an `eds` source reads, each by its name or its EDS source UID. Unset\nreads every calendar that is enabled and selected in your calendar app.\nA calendar belongs to the first `eds` source that matches it.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "color": {
-          "description": "The color of the dot beside this calendar's events, such as `purple` or `#336699`.\nUnset takes the next color of a fixed palette, starting with green, yellow and purple;\nonly calendars without a color count.",
+          "description": "The color of the dot beside this calendar's events, such as `purple` or `#336699`.\nUnset takes the next color of a fixed palette, starting with green, yellow and purple;\nonly calendars without a color count. For `eds`, unset keeps each calendar's own color.",
           "type": [
             "string",
             "null"
@@ -1096,14 +1103,14 @@
           "type": "string"
         },
         "name": {
-          "description": "What to call this calendar on screen. Unset falls back to `id`.",
+          "description": "What to call this calendar on screen. Unset falls back to `id`, and for `eds` to each\ncalendar's own name.",
           "type": [
             "string",
             "null"
           ]
         },
         "poll-interval": {
-          "description": "How often this online calendar updates, in seconds, instead of using the shared\ninterval.",
+          "description": "How often this online or `eds` calendar updates, in seconds, instead of using the shared\ninterval.",
           "type": [
             "integer",
             "null"
@@ -1112,23 +1119,22 @@
           "minimum": 0
         },
         "type": {
-          "description": "Choose `ical` for a calendar file or online feed, or `directory` for a folder of `.ics`\nfiles.",
+          "description": "Choose `ical` for a calendar file or online feed, `directory` for a folder of `.ics`\nfiles, or `eds` for the calendars of an Evolution Data Server (EDS) compatible app, such\nas GNOME Calendar or Evolution.",
           "$ref": "#/$defs/SourceKind"
         },
         "uri": {
-          "description": "Your calendar feed URL, local file or folder. To keep a secret feed URL out of shared\nconfig, use a `file://` path to a file containing the URL on one line.",
+          "description": "Your calendar feed URL, local file or folder; `ical` and `directory` need one and `eds`\ntakes none. To keep a secret feed URL out of shared config, use a `file://` path to a\nfile containing the URL on one line.",
           "type": "string"
         }
       },
       "additionalProperties": false,
       "required": [
         "id",
-        "type",
-        "uri"
+        "type"
       ]
     },
     "SourceKind": {
-      "description": "What a source's `uri` points at.",
+      "description": "Where a source's events come from.",
       "oneOf": [
         {
           "description": "One iCalendar document: an `https://` or `webcal://` feed, a local `.ics`, or a `file://`\nholding a one-line feed URL. A local one is watched; a remote one is fetched on\n`poll-interval`.",
@@ -1139,6 +1145,11 @@
           "description": "A folder of `.ics` calendar files.",
           "type": "string",
           "const": "directory"
+        },
+        {
+          "description": "The calendars of an Evolution Data Server (EDS) compatible app, such as GNOME Calendar or\nEvolution, read on `poll-interval`.",
+          "type": "string",
+          "const": "eds"
         }
       ]
     },

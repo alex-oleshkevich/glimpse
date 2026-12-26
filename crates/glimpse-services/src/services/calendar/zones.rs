@@ -140,6 +140,17 @@ const WINDOWS: &[(&str, &str)] = &[
     ("Yukon Standard Time", "America/Whitehorse"),
 ];
 
+// libical, and so EDS, names its built-in zones `<prefix>Europe/Berlin` or, in older versions,
+// `<prefix>Tzfile/Europe/Berlin`.
+const LIBICAL: &str = "/freeassociation.sourceforge.net/";
+
+fn unprefixed(name: &str) -> &str {
+    match name.strip_prefix(LIBICAL) {
+        Some(zone) => zone.strip_prefix("Tzfile/").unwrap_or(zone),
+        None => name,
+    }
+}
+
 pub(super) fn iana_names(document: &str) -> String {
     let mut out = String::with_capacity(document.len());
     let mut rest = document;
@@ -147,6 +158,7 @@ pub(super) fn iana_names(document: &str) -> String {
         let (head, tail) = rest.split_at(at + "TZID=".len());
         out.push_str(head);
         let (name, after) = tail.split_at(tail.find([':', ';']).unwrap_or(tail.len()));
+        let name = unprefixed(name);
         out.push_str(
             WINDOWS
                 .iter()

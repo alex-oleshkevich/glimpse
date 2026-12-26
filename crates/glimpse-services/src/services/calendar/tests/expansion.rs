@@ -232,7 +232,7 @@ async fn zoned_occurrences(tzid: &str) -> Vec<Occurrence> {
     )
     .await
     .expect("a readable document");
-    expand(&fetch.calendars[0], window())
+    expand(&fetch.documents[0].calendar, window())
 }
 
 #[tokio::test]

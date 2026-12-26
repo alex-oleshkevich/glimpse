@@ -19,6 +19,7 @@ fn config(uri: String) -> Config {
         id: "work".into(),
         kind: CalendarSourceKind::Ical,
         uri,
+        calendars: Vec::new(),
         name: Some("Work".into()),
         poll_interval: None,
         color: Some("purple".into()),

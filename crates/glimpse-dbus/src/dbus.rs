@@ -26,13 +26,12 @@ impl Buses {
         }
     }
 
-    /// A session connection of the test's own and no system bus, for a service whose backend is
-    /// a `PrivateBus`.
-    #[cfg(feature = "testing")]
+    /// An already open session connection and no system bus, for a process that needs only the
+    /// former.
     pub fn for_session(connection: Connection) -> Self {
         Self {
             session: Ok(connection),
-            system: Err("no system bus in tests".to_owned()),
+            system: Err("this process opens no system bus".to_owned()),
         }
     }
 

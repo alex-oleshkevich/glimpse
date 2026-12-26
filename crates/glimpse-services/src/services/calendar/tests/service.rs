@@ -72,9 +72,9 @@ async fn a_directory_source_reads_the_ics_files_in_it() {
         "a directory never reaches the network, so it must not be given a timer"
     );
     let summaries: BTreeSet<String> = fetched
-        .calendars
+        .documents
         .iter()
-        .flat_map(|calendar| expand(calendar, window()))
+        .flat_map(|document| expand(&document.calendar, window()))
         .map(|occurrence| occurrence.summary)
         .collect();
     assert!(summaries.contains("Standup"));
