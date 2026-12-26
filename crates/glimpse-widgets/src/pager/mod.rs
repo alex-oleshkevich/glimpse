@@ -61,9 +61,7 @@ impl Pager {
     }
 
     pub fn set_orientation(&self, orientation: gtk4::Orientation) {
-        if let Some(layout) = self.layout_manager().and_downcast::<gtk4::BoxLayout>() {
-            layout.set_orientation(orientation);
-        }
+        self.imp().strip.set_orientation(orientation);
 
         let vertical = orientation == gtk4::Orientation::Vertical;
         crate::set_css_class(self, VERTICAL, vertical);
@@ -138,19 +136,24 @@ impl Pager {
         let imp = self.imp();
         let slots = imp.slots.borrow();
         let shape = imp.shape.get();
+        let expanded = slots
+            .iter()
+            .position(|slot| slot.focus == Focus::Here)
+            .or_else(|| slots.iter().position(|slot| slot.focus == Focus::Elsewhere));
 
         let mut items = imp.items.borrow_mut();
         for (index, slot) in slots.iter().enumerate() {
             if items.len() == index {
                 let item = PagerItem::new();
-                item.insert_after(self, items.last());
+                imp.strip.append(&item);
                 items.push(item);
             }
             items[index].set_slot(slot, shape);
+            crate::set_css_class(&items[index], "pager-item--wide", expanded == Some(index));
         }
 
         for item in items.split_off(slots.len()) {
-            item.unparent();
+            imp.strip.remove(&item);
         }
 
         let any = !slots.is_empty();

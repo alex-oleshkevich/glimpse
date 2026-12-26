@@ -251,10 +251,14 @@
     padding: 0 0.2rem;
 }
 
-.pager-item {
+.pager-item,
+.pager-sample {
     min-width: var(--gl-pager-dot, 0.5rem);
     min-height: var(--gl-pager-dot, 0.5rem);
     margin: var(--gl-pager-gap, 0.18rem);
+}
+
+.pager-item {
     padding: 0;
     border-radius: 999px;
     background-color: var(--gl-pager-idle);
@@ -274,20 +278,19 @@
 }
 
 .pager-item--elsewhere {
-    background-color: var(--gl-pager-occupied);
+    background-color: alpha(var(--gl-panel-fg), 0.7);
 }
 
 .pager-item--here {
     background-color: var(--gl-pager-here);
 }
 
-.pager--dots .pager-item--elsewhere,
-.pager--dots .pager-item--here {
+.pager-sample,
+.pager--dots .pager-item--wide {
     min-width: var(--gl-pager-wide, 1.3rem);
 }
 
-.pager--vertical.pager--dots .pager-item--elsewhere,
-.pager--vertical.pager--dots .pager-item--here {
+.pager--vertical.pager--dots .pager-item--wide {
     min-width: var(--gl-pager-dot, 0.5rem);
     min-height: var(--gl-pager-wide, 1.3rem);
 }
