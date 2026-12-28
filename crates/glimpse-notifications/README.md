@@ -52,10 +52,10 @@ reason the input region is narrowed: the gutter is not the card.
 The card owns the same `34rem` width in this surface and the notifications popover. The paint gutter
 is extra transparent window space for the shadow and does not change the card width.
 
-`[notifications]` selects the output, edge, delay and cap. Placement stays fixed while the stack is
-non-empty, except when that output disappears. File changes and `SIGHUP` reload both configuration
-and styles in place; changing the theme re-arms the theme watcher without replacing the process or
-layer surface.
+`[notifications]` selects the output, edge, delay and cap. The output stays fixed while the stack is
+non-empty, except when it disappears; a changed edge moves the visible stack at once. File changes
+and `SIGHUP` reload both configuration and styles in place; changing the theme re-arms the theme
+watcher without replacing the process or layer surface.
 
 The process-local session service supplies lock and privacy gates from logind and compositor
 screencast state. It receives the compositor handle explicitly from this process's composition root.
